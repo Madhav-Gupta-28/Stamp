@@ -1238,7 +1238,7 @@ instrument's terms and close to the first real use of the facility on this chain
 | `src/StampTerms.sol` | 90 | — | The canonical terms encoding and its SHA-256 digest, computed on chain with the precompile. What a published term sheet is checked against. |
 | `src/StampClaim.sol` | 70 | its series | The two ERC-20 halves. Mint and burn are callable only by the series. |
 | `src/StampFactory.sol` | 150 | **none** | Deterministic `CREATE2` creation of series, and the append-only series registry. No owner. |
-| `src/StampLens.sol` | 220 | — | Read-only aggregation for the front end and for a verifier: pin status, decoded netlist stats, the whole payoff curve by brute force. |
+| `src/StampLens.sol` | 230 | — | Read-only aggregation for the front end and for a stranger with a node: terms, health, circuit, raw netlist, offers, and the payoff curve evaluated by TapeOut's interpreter. |
 | `tools/` | — | — | `census.py`, `conform.py`, `compile_collar.py`, `termsheet.py`, `verify.sh`. |
 
 Ten files, about 1,630 lines of Solidity. Four of them already exist and pass 63
@@ -1838,6 +1838,38 @@ The accepting half of the library is tested against `abi.encode` itself rather t
 against a layout written from memory, because a hand-derived offset in
 `asTwoBytes` was wrong by exactly one word and only a mainnet test caught it
 ([§16.13](#1613-the-two-bytes-offset-was-wrong-by-one-word-and-a-unit-test-would-not-have-found-it)).
+
+### 5.9 `StampLens` — the payoff curve is the circuit, not a model
+
+```solidity
+function terms(StampSeries)  returns (Terms memory);     // collateral, schedule, digest, container
+function health(StampSeries) returns (Health memory);    // phase, pin, supplies, and `solvent`
+function circuit(StampSeries) returns (Circuit memory);  // pinout, gate count, netlist hash
+function netlist(StampSeries) returns (bytes memory);    // the raw bytes, to decode yourself
+function offer(StampSeries, address maker, uint256 amount)
+    returns (uint256 escrowed, uint256 askPerLeg, address quote, uint256 cost, bool takeable);
+function payoffCurve(StampSeries, uint256 from, uint256 to, uint256 points)
+    returns (uint256[] memory xs, uint256[] memory ws, uint8[] memory faults);
+```
+
+`payoffCurve` is the one that matters, and it is the reason the term sheet does not need to be
+published anywhere ([§2.10](#210-why-the-term-sheet-is-derived-from-the-chain-not-published-to-it)).
+It is **not a model of the circuit**. Each point packs an observation exactly as `observe` would,
+hands it to TapeOut's own interpreter, and puts the answer through the same
+`min(num, den)·ONE/den` the vault uses. What a reader plots is what will settle.
+
+The lens does not know what a collar is. Asked for 33 points between $10,000 and $90,000 on the
+rehearsal series, it returns a curve that is flat at `1.0` below the strike, falls as `K/S`
+above it, and is monotonically non-increasing throughout — because that is what the netlist
+computes, not because anything here was told to expect it.
+
+`health` computes the solvency bound of [§8.2](#82-the-solvency-proof) live, so **anyone can
+check that the vault can pay what it owes** without taking our word or running our tests.
+
+Two guards worth naming: `points` is capped at 512 and the range must be ordered, so a caller
+cannot ask a node for an unbounded loop; and `faults[i]` is non-zero wherever the circuit
+refused, so a broken instrument shows up as a gap in the curve rather than a plausible-looking
+zero.
 
 ---
 
@@ -2603,7 +2635,8 @@ that harder than anything else.
 | ~~7~~ | — | ~~DeWEB publication~~ — **cut**, see [§2.10](#210-why-the-term-sheet-is-derived-from-the-chain-not-published-to-it). The term sheet is rendered from chain instead, at no cost. The publishing path is kept and tested for v2. | — |
 | **8a** | **19 Nov** | *(done)* `script/DeployXLayer.s.sol`, three phases, and the full trade rehearsed against mainnet state | **done**: 9 fork tests. The rehearsal runs on **real WBTC** and the **real Chainlink BTC/USD feed**, through a collar taped out onto a real TapeOut processor and evaluated by TapeOut's own interpreter ([§3.16](#316-the-full-trade-rehearsed-on-real-wbtc-and-the-real-feed)) |
 | 8b | 27–28 Nov | **Mainnet:** run the three phases; real two-wallet `open` → `take` | transaction hashes in `DEPLOYMENTS.md`; a stranger's wallet holds the upside leg |
-| 9 | 29–30 Nov | `StampLens` + the site: pin status, the netlist, the brute-forced payoff curve, the offer book from logs, term-sheet verification | a stranger can reproduce a payoff and check a term sheet with no wallet |
+| **9a** | **19 Nov** | *(done)* `StampLens`: terms, health with a live solvency check, circuit, raw netlist, the offer book, and the payoff curve | **done**: 9 fork tests. The curve is **the circuit's own answer** at every point, not a model of it ([§5.9](#59-stamplens--the-payoff-curve-is-the-circuit-not-a-model)) |
+| 9b | 29–30 Nov | The site, on top of the lens: the term sheet rendered live, the curve plotted, the offer book | a stranger can read an instrument with no wallet |
 | 10 | 1 Dec | **Mainnet:** settle that series and claim both legs | `Settled` and two `Claimed` transactions on chain |
 | 11 | 2 Dec | Data Streams path, **if** credentials have arrived; otherwise skip — the `AggregatorV3` path already settled a real series | a second series settled against a signed report |
 | 12 | 3 Dec | PR to TAP-02: the X Layer conformance run and the beacon-renouncement finding | PR number recorded in `README.md` |

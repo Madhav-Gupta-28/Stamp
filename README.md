@@ -42,6 +42,8 @@ people who disagree about a price, and a chip that settles between them.
 | `test/unit/` | An audit of the libraries, plus the vault end to end through the genuine beacon-proxy path. | 118 unit tests |
 | `tools/compile_collar.py` | Compiles `min(x, K)` to a TapeOut netlist — 112 gates, 784 bytes — and verifies it on **all 16,777,216 inputs**, against TAP-02's reference implementation, and against the deployed contract's own well-formedness check. | 3 Solidity + 5 tool checks |
 | `tools/termsheet.py` | Renders a term sheet as a deterministic function of a series' on-chain terms, and verifies any copy someone else is showing you against the chain. | 5 differential tests |
+| `src/StampLens.sol` | Read-only: terms, health with a live solvency check, the raw netlist, the offer book, and the payoff curve evaluated by TapeOut's own interpreter. | 9 fork tests |
+| `script/DeployXLayer.s.sol` | The mainnet deployment in three phases, each returning what the next needs. Refuses any chain but 196. | 5 fork tests |
 | `test/invariant/` | 16,384 random call sequences per invariant, in two suites: one from before the observation instant, one from a settled fixture with the legs split across actors. | 10 invariants |
 | `test/fork/Immutability.t.sol` | The chain facts the design rests on, so they cannot rot quietly. | 13 fork tests |
 | `tools/census.py` | All 430 processors: code size, embedded beacon, distinct code prefixes. | 430/430 |
