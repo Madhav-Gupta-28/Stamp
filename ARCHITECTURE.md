@@ -2278,7 +2278,7 @@ test, the test is missing, not the invariant.
 
 | # | Invariant | Enforced by |
 | --- | --- | --- |
-| **I-1** | `senior.totalSupply() == junior.totalSupply() == collateral.balanceOf(series)` before any claim | `mint` mints the measured delta; `redeem` burns both legs equally |
+| **I-1** | `senior.totalSupply() == junior.totalSupply() == collateral.balanceOf(series)` **until the first claim** | `mint` mints the measured delta; `redeem` burns both legs equally. The qualifier is load-bearing: after a senior claim at `w = 0.88` the senior supply falls by `x` while the balance falls by only `0.88x`, so the junior supply legitimately exceeds the balance. The statement true in every state is I-18, not this one. |
 | **I-2** | `senior + junior` paid for the same `amount` is never more than `amount` | [§8.2](#82-the-solvency-proof); floor division on both legs |
 | **I-3** | `w <= ONE` always | `min(num, den)` before the division |
 | **I-4** | `redeem` is callable in every phase, forever | no phase check in `redeem`, no pause, no owner |
@@ -2294,6 +2294,8 @@ test, the test is missing, not the invariant.
 | **I-14** | `sum(offers[m].escrowed) <= junior.balanceOf(series)` | escrow is only ever debited in the same call that transfers the legs out |
 | **I-15** | the series never holds a quote asset at the end of any call | `take` is a single `safeTransferFrom(taker, maker, cost)`; there is no code path that receives the quote |
 | **I-16** | `termsDigest` is a pure function of the pinned terms | computed at `create` from `Instrument`, the collateral and the netlist hash; stored `immutable` |
+| **I-17** | no position can be created or traded at or after `observeAt` | the `whileTrading` modifier on `mint`, `open` and `take` ([§16.15](#1615-a-resting-offer-was-a-free-option-from-the-observation-instant)) |
+| **I-18** | the vault's whole remaining obligation `a·w/ONE + b·(ONE−w)/ONE` never exceeds its balance, in **every** state | [§8.2](#82-the-solvency-proof); enforced as a stateful invariant over 16,384 random call sequences in both phases |
 
 ---
 
@@ -2363,6 +2365,25 @@ Coverage of `src/`: **100% of lines** in `Decode`, `CircuitPin`, `PayoffCircuit`
 | `test_open_rejectsChangedTermsWhileEscrowed` | a maker must cancel before reposting at a different ask |
 | `test_escrowedLegs_cannotBeRedeemedByAnyone` | including by the series itself (I-14) |
 | `testFuzz_offerAccounting` | random sequences of open/take/cancel keep I-1, I-13 and I-14 |
+
+### 12.1c Stateful invariants
+
+`test/invariant/` drives the series through random sequences of every operation, from four
+actors, in whatever order the fuzzer chooses: **256 runs × 64 calls = 16,384 calls per
+invariant**, in two suites.
+
+| Suite | Invariants | Phase |
+| --- | --- | --- |
+| `SolvencyInvariantTest` | I-18, I-1 (before settlement), I-14, I-15, payouts ≤ deposits, I-3 | starts before `observeAt`, so it covers trading and the transition |
+| `SettledSolvencyInvariantTest` | I-18, payouts ≤ deposits, I-15, I-17 | fixture **settles first** at `w = 0.88` with the legs split across actors, so every run exercises arbitrary claim and redeem orderings against asymmetric supplies |
+
+The second suite exists because of a measurement: with the fixture starting before `observeAt`,
+the fuzzer reached settlement in **0 of 16,384 calls** while six invariants reported green. The
+post-settlement phase — the one [§8.2](#82-the-solvency-proof)'s proof is actually about — was
+completely untested. Every handler call is wrapped in `try/catch` so the fuzzer can call
+anything in any order, which makes a silently empty run possible, so the handler counts its
+successes and the settled suite's `afterInvariant` refuses to pass a run in which nothing was
+ever claimed or redeemed.
 
 ### 12.2 Adversarial
 
@@ -2723,6 +2744,42 @@ so.
 creation a trade rather than a mint. Notably, the corrected design *contains* the
 old one — `open` then `cancel` is exactly `mint` — so the error cost a day of
 thinking and no code.
+
+### 16.15 A resting offer was a free option from the observation instant
+
+`take` had no time or phase guard at all. The instrument observes at a fixed instant, and from
+that instant the price exists, so the value of each leg is determined — **whether or not anyone
+has called `observe` yet**. So an offer left resting past `observeAt` could be taken by whoever
+noticed first, at a price the maker had set while the outcome was still uncertain. At `S = $250`
+against a `$220` strike the upside leg is worth 0.12 of the collateral — about 12 NVDAx on a
+100-token position — against an ask of 500 USDC.
+
+That is not a market risk the maker accepted; it is a window the contract should not have left
+open, and blocking it only at settlement would not have been enough, because the gap between
+`observeAt` and the first `observe` call is exactly when it is most exploitable.
+
+The fix is one modifier and one rule: **nothing can be created or traded at or after
+`observeAt`** (I-17). `cancel`, `redeem` and the claims are deliberately not restricted, so a
+maker can always retrieve escrowed legs and claim them.
+
+### 16.16 Two invariant suites reported green over a phase they never reached
+
+The first stateful suite started before `observeAt` and let the fuzzer move time. It reached
+settlement **zero times in 16,384 calls**, so all six invariants were only ever checked against
+the trading phase, and the solvency bound the proof is about went untested while the suite
+reported success.
+
+Two things came out of it. The handler now counts every operation that succeeds, and a settled
+fixture (`SettledSolvencyInvariantTest`) makes the dangerous phase reachable by construction
+rather than by luck. The general lesson is specific to this style of testing: **when every
+handler call is wrapped in `try/catch`, an invariant suite can pass by doing nothing, so it has
+to be asked what it actually did.**
+
+A third thing came out of it too. Once settlement was reachable, the fuzzer immediately broke
+`invariant_suppliesNeverExceedTheBalance` — and it was right to. See I-1 in
+[§11](#11-invariants): after a senior claim the junior supply legitimately exceeds the balance,
+because 100 junior legs worth 0.12 each are owed 12, which is what the vault holds. The
+invariant was a false statement about the system; the weighted bound (I-18) is the true one.
 
 ### 16.14 `predict` was wrong, because CREATE2 hashes the constructor arguments too
 

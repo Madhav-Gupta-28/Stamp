@@ -129,6 +129,7 @@ contract StampSeries is ReentrancyGuardTransient {
 
     error ZeroAmount();
     error NotOpen();
+    error TradingClosed();
     error NotSettled();
     error BadOffer();
     error OfferTermsDiffer();
@@ -176,15 +177,33 @@ contract StampSeries is ReentrancyGuardTransient {
 
     // ================================================================== creating a position
 
+    /// @notice Positions can only be created or traded before the instrument observes.
+    /// @dev One rule, and it closes a window that is easy to miss. From `observeAt` the price
+    ///      exists, so the value of each leg is determined -- whether or not anyone has called
+    ///      `observe` yet. An offer left resting past that instant would be a free option for
+    ///      whoever noticed first, at a price the maker set while the outcome was still
+    ///      uncertain. Minting is harmless after that point (a holder of both legs gets exactly
+    ///      their deposit back) but it is closed too, so that the rule is one sentence rather
+    ///      than two. `cancel`, `redeem` and the claims are deliberately NOT restricted.
+    modifier whileTrading() {
+        if (block.timestamp >= observeAt || phase != Phase.Open) revert TradingClosed();
+        _;
+    }
+
     /// @notice Mint both legs to one holder, with no offer.
-    function mint(uint256 amount, address to) external nonReentrant returns (uint256 net) {
+    function mint(uint256 amount, address to) external nonReentrant whileTrading returns (uint256 net) {
         net = _pullAndMint(amount, to, to);
     }
 
     /// @notice Mint both legs and offer the junior leg at a fixed price in `quote`.
     /// @dev `open` then `cancel` is exactly `mint`, so this is strictly additive: the previous
     ///      design is the branch where nobody took the offer. ARCHITECTURE.md section 2.9.
-    function open(uint256 amount, uint256 askPerLeg, IERC20 quote) external nonReentrant returns (uint256 net) {
+    function open(uint256 amount, uint256 askPerLeg, IERC20 quote)
+        external
+        nonReentrant
+        whileTrading
+        returns (uint256 net)
+    {
         if (askPerLeg == 0 || address(quote) == address(0)) revert BadOffer();
         // The collateral as the quote asset would let a maker sell to themselves through the
         // balance-delta accounting, and has no legitimate use.
@@ -204,7 +223,12 @@ contract StampSeries is ReentrancyGuardTransient {
 
     /// @notice Buy part or all of a maker's offer. The quote asset moves maker <- taker
     ///         directly; this contract never holds it.
-    function take(address maker, uint256 amount, uint256 maxCost) external nonReentrant returns (uint256 cost) {
+    function take(address maker, uint256 amount, uint256 maxCost)
+        external
+        nonReentrant
+        whileTrading
+        returns (uint256 cost)
+    {
         Offer storage o = offers[maker];
         if (amount == 0 || amount > o.escrowed) revert NothingToTake();
 
@@ -332,7 +356,6 @@ contract StampSeries is ReentrancyGuardTransient {
 
     function _pullAndMint(uint256 amount, address seniorTo, address juniorTo) private returns (uint256 net) {
         if (amount == 0) revert ZeroAmount();
-        if (phase != Phase.Open) revert NotOpen();
 
         uint256 before = collateral.balanceOf(address(this));
         collateral.safeTransferFrom(msg.sender, address(this), amount);

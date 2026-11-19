@@ -26,6 +26,9 @@ interface IContainerOpener {
 /// STATICCALL, and the conservation envelope bounds the worst case to a misallocation between
 /// the two claim classes of that one series. ARCHITECTURE.md sections 2.1 and 10.
 contract StampFactory {
+    /// @dev No real token reports more than 18 decimals, and `10 ** decimals` must not overflow.
+    uint8 public constant MAX_COLLATERAL_DECIMALS = 36;
+
     /// @notice TapeOut's own processor factory, used for `isCPU`. Immutable, and not ours.
     ITapeOutFactory public immutable tapeOut;
     /// @notice TapeOut's container opener, used to derive a circuit's DeWEB container address.
@@ -56,6 +59,7 @@ contract StampFactory {
     error AlreadyExists(address series);
     error SequentialNotYetSupported(uint32 nLatch);
     error CollateralNotAToken(address collateral);
+    error CollateralDecimalsUnusable(uint256 decimals);
     error NotCreating();
 
     constructor(ITapeOutFactory tapeOut_, IContainerOpener opener_) {
@@ -184,6 +188,9 @@ contract StampFactory {
         if (!ok) revert CollateralNotAToken(token);
         (bool decoded, uint8 d) = Decode.asUint8(ret);
         if (!decoded) revert CollateralNotAToken(token);
+        // `claimScale` is `10 ** decimals`, and 10**78 overflows a uint256. No real token
+        // reports more than 18; 36 is generous and keeps the exponentiation safe.
+        if (d > MAX_COLLATERAL_DECIMALS) revert CollateralDecimalsUnusable(d);
         return d;
     }
 

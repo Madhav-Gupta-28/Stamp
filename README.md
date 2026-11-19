@@ -39,14 +39,15 @@ people who disagree about a price, and a chip that settles between them.
 | `src/StampSeries.sol` | The vault: open, take, cancel, mint, redeem, observe, challenge, settleFallback, claim. No owner, no pause, no upgrade, no privileged withdrawal. | 43 unit tests |
 | `src/StampFactory.sol` | Permissionless, deterministic series creation. No owner, no registry approval. | — |
 | `src/StampClaim.sol`, `src/StampTerms.sol` | The two halves, and the canonical terms digest a DeWEB term sheet is checked against. | — |
-| `test/unit/` | An audit of the libraries, plus the vault end to end through the genuine beacon-proxy path. | 112 unit tests |
+| `test/unit/` | An audit of the libraries, plus the vault end to end through the genuine beacon-proxy path. | 118 unit tests |
+| `test/invariant/` | 16,384 random call sequences per invariant, in two suites: one from before the observation instant, one from a settled fixture with the legs split across actors. | 10 invariants |
 | `test/fork/Immutability.t.sol` | The chain facts the design rests on, so they cannot rot quietly. | 13 fork tests |
 | `tools/census.py` | All 430 processors: code size, embedded beacon, distinct code prefixes. | 430/430 |
 | `tools/conform.py` | The TAP-02 conformance run, on X Layer, for the first time. | 37/37 |
 
 ```
 forge test
-195 passed, 0 failed          # against real X Layer mainnet state, nothing mocked
+211 passed, 0 failed          # against real X Layer mainnet state, nothing mocked
                              # except the tamper cases, which exist to prove the pins fire
                              # 69 of them are an audit of the libraries: see ARCHITECTURE.md 12.0
 ```

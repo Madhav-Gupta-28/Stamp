@@ -475,7 +475,7 @@ contract SeriesTest is Test {
     function test_mint_isClosedAfterSettlement() public {
         _settleAt(250, 0);
         vm.prank(maker);
-        vm.expectRevert(StampSeries.NotOpen.selector);
+        vm.expectRevert(StampSeries.TradingClosed.selector);
         series.mint(1e18, maker);
     }
 

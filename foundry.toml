@@ -10,3 +10,8 @@ via_ir = false
 
 [rpc_endpoints]
 xlayer = "https://rpc.xlayer.tech"
+
+[invariant]
+runs = 256
+depth = 64
+fail_on_revert = false
