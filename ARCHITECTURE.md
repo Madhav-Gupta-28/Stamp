@@ -1063,6 +1063,34 @@ Note also that the gap between consecutive rounds here was **10,626 seconds**
 be wrong on this feed, which is why the window is a declared, two-sided tolerance
 rather than a freshness assumption.
 
+### 3.16 The full trade, rehearsed on real WBTC and the real feed
+
+`test/fork/FullTrade.t.sol` runs the whole product against X Layer mainnet state with nothing
+mocked but balances. The collateral is **WBTC** (`0xEA03…08e1`, 8 decimals), the observation is
+the **live Chainlink BTC/USD feed**, and the payoff is the collar `tools/compile_collar.py`
+compiled, verified on all 16,777,216 inputs, and taped out onto a real TapeOut processor.
+
+The instrument is economically coherent, which matters for the demo: a WBTC holder keeps the
+floor below **$50,000** and sells everything above it.
+
+```
+BTC price            6,376,277 cents   ($63,762.77, from the live feed)
+w                    0.784156648150637119   = min(S,K)/S
+floor paid              78,219,625 sats
+upside paid             21,530,374 sats
+dust left in vault               1 sat
+floor value          4,987,499 cents   against a 5,000,000-cent strike
+```
+
+Four cases pass: the full trade; the floor being worth `min(S,K)` in dollars; the fallback
+returning the floor when nothing can be observed; and a broken pin refusing settlement while
+`redeem` returns principal in full.
+
+**The 8-decimal collateral matters.** Every earlier test used an 18-decimal token. WBTC exercises
+`claimScale`, the ask arithmetic and the claim rounding at a different scale, and it is where the
+dust in [§8.3](#83-rounding-has-exactly-one-safe-direction) became visible as a concrete
+satoshi rather than a theoretical wei.
+
 ### 3.15 Creating a processor, and what it costs, rehearsed against the real contracts
 
 Step 6 spends money and signs transactions, so the whole sequence was run first against a fork
@@ -2160,12 +2188,25 @@ Every payout floors. No path anywhere rounds up:
 paid = Math.mulDiv(amount, weight, ONE);   // floor
 ```
 
-and the junior leg at the vault level is the arithmetic remainder
-`collateral − senior`, not a second division, so the two cannot drift apart.
+**Where the remainder applies, and where it cannot.** `PayoffCircuit.split` computes
+the junior leg as `collateral − senior`, so the two sum exactly — that is the model,
+and it is what the lens and the fuzz tests use. The **claim path cannot do that**:
+the senior and junior legs are held by different people and burned in different
+amounts at different times, so there is no moment at which a remainder could be
+taken. `claimSenior` and `claimJunior` each floor independently.
 
-The maximum dust is bounded and tiny: at most 1 wei per claim call, so at most
-`2 × (number of claim calls)` wei left in the contract forever. For an 18-decimal
-collateral that is at most `2 × 10^-18` of a token per call.
+The consequence is a bounded shortfall rather than an exact sum. For a matched pair
+of claims the two payouts total either the amount or **one unit less**, and that
+unit stays in the contract forever. Measured on the real WBTC rehearsal: a 0.9975
+WBTC position paid out 99,749,999 of 99,750,000 satoshis, leaving **one satoshi**,
+worth about $0.0006.
+
+An earlier version of this section said the junior leg "is the arithmetic
+remainder… so the two cannot drift apart", which was true of `split` and false of
+the claim path. The property that actually holds everywhere is the solvency bound
+in [§8.2](#82-the-solvency-proof): the vault never pays out more than it holds, and
+the slack only grows. There is no sweep function for the dust, because a sweep
+would be a privileged withdrawal path and this protocol does not have one.
 
 ### 8.4 The ask, and which way it rounds
 
@@ -2363,7 +2404,7 @@ test, the test is missing, not the invariant.
 | # | Invariant | Enforced by |
 | --- | --- | --- |
 | **I-1** | `senior.totalSupply() == junior.totalSupply() == collateral.balanceOf(series)` **until the first claim** | `mint` mints the measured delta; `redeem` burns both legs equally. The qualifier is load-bearing: after a senior claim at `w = 0.88` the senior supply falls by `x` while the balance falls by only `0.88x`, so the junior supply legitimately exceeds the balance. The statement true in every state is I-18, not this one. |
-| **I-2** | `senior + junior` paid for the same `amount` is never more than `amount` | [§8.2](#82-the-solvency-proof); floor division on both legs |
+| **I-2** | `senior + junior` paid for the same `amount` is never more than `amount`, and never less than `amount − 1` | [§8.2](#82-the-solvency-proof); both legs floor independently, because they are burned separately ([§8.3](#83-rounding-has-exactly-one-safe-direction)) |
 | **I-3** | `w <= ONE` always | `min(num, den)` before the division |
 | **I-4** | `redeem` is callable in every phase, forever | no phase check in `redeem`, no pause, no owner |
 | **I-5** | `observe` is reachable only while `pinIntact()` is true | explicit check; `intact()` never reverts |
@@ -2510,6 +2551,9 @@ manager, a named test fails and this document is wrong.
 | `test_tapeoutFee_isUnchanged` **(passing)** | `TAPEOUT_FEE == 1.3e15` wei |
 | `test_step6_createMintTapeoutAndEvaluate` **(passing)** | the whole mainnet sequence on a fork: create the CPU for 0.1 BEM, mint for 0.01 BEM, tape out, and evaluate the compiled collar **on X Layer's own interpreter** at every probe |
 | `test_step6_evaluationGasMatchesTheCostModel` **(passing)** | 275,284 measured against 304,959 predicted, on the real evaluator |
+| `test_fullTrade_onRealWbtcAndRealFeed` **(passing)** | open → take → observe → claim on real WBTC against the real BTC/USD feed, with the weight derived from the live price ([§3.16](#316-the-full-trade-rehearsed-on-real-wbtc-and-the-real-feed)) |
+| `test_allThreePhasesInOrder` **(passing)** | `script/DeployXLayer.s.sol` run phase by phase against a fork, ending in a live series whose address matches `predict` |
+| `test_refusesTheWrongChain` **(passing)** | the deployment script refuses any chain but 196, so a wrong `--rpc-url` cannot deploy a Stamp somewhere else |
 | `test_endToEnd_collarOnNvdax` | open, take from a second wallet, settle with a report, claim both legs, on a fork, with real NVDAx |
 | `test_deweb_addressesAndFeesAreUnchanged` | `SiteRegistry` and `DomainBinding` implementations still match TAP-10; `opener.FEE() == 0.08 OKB`; `DomainBinding.monthlyFee() == 0` ([§3.13](#313-deweb-is-live-free-to-activate-and-almost-unused)) |
 | `test_deweb_containerMatchesAccountOf` | the series' recorded `container` equals `opener.accountOf(processor, circuitId)` on the live opener |
@@ -2557,7 +2601,8 @@ that harder than anything else.
 | **5** | **19 Nov** | *(done)* `tools/compile_collar.py`: build, exhaustive verify, well-formedness against the chain, fixture, self-check | **done**: **16,777,216 / 16,777,216** inputs, 112 gates, 784 bytes; the live TapeOut contract confirms well-formedness; exhaustive verification caught a real compiler bug that 512 random inputs did not |
 | 6 | 26 Nov | **Mainnet:** buy BEM, create the Stamp processor, tape out the collar | **rehearsed in full against the real contracts** ([§3.15](#315-creating-a-processor-and-what-it-costs-rehearsed-against-the-real-contracts)); needs 0.11 BEM, 0.0013 OKB and a funded key |
 | ~~7~~ | — | ~~DeWEB publication~~ — **cut**, see [§2.10](#210-why-the-term-sheet-is-derived-from-the-chain-not-published-to-it). The term sheet is rendered from chain instead, at no cost. The publishing path is kept and tested for v2. | — |
-| 8 | 27–28 Nov | **Mainnet:** deploy the factory and one NVDAx collar series; real two-wallet `open` → `take` | transaction hashes in `DEPLOYMENTS.md`; a stranger's wallet holds the upside leg |
+| **8a** | **19 Nov** | *(done)* `script/DeployXLayer.s.sol`, three phases, and the full trade rehearsed against mainnet state | **done**: 9 fork tests. The rehearsal runs on **real WBTC** and the **real Chainlink BTC/USD feed**, through a collar taped out onto a real TapeOut processor and evaluated by TapeOut's own interpreter ([§3.16](#316-the-full-trade-rehearsed-on-real-wbtc-and-the-real-feed)) |
+| 8b | 27–28 Nov | **Mainnet:** run the three phases; real two-wallet `open` → `take` | transaction hashes in `DEPLOYMENTS.md`; a stranger's wallet holds the upside leg |
 | 9 | 29–30 Nov | `StampLens` + the site: pin status, the netlist, the brute-forced payoff curve, the offer book from logs, term-sheet verification | a stranger can reproduce a payoff and check a term sheet with no wallet |
 | 10 | 1 Dec | **Mainnet:** settle that series and claim both legs | `Settled` and two `Claimed` transactions on chain |
 | 11 | 2 Dec | Data Streams path, **if** credentials have arrived; otherwise skip — the `AggregatorV3` path already settled a real series | a second series settled against a signed report |

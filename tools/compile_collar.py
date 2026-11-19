@@ -294,7 +294,7 @@ def cmd_verify(args):
             return 1
 
     print("\n4. the committed fixture")
-    drift = _fixture_matches(netlist, args.strike, args.bits)
+    drift = _fixture_matches(netlist, args.strike, args.bits, _fixture_path(args))
     if drift:
         print(f"   [FAIL] {drift}; re-run `fixture` and review the diff")
         return 1
@@ -371,7 +371,12 @@ def _revert_string(raw: str):
     return b[64 : 64 + n].decode("utf8", "replace")
 
 
-FIXTURE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "collar_vectors.json")
+_HERE = os.path.dirname(os.path.abspath(__file__))
+FIXTURE = os.path.join(_HERE, "collar_vectors.json")
+
+
+def _fixture_path(args) -> str:
+    return os.path.join(_HERE, getattr(args, "fixture", None) or "collar_vectors.json")
 
 
 def cmd_fixture(args):
@@ -397,17 +402,18 @@ def cmd_fixture(args):
             for j in probes
         ],
     }
-    with open(FIXTURE, "w") as f:
+    path = _fixture_path(args)
+    with open(path, "w") as f:
         json.dump(out, f, indent=2)
         f.write("\n")
-    print(f"[ok] {len(netlist)} bytes, {out['shape']['gates']} gates -> {FIXTURE}")
+    print(f"[ok] {len(netlist)} bytes, {out['shape']['gates']} gates -> {path}")
     return 0
 
 
-def _fixture_matches(netlist: bytes, strike: int, bits: int) -> str:
-    if not os.path.exists(FIXTURE):
+def _fixture_matches(netlist: bytes, strike: int, bits: int, path: str = FIXTURE) -> str:
+    if not os.path.exists(path):
         return "no fixture committed"
-    f = json.load(open(FIXTURE))
+    f = json.load(open(path))
     if f["strike"] != strike or f["bits"] != bits:
         return ""
     if f["netlist"] != "0x" + netlist.hex():
@@ -468,9 +474,11 @@ def main() -> int:
         if name == "verify":
             sp.add_argument("--sample", type=int, default=512)
             sp.add_argument("--seed", type=int, default=7)
+            sp.add_argument("--fixture")
     fx = sub.add_parser("fixture")
     fx.add_argument("--strike", type=int, default=22_000)
     fx.add_argument("--bits", type=int, default=24)
+    fx.add_argument("--fixture")
     sc = sub.add_parser("selfcheck")
     sc.add_argument("--bits", type=int, default=12)
     args = p.parse_args()
