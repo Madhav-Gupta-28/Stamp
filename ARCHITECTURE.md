@@ -1122,7 +1122,7 @@ instrument's terms and close to the first real use of the facility on this chain
 | `src/PayoffCircuit.sol` | 170 | — | Gas-capped, strictly-decoded `eval` / `step`, LSB-first bit unpacking, the clamp and the conservation envelope. |
 | `src/Observation.sol` | 185 | — | Turns a declared source into bits: the settler names a round or report, this checks it, scales it, clamps it and packs it. Never reverts. |
 | `src/Instrument.sol` | 230 | — | The `Instrument` struct, its hash, and the well-formedness check run once at registration. |
-| `src/StampSeries.sol` | 470 | **none** | One isolated vault: open, take, cancel, redeem, observe, challenge, settle-fallback, claim. No owner, no pause, no upgrade, no privileged withdrawal. |
+| `src/StampSeries.sol` | 400 | **none** | One isolated vault: open, take, cancel, redeem, observe, challenge, settle-fallback, claim. No owner, no pause, no upgrade, no privileged withdrawal. |
 | `src/StampTerms.sol` | 90 | — | The canonical terms encoding and its SHA-256 digest, computed on chain with the precompile. What a published term sheet is checked against. |
 | `src/StampClaim.sol` | 70 | its series | The two ERC-20 halves. Mint and burn are callable only by the series. |
 | `src/StampFactory.sol` | 150 | **none** | Deterministic `CREATE2` creation of series, and the append-only series registry. No owner. |
@@ -2299,10 +2299,13 @@ test, the test is missing, not the invariant.
 
 ## 12. Test plan
 
-### 12.0 The audit suite — written before the vault, on purpose
+### 12.0 The audit suite
 
-`test/unit/` is 69 tests over the five libraries that already exist, and it was
-written as an audit of them rather than as cover for new work. It is in four parts:
+`test/unit/` is 112 tests. The first 69 were written as an **audit of the libraries
+before the vault was built**, rather than as cover for new work, and they found
+seven bugs ([§16.12](#1612-five-ways-a-hostile-contract-could-turn-a-detected-failure-into-a-blocked-one-all-fixed),
+[§16.13](#1613-the-two-bytes-offset-was-wrong-by-one-word-and-a-unit-test-would-not-have-found-it)).
+The remaining 43 cover the vault.
 
 | File | Tests | What it establishes |
 | --- | --- | --- |
@@ -2311,9 +2314,18 @@ written as an audit of them rather than as cover for new work. It is in four par
 | `Envelope.t.sol` | 12 | The conservation envelope as properties over the whole domain: `w <= ONE` for any `uint256` numerator, `senior + junior == collateral` at every weight, monotonicity, and the solvency sum of [§8.2](#82-the-solvency-proof) |
 | `Bits.t.sol` | 9 | The LSB-first convention in both directions, pack/read round-trip, padding bits masked, and two sources at a non-byte-aligned boundary |
 | `Pin.t.sol` | 13 | Every refusal in `take`, every one of the five hashes and four pinout fields in `intact`, and `intact` never reverting |
+| `Series.t.sol` | 43 | The vault end to end, through the **genuine 295-byte beacon proxy** etched with a real beacon and a collar interpreter, so the tests exercise the same proxy → beacon → implementation path production does. A real payoff: `$250` settles at `w = 0.88`, `$190` at `w = 1`. |
 
-Coverage of `src/` after it: **100% of lines** in `Decode`, `CircuitPin`,
-`PayoffCircuit` and `Observation`, and 96.97% in `Instrument`.
+`Mocks.sol` rebuilds the live processor proxy runtime with a chosen beacon spliced
+into bytes 36..55, so `beaconFromCode` is tested against the shape it will actually
+meet rather than a stand-in. The mock interpreter is reached by `DELEGATECALL` and
+holds its strike in an `immutable`, because an immutable lives in the
+implementation's code and therefore survives the delegate call where storage would
+resolve against the proxy.
+
+Coverage of `src/`: **100% of lines** in `Decode`, `CircuitPin`, `PayoffCircuit`,
+`Observation`, `StampClaim` and `StampTerms`; 99.4% in `StampSeries`, 98.5% in
+`Instrument`, 98.2% in `StampFactory`.
 
 ### 12.1 Unit — Foundry, both 18- and 6-decimal collateral
 
@@ -2711,6 +2723,24 @@ so.
 creation a trade rather than a mint. Notably, the corrected design *contains* the
 old one — `open` then `cancel` is exactly `mint` — so the error cost a day of
 thinking and no code.
+
+### 16.14 `predict` was wrong, because CREATE2 hashes the constructor arguments too
+
+The factory's address prediction hashed `type(StampSeries).creationCode` alone. CREATE2
+hashes the init code *including* the appended constructor arguments, so a series
+that receives its terms as arguments cannot have its address computed from the
+terms — you would need the exact encoding of every derived string as well.
+
+The fix is the pattern Uniswap v3 uses for pool addresses, for exactly this
+reason: the constructor takes **no arguments** and calls back into the factory for
+its parameters. The creation code is then constant, and
+`predict(collateral, instrumentHash)` is exact and cheap, which the lens and the
+front end both need.
+
+One wrinkle worth recording: the parameters are held ABI-encoded in a single
+`bytes` slot rather than as a struct, because the legacy pipeline cannot copy a
+struct containing a dynamic array to storage. It is our own encoding, written one
+statement earlier, so decoding it is not untrusted input.
 
 ### 16.12 Five ways a hostile contract could turn a detected failure into a blocked one. **All fixed.**
 

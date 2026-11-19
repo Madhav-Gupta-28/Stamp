@@ -146,7 +146,7 @@ contract PinTest is Test {
 
     /// @notice All five hashes and the whole pinout, one at a time. Each is a different real
     ///         event, which is why the Pin carries five hashes rather than one.
-    function test_intact_falseWhenAnyPinnedFieldMoves() public {
+    function test_intact_falseWhenAnyPinnedFieldMoves() public view {
         Pin memory base = h.take(address(proc), address(beacon), 1);
 
         Pin memory p = base;

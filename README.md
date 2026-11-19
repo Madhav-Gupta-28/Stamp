@@ -36,20 +36,25 @@ people who disagree about a price, and a chip that settles between them.
 | `src/Observation.sol` | The settler names a round, this checks it: existence, sign, a two-sided window, scaling, clamping, LSB-first packing. Never reverts. | 19 fork tests |
 | `src/Decode.sol` | Strict, non-reverting decoding of returndata from untrusted contracts. `abi.decode` reverts on five shapes a hostile callee can produce; this reports instead. | 19 unit tests |
 | `src/Types.sol` | The data an instrument is made of. | — |
-| `test/unit/` | An audit of the libraries above: hostile returndata, envelope properties over the whole domain, the bit convention in both directions, every pin refusal. | 69 unit tests |
+| `src/StampSeries.sol` | The vault: open, take, cancel, mint, redeem, observe, challenge, settleFallback, claim. No owner, no pause, no upgrade, no privileged withdrawal. | 43 unit tests |
+| `src/StampFactory.sol` | Permissionless, deterministic series creation. No owner, no registry approval. | — |
+| `src/StampClaim.sol`, `src/StampTerms.sol` | The two halves, and the canonical terms digest a DeWEB term sheet is checked against. | — |
+| `test/unit/` | An audit of the libraries, plus the vault end to end through the genuine beacon-proxy path. | 112 unit tests |
 | `test/fork/Immutability.t.sol` | The chain facts the design rests on, so they cannot rot quietly. | 13 fork tests |
 | `tools/census.py` | All 430 processors: code size, embedded beacon, distinct code prefixes. | 430/430 |
 | `tools/conform.py` | The TAP-02 conformance run, on X Layer, for the first time. | 37/37 |
 
 ```
 forge test
-152 passed, 0 failed          # against real X Layer mainnet state, nothing mocked
+195 passed, 0 failed          # against real X Layer mainnet state, nothing mocked
                              # except the tamper cases, which exist to prove the pins fire
                              # 69 of them are an audit of the libraries: see ARCHITECTURE.md 12.0
 ```
 
-No vault yet, deliberately. These are the parts the whole design rests on, so they
-are built and tested against real mainnet state before anything is built on top.
+The vault exists and settles a real collar: at `S = $250` against a `$220` strike it
+records `w = 0.88`, and the floor and upside claims pay `0.88` and `0.12` of the
+collateral with nothing stranded. Still to come is the on-chain deployment and the
+DeWEB term sheet.
 [§13](./ARCHITECTURE.md#13-build-order) is the order the rest goes in.
 
 ## The security model, in one line
