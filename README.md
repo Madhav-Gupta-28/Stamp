@@ -20,13 +20,14 @@ no bond and no curator.
 | `src/ITapeOut.sol` | The processor and beacon interfaces. Every selector verified on chain 196. | — |
 | `src/CircuitPin.sol` | Two orthogonal integrity pins on a circuit: interpreter and netlist. | 25 fork tests |
 | `src/PayoffCircuit.sol` | Reads a numerator under a gas cap with strict decoding, then the conservation envelope: `w = min(num, den)·ONE/den`. | 25 fork tests |
+| `src/Instrument.sol` | The instrument's terms, and the registration rules checked once before any money is in. | 25 fork tests |
 | `test/fork/Immutability.t.sol` | The chain facts the design rests on, so they cannot rot quietly. | 13 fork tests |
 | `tools/census.py` | All 430 processors: code size, embedded beacon, distinct code prefixes. | 430/430 |
 | `tools/conform.py` | The TAP-02 conformance run, on X Layer, for the first time. | 37/37 |
 
 ```
 forge test --match-path "test/fork/*"
-38 passed, 0 failed          # against real X Layer mainnet state, nothing mocked
+63 passed, 0 failed          # against real X Layer mainnet state, nothing mocked
                              # except the tamper cases, which exist to prove the pins fire
 ```
 

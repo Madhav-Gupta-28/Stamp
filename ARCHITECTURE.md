@@ -352,6 +352,7 @@ privileged withdrawal.
 | Deriving circuit size from `circuitInfo`'s fourth field and refusing large ones | The field is the flat gate count and is honest ([§16.1](#161-circuitinfos-fourth-field-is-an-element-count-not-a-gate-count-wrong)), but it still does not bound cost, because a REF adds ~31,600 gas of its own on top of the gates inside it. Cost is bounded with a **gas cap** on the staticcall, not with a size check. |
 | Approximating the payoff with a piecewise-linear lookup to avoid an in-circuit divider | A financial instrument that is approximately right is wrong. |
 | An **in-circuit 20-bit divider** — designed, costed at ~11,000 gates and ~26 M gas, then deleted | The denominator of every ratio payoff is something the vault already has: a declared observation. Letting the instrument *name* its denominator and having the vault do the one division ([§6.1](#61-the-contract-in-one-rule)) makes the collar **171 gates instead of 11,000**, and makes the payoff **exact** instead of quantised to the output width. The envelope is preserved by `min(num, den)`, so the vault still only ever divides. The divider survives as an optional REF component for payoffs whose denominator is not an observation. |
+| Rule 3 as a hard **requirement** that the interpreter be provably frozen | It rejected instruments that are safe. The Pin already detects any interpreter change and the series falls back to returning principal, so "frozen" buys a stronger *claim*, not safety. And gating admission on a code hash is the §3.8 mistake. It is now a recorded flag, and the conjunction of both conditions rather than the disjunction. |
 | `ONE = 10_000` (basis points), the first choice | With the vault doing the division, the scale costs the circuit **nothing**, so there is no reason to pay for precision in gates. `ONE = 1e18` matches Aarka and removes quantisation from the payoff entirely. |
 | The names Plinth, Kavach, Coverage, Collar, Carve, Hundi, Bench, Deed, Scrip, Ledge, Etch, Ingot, Arca | Recorded in `naming-doctrine`. Carve collided with CARV, an OKX investment. Arca collides with NYSE Arca and with Arca Labs, both in this exact sector. Ingot means the unformed blank, and reads as bullion. Etch's most famous referent is a toy whose whole function is being erasable. |
 
@@ -899,7 +900,7 @@ wrong — Stego is a vault, OpenGate is staking, Covenant routes tax. See
 | `src/CircuitPin.sol` | 140 | — | The registration snapshot of a circuit's whole trust chain, and the `intact()` predicate. Never reverts. |
 | `src/PayoffCircuit.sol` | 170 | — | Gas-capped, strictly-decoded `eval` / `step`, LSB-first bit unpacking, the clamp and the conservation envelope. |
 | `src/Observation.sol` | 160 | — | Turns a declared source into bits: Data Streams report verification, `AggregatorV3` read, scaling, clamping, packing. |
-| `src/Instrument.sol` | 120 | — | The `Instrument` struct, its hash, and the well-formedness check run once at registration. |
+| `src/Instrument.sol` | 230 | — | The `Instrument` struct, its hash, and the well-formedness check run once at registration. |
 | `src/StampSeries.sol` | 380 | **none** | One isolated vault: mint, redeem, observe, challenge, settle-fallback, claim. No owner, no pause, no upgrade, no privileged withdrawal. |
 | `src/StampClaim.sol` | 70 | its series | The two ERC-20 halves. Mint and burn are callable only by the series. |
 | `src/StampFactory.sol` | 150 | **none** | Deterministic `CREATE2` creation of series, and the append-only series registry. No owner. |
@@ -998,7 +999,6 @@ struct Source {
 struct Instrument {
     address   processor;      // a TapeOut processor; factory.isCPU(processor) MUST be true
     uint256   circuitId;
-    IBeacon   beacon;         // recovered from processor code bytes 36..55, see §5.2
     Source[]  sources;        // 1 .. MAX_SOURCES, packed LSB-first in this order
 
     DenomKind denomKind;      // where `den` comes from
@@ -1023,13 +1023,14 @@ Well-formedness, checked **once**, at registration, and never again:
 | # | Rule | Revert |
 | --- | --- | --- |
 | 1 | `factory.isCPU(processor)` | `NotATapeOutProcessor` |
-| 2 | `beacon` equals the `PUSH32` immediate at `processor` code bytes 36..55 | `BeaconMismatch` |
-| 3 | `EXTCODEHASH(beacon) == CIRCUITS_BEACON_CODEHASH` **or** `beacon.owner() == address(0)` | `BeaconNotFrozen` |
-| 4 | `circuitInfo(circuitId)` does not revert, and `netlist(circuitId).length > 0` | `NoCircuit` |
+| 2 | the beacon is **derived** from the processor's own code — byte 23 is `PUSH32` and its immediate's high 12 bytes are zero — and the derived address has code | `NotABeaconProxy` |
+| 3 | *(not a rule)* `frozen` is **recorded**, never enforced: `EXTCODEHASH(beacon) == AUDITED_BEACON_CODEHASH` **and** `beacon.owner() == address(0)` | — |
+| 4 | `circuitInfo(circuitId)` does not revert, and `netlist(circuitId).length > 0` | `NoCircuit`, `EmptyNetlist` |
 | 5 | `sum(sources[i].bits) == nIn` | `ObservationWidthMismatch` |
 | 6 | `1 <= nOut <= 64` | `BadOutputWidth` |
 | 6a | `denomKind == Constant` → `1 <= denomConst <= 2**nOut - 1`; `denomKind == Source` → `denomSource < sources.length` | `BadDenominator` |
-| 7 | `sources[i].cap <= 2**sources[i].bits - 1`, and `sources.length in [1, 4]` | `BadSource` |
+| 7 | for each source: `1 <= bits <= 64`, `-18 <= expo <= 0`, `1 <= cap <= 2**bits - 1`, and the feed fields match the kind (a Data Streams source has a `feedId` and no `feed`; an `AggregatorV3` source has a `feed` with code and no `feedId`) | `BadSource(i)` |
+| 7a | `sources.length` in `[1, 4]` | `BadSourceCount` |
 | 8 | `observeAt > block.timestamp` | `ObserveAtInThePast` |
 | 9 | `window >= 60` and `window <= 1 days` | `BadWindow` |
 | 10 | `fallbackDelay >= window + 1 hours` | `BadFallbackDelay` |
@@ -1039,29 +1040,56 @@ Well-formedness, checked **once**, at registration, and never again:
 | 13 | `nLatch == 0 || nLatch <= 2048` | `StateTooLarge` |
 | 14 | For `nLatch == 0`, a **trial** `eval` with an all-zero observation must succeed and return exactly `ceil(nOut/8)` bytes | `CircuitDoesNotEvaluate` |
 
-Rule 3 deserves comment. It is written as a disjunction on purpose. The
-code-hash arm is the cheap path and accepts the beacon we have audited
-([§3.2](#32-the-interpreter-is-immutable--and-this-is-new)); the `owner() == 0` arm
-is the general path and accepts **any** beacon whose ownership has been renounced,
-including a future one. Neither arm is an allowlist of *processors*, which is the
-mistake [§3.8](#38-two-proxy-code-variants-and-what-tapeouts-own-hub-got-wrong)
-documents. Rule 14 exists because a circuit that cannot be evaluated at all should
-fail at registration, not at settlement, when money is already in.
-
-Rule 2 is the only piece of assembly in the protocol:
+**Rule 2 is the only assembly in the protocol**, and it exists so that an author
+cannot name the wrong beacon:
 
 ```solidity
 /// @dev The beacon address is a PUSH32 immediate in the proxy's runtime code, not storage,
-///      so it cannot be rewritten by anyone, ever. See §3.3.
-function beaconFromCode(address proxy) internal view returns (address beacon) {
-    if (proxy.code.length != 295) revert NotABeaconProxy();
-    bytes memory word = new bytes(32);
-    assembly { extcodecopy(proxy, add(word, 32), 24, 32) }       // the PUSH32 immediate
-    uint256 v = uint256(bytes32(word));
-    if (v >> 160 != 0) revert NotABeaconProxy();                 // high 12 bytes must be zero
-    beacon = address(uint160(v));
+///      so it cannot be rewritten by anyone, ever. See §3.3. This parses a STRUCTURE, not a
+///      code hash: the executable prefix is byte-identical across all 430 processors while
+///      the full code hash is not, so a hash would have orphaned 43 of them (§3.8).
+function beaconFromCode(address processor) internal view returns (IBeacon) {
+    if (processor.code.length < 56) revert NotABeaconProxy(processor);
+    bytes memory buf = new bytes(64);
+    assembly ("memory-safe") { extcodecopy(processor, add(buf, 32), 23, 33) }
+    if (uint8(buf[0]) != 0x7f) revert NotABeaconProxy(processor);   // byte 23 must be PUSH32
+    uint256 v;                                                      // bytes 24..55, big-endian
+    for (uint256 i = 1; i <= 32; ++i) v = (v << 8) | uint256(uint8(buf[i]));
+    if (v >> 160 != 0) revert NotABeaconProxy(processor);            // high 12 bytes must be zero
+    address beacon = address(uint160(v));
+    if (beacon.code.length == 0) revert NotABeaconProxy(processor);
+    return IBeacon(beacon);
 }
 ```
+
+Rules 1 and 2 are sound **together** and neither is an allowlist: `isCPU` establishes
+that the processor is a proxy the factory itself created, and therefore that it
+follows the factory's template, which is what makes the byte-23 parse correct. Note
+that the length check is `>= 56`, not `== 295`: requiring an exact length would be
+the [§3.8](#38-two-proxy-code-variants-and-what-tapeouts-own-hub-got-wrong) mistake
+in a different costume.
+
+**Rule 3 was a hard requirement in the first draft of this section, and
+implementing it showed that it should not be one.** The reasoning that changed it:
+
+- The draft rule accepted a beacon if *either* its code hash matched the audited one
+  *or* its owner was zero. Neither arm is sound alone. A beacon with the audited code
+  can still have an owner, and `owner() == 0` on an *unknown* beacon proves nothing,
+  because an unknown beacon may have any number of other upgrade paths.
+- More importantly, the rule was not needed. The Pin detects **any** change to the
+  interpreter, so an instrument on a still-owned beacon is already safe: it falls
+  back and returns principal. The rule was rejecting instruments that are safe.
+- And a hard-coded code hash in an admission path is precisely what broke TapeOut's
+  own hub.
+
+So `frozen` is now a **recorded property**, computed as the **conjunction** of both
+conditions, surfaced by the lens, and never used to accept or reject anything. An
+instrument whose interpreter can never change can say so; one whose interpreter
+merely cannot change *undetected* is still perfectly usable. The buyer sees which
+they are getting.
+
+Rule 14 exists because a circuit that cannot be evaluated at all should fail at
+registration, not at settlement when money is already in.
 
 ### 5.2 `CircuitPin`
 
@@ -1728,6 +1756,7 @@ test, the test is missing, not the invariant.
 | `test_noOwnerAnywhere` | enumerates every selector on every contract and asserts none is owner-gated (I-10) |
 | `test_phase_isMonotonic` | fuzzed call-order permutations cannot double-settle (I-8) |
 | `test_challenge_requiresStrictImprovement` | an equal-distance report is rejected (I-9) |
+| `test_hash_dependsOnEveryTerm` **(passing)** | changing any term changes the instrument hash, and therefore the series address (I-12) |
 | `test_instrumentTerms_areImmutable` | no storage write to instrument fields after `create` (I-12) |
 
 ### 12.2 Adversarial
@@ -1744,8 +1773,9 @@ test, the test is missing, not the invariant.
 
 ### 12.3 Fork — against live X Layer mainnet, the tests a mock cannot replace
 
-**38 of these exist and pass today** — 25 in `test/fork/CircuitPin.t.sol` at pinned
-block 76,239,082, and 13 in `test/fork/Immutability.t.sol` at 76,251,727, the block
+**63 of these exist and pass today** — 25 in `test/fork/CircuitPin.t.sol` at pinned
+block 76,239,082, and 13 in `test/fork/Immutability.t.sol` plus 25 in
+`test/fork/Instrument.t.sol` at 76,251,727, the block
 every measurement in [§3](#3-verified-chain-facts) is pinned to. The second file
 exists so that the chain facts this architecture rests on cannot rot quietly: if
 TapeOut re-acquires the beacon, seals the factory, or Chainlink configures a fee
@@ -1801,7 +1831,7 @@ assumption.
 | **0** | *(done)* `ITapeOut`, `CircuitPin`, `PayoffCircuit` + 19 fork tests | **done**, passing against mainnet |
 | **0b** | *(done)* `tools/census.py`, `tools/conform.py` | **done**: 430/430 and 37/37 |
 | **1** | *(done)* `PayoffCircuit`: `min(num, den)·ONE/den`, the exact-width assert (I-6), OpenZeppelin `mulDiv` | **done**: 38 fork tests, conservation fuzzed over every `uint64` numerator |
-| 2 | `Instrument.sol` + `beaconFromCode` + the 14 registration rules | every rule has a reverting test |
+| **2** | *(done)* `Instrument.sol` + `beaconFromCode` + the registration rules | **done**: 25 fork tests, one reverting test per rule, against the live factory and processor |
 | 3 | `Observation.sol`: `AggregatorV3` path first (it needs no credentials) | fork test against the live BTC/USD feed |
 | 4 | `StampClaim`, `StampSeries`, `StampFactory` | the full unit + adversarial suite |
 | 5 | `tools/compile_collar.py` + exhaustive verification over all 2^24 inputs | 16,777,216/16,777,216 |
