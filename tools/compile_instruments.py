@@ -62,15 +62,39 @@ class Builder:
 
     def __init__(self, n_in: int):
         self.n_in = n_in
-        self.gates: list[tuple[int, int]] = []
+        self.gates: list[tuple[int, int]] = []  # NAND records, in order
+        self.refs: list[tuple[int, bytes, int, list[int], int]] = []  # REF records, in order
+        self.order: list[tuple[str, int]] = []  # the emission order of both kinds
         self.next = 2 + n_in
 
     def nand(self, a: int, b: int) -> int:
         # TAP-02 section 3 rule 4: a NAND may only reference signals that already exist.
         assert a < self.next and b < self.next, f"forward reference: {a},{b} >= {self.next}"
         self.gates.append((a, b))
+        self.order.append(("nand", len(self.gates) - 1))
         self.next += 1
         return self.next - 1
+
+    def ref(self, cpu: bytes, cid: int, ins: list[int], n_out: int) -> int:
+        """Emit a REF to circuit `cid` on processor `cpu`. Returns its FIRST output signal.
+
+        This is the element that makes a component library possible: a REF-composed circuit
+        burns **zero** transistors (ARCHITECTURE.md section 3.11, measured from four live
+        receipts), because the burn counts a circuit's own NAND and LATCH records and a REF is
+        neither. The referenced gates were paid for once, by whoever taped the component out.
+
+        TAP-02 section 2: `0x02` + cpu (20 bytes) + circuit id (8) + nIns (1) + nOut (1) +
+        nIns x 3-byte signal, so 31 + 3 * nIns bytes.
+        """
+        assert len(cpu) == 20, "a processor address is 20 bytes"
+        assert 1 <= n_out <= 255 and 0 <= len(ins) <= 255, "REF arity out of range"
+        for sig in ins:
+            assert sig < self.next, f"forward reference: {sig} >= {self.next}"
+        self.refs.append((0x02, cpu, cid, list(ins), n_out))
+        self.order.append(("ref", len(self.refs) - 1))
+        first = self.next
+        self.next += n_out
+        return first
 
     def not_(self, a: int) -> int:
         return self.nand(a, a)
@@ -94,9 +118,21 @@ class Builder:
 
     def encode(self) -> bytes:
         out = bytearray()
-        for a, b in self.gates:
-            out += b"\x00" + a.to_bytes(3, "big") + b.to_bytes(3, "big")
+        for kind, i in self.order:
+            if kind == "nand":
+                a, b = self.gates[i]
+                out += b"\x00" + a.to_bytes(3, "big") + b.to_bytes(3, "big")
+            else:
+                _, cpu, cid, ins, n_out = self.refs[i]
+                out += b"\x02" + cpu + cid.to_bytes(8, "big") + bytes([len(ins), n_out])
+                for sig in ins:
+                    out += sig.to_bytes(3, "big")
         return bytes(out)
+
+    @property
+    def local_gates(self) -> int:
+        """The NAND records this circuit owns, which is what a tape-out burns."""
+        return len(self.gates)
 
 
 def build_collar(strike: int, bits: int, mutate: str = "") -> tuple[bytes, int, int]:
@@ -241,6 +277,156 @@ def build_minof2(half: int) -> tuple[bytes, int, int]:
     return b.encode(), n_in, half
 
 
+# --------------------------------------------------------------------------- the component library
+#
+# ARCHITECTURE.md section 6.5. These three exist so that an instrument can be assembled out of
+# circuits somebody else already paid for.
+#
+# The one property that makes a component a component is that it takes **no parameters**. A
+# comparator against a baked-in strike is not reusable -- every strike would need its own
+# tape-out, and the library would be worthless. So `cmp` and `mux` below compare and select
+# between two *variable* operands, and a constant strike is supplied by wiring the operand's bits
+# to TAP-02's constant signals 0 and 1, which costs nothing.
+
+
+def build_cmp(bits: int) -> tuple[bytes, int, int]:
+    """`a < b` for two `bits`-wide operands. Returns (netlist, nIn, nOut).
+
+    Inputs `[0, bits)` are `a` and `[bits, 2*bits)` are `b`, LSB-first in both cases -- the order
+    `Observation.pack` writes two sources in. One output bit.
+    """
+    if not 1 <= bits <= 32:
+        raise ValueError("bits out of range")
+
+    b = Builder(2 * bits)
+    a = [b.input_bit(i) for i in range(bits)]
+    c = [b.input_bit(bits + i) for i in range(bits)]
+
+    # The same least-significant-bit-upwards ripple as everywhere else in this file, and for the
+    # same reason: a more significant bit is processed later, so it overrides the lower bits'
+    # verdict, and one state bit is enough. See build_collar for what going downwards cost.
+    lt = CONST0
+    for i in range(bits):
+        a_lt_b = b.and_(b.not_(a[i]), c[i])
+        eq = b.xnor_(a[i], c[i])
+        lt = b.or_(a_lt_b, b.and_(eq, lt))
+
+    # TAP-02 section 4: the output is the last signal. The ripple's final gate already is it,
+    # unless `bits` is such that nothing was emitted, which cannot happen for bits >= 1.
+    assert lt == b.next - 1, "the comparator's verdict must be the last signal"
+    return b.encode(), 2 * bits, 1
+
+
+def build_mux(bits: int) -> tuple[bytes, int, int]:
+    """`s ? a : b`, bitwise over `bits`-wide operands. Returns (netlist, nIn, nOut).
+
+    Input 0 is the selector, `[1, 1+bits)` is `a`, `[1+bits, 1+2*bits)` is `b`.
+    """
+    if not 1 <= bits <= 32:
+        raise ValueError("bits out of range")
+
+    n_in = 1 + 2 * bits
+    b = Builder(n_in)
+    sel = b.input_bit(0)
+    a = [b.input_bit(1 + i) for i in range(bits)]
+    c = [b.input_bit(1 + bits + i) for i in range(bits)]
+
+    # out_i = nand(nand(s, a_i), nand(not s, b_i)), with the precursors emitted first so the
+    # output block is exactly nOut contiguous gates.
+    nsel = b.not_(sel)
+    p1 = [b.nand(sel, a[i]) for i in range(bits)]
+    p2 = [b.nand(nsel, c[i]) for i in range(bits)]
+
+    first_out = b.next
+    for i in range(bits):
+        b.nand(p1[i], p2[i])
+    assert b.next - first_out == bits, "the output block must be exactly nOut gates"
+    return b.encode(), n_in, bits
+
+
+def build_min_composed(cpu: bytes, cid_cmp: int, cid_mux: int, bits: int) -> tuple[bytes, int, int]:
+    """`min(a, b)` as **two REFs and no gates of its own**. Returns (netlist, nIn, nOut).
+
+    This is the whole argument of ARCHITECTURE.md section 6.5 in one function. The circuit owns
+    no NAND record, so taping it out burns **zero** transistors: its author pays the flat
+    `TAPEOUT_FEE` and nothing else, while the gates it runs were bought once by whoever taped out
+    `cmp` and `mux`. `test/fork/RefComposition.t.sol` measures that against the real contracts
+    and checks the composed circuit answers identically to the monolithic one.
+
+        signals:  0, 1 = constants
+                  2 .. 1+bits        = a
+                  2+bits .. 1+2bits  = b
+                  REF cmp(a, b)      -> lt
+                  REF mux(lt, a, b)  -> the outputs, which are the last nOut signals
+    """
+    b = Builder(2 * bits)
+    a = [b.input_bit(i) for i in range(bits)]
+    c = [b.input_bit(bits + i) for i in range(bits)]
+
+    lt = b.ref(cpu, cid_cmp, a + c, 1)
+    first_out = b.ref(cpu, cid_mux, [lt] + a + c, bits)
+
+    assert b.local_gates == 0, "a composed circuit must own no gates, or it burns transistors"
+    assert first_out + bits == b.next, "the REF's outputs must be the last nOut signals"
+    return b.encode(), 2 * bits, bits
+
+
+def build_collar_composed(cpu: bytes, cid_min: int, strike: int, bits: int) -> tuple[bytes, int, int]:
+    """`min(x, K)` as **one REF and no gates of its own**. Returns (netlist, nIn, nOut).
+
+    The strike is not compiled into a circuit; it is wired. TAP-02 numbers signal 0 as the
+    constant 0 and signal 1 as the constant 1, so each bit of `K` is supplied by referencing one
+    of those two signals. That is what keeps `min` a reusable component instead of one circuit
+    per strike -- and it is why a new collar costs its author the flat tape-out fee and nothing
+    more, however many strikes they publish.
+    """
+    if not 0 <= strike < (1 << bits):
+        raise ValueError(f"strike {strike} does not fit in {bits} bits")
+
+    b = Builder(bits)
+    x = [b.input_bit(i) for i in range(bits)]
+    k = [CONST1 if (strike >> i) & 1 else CONST0 for i in range(bits)]
+
+    first_out = b.ref(cpu, cid_min, x + k, bits)
+    assert b.local_gates == 0, "a composed circuit must own no gates"
+    assert first_out + bits == b.next
+    return b.encode(), bits, bits
+
+
+def expected_cmp(bits: int) -> list[int]:
+    """`a < b` for every packed input, as one bit-vector. Built from ranges, not from a ripple."""
+    nb = 1 << bits
+    full = (1 << nb) - 1
+    out = 0
+    for b in range(nb):
+        below = (1 << b) - 1  # bit a set iff a < b
+        out |= (below & full) << (b * nb)
+    return [out]
+
+
+def expected_mux(bits: int) -> list[int]:
+    """`s ? a : b` for every packed input, as one integer per output bit.
+
+    Straight from the definition of a multiplexer over bit-vectors -- `(s & a) | (~s & b)` --
+    rather than from the NAND identity the circuit is built on, so the two share no reasoning.
+
+    The selector is input 0, which is **bit 0 of the input index**, not the top bit: the
+    s = 0 and s = 1 cases interleave rather than splitting the space in half. Getting that
+    backwards is what the first version of this model did, and the exhaustive check caught it
+    immediately.
+    """
+    n_in = 1 + 2 * bits
+    mask = (1 << (1 << n_in)) - 1
+
+    sel = _input_vector(0, n_in)
+    out = []
+    for i in range(bits):
+        a_i = _input_vector(1 + i, n_in)
+        b_i = _input_vector(1 + bits + i, n_in)
+        out.append(((sel & a_i) | (~sel & b_i)) & mask)
+    return out
+
+
 # --------------------------------------------------------------------------- evaluating
 
 
@@ -383,6 +569,30 @@ def spec(args) -> Spec:
             f"digital  x >= {args.strike:,}  over {args.bits} bits -> 1 bit",
             sorted({0, 1, args.strike - 1, args.strike, args.strike + 1, n - 1} & set(range(n))),
             "digital_vectors.json", ("strike", "bits"),
+        )
+    if circuit == "cmp":
+        nl, ni, no = build_cmp(args.half)
+        m = (1 << args.half) - 1
+        return Spec(
+            "cmp", nl, ni, no,
+            lambda x: 1 if (x & m) < ((x >> args.half) & m) else 0,
+            lambda: expected_cmp(args.half),
+            f"cmp  a < b  over two {args.half}-bit operands",
+            sorted({0, 1, m, m << args.half, (m << args.half) | m,
+                    (1 << args.half) | 1, (5 << args.half) | 3, (3 << args.half) | 5}),
+            f"cmp{args.half}_vectors.json", ("half",),
+        )
+    if circuit == "mux":
+        nl, ni, no = build_mux(args.half)
+        h = args.half
+        m = (1 << h) - 1
+        return Spec(
+            "mux", nl, ni, no,
+            lambda x: ((x >> 1) & m) if (x & 1) else ((x >> (1 + h)) & m),
+            lambda: expected_mux(h),
+            f"mux  s ? a : b  over two {h}-bit operands",
+            sorted({0, 1, 2, 3, (m << 1), (m << 1) | 1, (m << (1 + h)), (m << (1 + h)) | 1}),
+            f"mux{h}_vectors.json", ("half",),
         )
     if circuit == "minof2":
         h = args.half
@@ -647,6 +857,24 @@ def cmd_selfcheck(args):
         print(f"  half={half:<3} {'':<14} {1 << ni:>10,} inputs  {len(nl) // 7:>4} gates  "
               f"[{'ok' if ok else 'FAIL'}]")
 
+    print("\ncmp  a < b   (the component)")
+    for half in range(1, (args.bits // 2) + 1):
+        nl, ni, no = build_cmp(half)
+        ref.load(nl, ni, no)
+        ok = bitslice_eval(nl, ni, no) == expected_cmp(half)
+        failures += not ok
+        print(f"  half={half:<3} {'':<14} {1 << ni:>10,} inputs  {len(nl) // 7:>4} gates  "
+              f"[{'ok' if ok else 'FAIL'}]")
+
+    print("\nmux  s ? a : b   (the component)")
+    for half in range(1, (args.bits // 2) + 1):
+        nl, ni, no = build_mux(half)
+        ref.load(nl, ni, no)
+        ok = bitslice_eval(nl, ni, no) == expected_mux(half)
+        failures += not ok
+        print(f"  half={half:<3} {'':<14} {1 << ni:>10,} inputs  {len(nl) // 7:>4} gates  "
+              f"[{'ok' if ok else 'FAIL'}]")
+
     # The verifier has to be shown to fail on a circuit that is actually wrong, or passing it
     # means nothing. This is the real bug, reintroduced on purpose.
     print("\n  the verifier, checked against the mistake that was actually made:")
@@ -676,7 +904,8 @@ def main() -> int:
     sub = p.add_subparsers(dest="cmd", required=True)
     for name in ("build", "verify", "wellform", "fixture"):
         sp = sub.add_parser(name)
-        sp.add_argument("--circuit", choices=("collar", "digital", "minof2"), default="collar")
+        sp.add_argument("--circuit", choices=("collar", "digital", "minof2", "cmp", "mux"),
+                        default="collar")
         sp.add_argument("--strike", type=int, default=22_000)
         sp.add_argument("--bits", type=int, default=24)
         sp.add_argument("--half", type=int, default=12)

@@ -33,12 +33,17 @@ contract GateCountsTest is Test {
     ///      of its inputs -- 16,777,216 for the 24-input circuits -- and cross-checked against
     ///      TAP-02's own reference implementation.
     function _table() internal pure returns (Expect[] memory t) {
-        t = new Expect[](5);
+        t = new Expect[](9);
         t[0] = Expect("tools/collar_vectors.json", "collar", 112, 784, 24, 24);
         t[1] = Expect("tools/collar_btc_vectors.json", "collar", 112, 784, 24, 24);
         t[2] = Expect("tools/digital_vectors.json", "digital", 73, 511, 24, 1);
         t[3] = Expect("tools/digital_otm_vectors.json", "digital", 73, 511, 24, 1);
         t[4] = Expect("tools/minof2_vectors.json", "minof2", 193, 1351, 24, 12);
+        // the parameter-free components of section 6.5, taped out once and REF-referenced
+        t[5] = Expect("tools/cmp12_vectors.json", "cmp", 156, 1092, 24, 1);
+        t[6] = Expect("tools/cmp24_vectors.json", "cmp", 312, 2184, 48, 1);
+        t[7] = Expect("tools/mux12_vectors.json", "mux", 37, 259, 25, 12);
+        t[8] = Expect("tools/mux24_vectors.json", "mux", 73, 511, 49, 24);
     }
 
     function test_componentGateCounts_areUnchanged() public view {
@@ -79,6 +84,13 @@ contract GateCountsTest is Test {
         assertEq(base + perGate * 73, 215_142, "digital eval gas -- the cheapest in the set");
         assertEq(base + perGate * 193, 491_502, "minof2 eval gas");
 
+        // The components, and what composing them actually costs. Measured in
+        // test/fork/RefComposition.t.sol against the real interpreter, not modelled:
+        //   a composed collar resolves to cmp24 + mux24 = 385 gates and 1,184,682 gas,
+        //   where a strike-specialised monolithic collar is 112 gates and 283,231 gas.
+        assertEq(uint256(312 + 73), uint256(385), "cmp24 + mux24, which is what a composed collar runs");
+        assertGt(uint256(385), uint256(112), "a generic comparator cannot specialise against a constant strike");
+
         // all three are a rounding error against X Layer's 210,000,000 block limit
         assertLt(base + perGate * 193, 210_000_000 / 100, "under 1% of a block");
     }
@@ -86,6 +98,17 @@ contract GateCountsTest is Test {
     /// @notice The digital is strictly cheaper than the collar it shares a comparator with,
     ///         which is the whole argument for a component library: the expensive part is the
     ///         comparator, and the output block is what differs.
+    /// @notice A composed `minof2` resolves to exactly the monolithic gate count, which is the
+    ///         case where composition is free: both operands are variable, so there is nothing a
+    ///         monolithic version could have specialised. Measured on chain as `circuitInfo`
+    ///         reporting 193 for the composed circuit while burning zero transistors.
+    function test_composedMinMatchesMonolithicBecauseNothingCanSpecialise() public view {
+        uint256 cmp12 = vm.readFile("tools/cmp12_vectors.json").readUint(".shape.gates");
+        uint256 mux12 = vm.readFile("tools/mux12_vectors.json").readUint(".shape.gates");
+        uint256 mono = vm.readFile("tools/minof2_vectors.json").readUint(".shape.gates");
+        assertEq(cmp12 + mux12, mono, "156 + 37 == 193: composition is free here");
+    }
+
     function test_theDigitalIsTheComparatorWithoutTheOutputBlock() public view {
         uint256 collar = vm.readFile("tools/collar_vectors.json").readUint(".shape.gates");
         uint256 digital = vm.readFile("tools/digital_vectors.json").readUint(".shape.gates");

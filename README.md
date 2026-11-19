@@ -33,7 +33,7 @@ people who disagree about a price, and a chip that settles between them.
 ./verify.sh --full     # adds the 430-processor census and TAP-02 conformance (~8 min)
 ```
 
-**40 checks, and it passes.** It exits non-zero on any divergence, so the claims in
+**42 checks, and it passes** (45 with `--full`). It exits non-zero on any divergence, so the claims in
 the specification are assertions rather than prose: that the contracts fit the EVM,
 that the suite passes, that every circuit computes what it claims on **every one of
 its 16,777,216 inputs**, that the committed netlists are still the bytes the

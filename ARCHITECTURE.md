@@ -2052,56 +2052,92 @@ contract**. Wiring it up needs `StampSeries` to carry latched state between
 a coding task but an architectural one — a second split, on the model of the first
 — and that is why these four rows say *refused* rather than *soon*.
 
-### 6.5 The component library, and why it is the real product
+### 6.5 The component library — built, measured, and narrower than it looked
 
 A REF-composed circuit burns **zero** transistors
 ([§3.11](#311-tapeout-economics-measured-from-four-live-receipts)). So the intended
-shape of the instrument set is a small library of taped-out components that every
-instrument references:
+shape of the instrument set was a small library of taped-out components that every
+instrument references, each paid for once by its author and free afterwards.
 
-| Component | Gates (*estimated*) | Who pays for the gates | Who uses it |
-| --- | --- | --- | --- |
-| `cmp24` — unsigned compare | ~75 | the first author, once | every instrument |
-| `mux24` — 2:1 select | ~96 | " | every instrument |
-| `min24` = `cmp24` + `mux24` | 2 REFs, **0 transistors** | **nobody** | every ratio payoff |
-| `clamp24` | ~110 | the first author, once | capped payoffs |
-| `add24`, `sub24` | ~170 each | " | spreads, baskets |
-| `latch_touch` — a one-way barrier flag | ~12 + 1 LATCH | " | every barrier |
-| **`collar`** = `min24` + a constant | **1 REF**, **0 transistors** | **nobody** | |
+**This now exists and is measured**, and the measurement changed the conclusion.
+`test/fork/RefComposition.t.sol` tapes out two parameter-free components on a real
+processor, composes a third circuit from them with no gates of its own, and reads
+the transistor balance before and after.
 
-The table above is still **estimated**, and will stay estimated until REF
-composition exists, because a component's gate count is only meaningful once
-something references it. What is now *measured and asserted* is the set of
-monolithic instruments the compiler actually emits:
+#### What a component is
 
-| Instrument | Gates | Bytes | Eval gas | Verified |
+The property that makes a component a component is that it takes **no parameters**.
+A comparator with a strike baked into it would need one tape-out per strike and the
+library would be worthless. So:
+
+| Component | Gates | Bytes | `nIn` → `nOut` | Verified |
 | --- | --- | --- | --- | --- |
-| `collar` — `min(x, K)`, 24→24 | **112** | 784 | 304,959 | 16,777,216/16,777,216 inputs |
-| `digital` — `x >= K`, 24→1 | **73** | 511 | 215,142 | 16,777,216/16,777,216 inputs |
-| `minof2` — `min(a, b)`, 24→12 | **193** | 1,351 | 491,502 | 16,777,216/16,777,216 inputs |
+| `cmp12` — `a < b` | **156** | 1,092 | 24 → 1 | 16,777,216/16,777,216 inputs |
+| `cmp24` — `a < b` | **312** | 2,184 | 48 → 1 | width-independent; exhaustive to 12 |
+| `mux12` — `s ? a : b` | **37** | 259 | 25 → 12 | 33,554,432/33,554,432 inputs |
+| `mux24` — `s ? a : b` | **73** | 511 | 49 → 24 | width-independent; exhaustive to 12 |
+| `min24` = `cmp24` + `mux24` | **2 REFs, 0 own gates** | 353 | 48 → 24 | identical to monolithic, on chain |
+| `collar_K` = `min24` + wired constants | **1 REF, 0 own gates** | 175 | 24 → 24 | identical to monolithic, on chain |
 
-`test_componentGateCounts_areUnchanged` asserts every one of those numbers, and the
-netlist bytes behind them, so the cost table in this document cannot drift from the
-compiler in silence ([§14 item 4](#14-open-items-and-known-limits)). Each was also
-cross-checked against TAP-02's own reference implementation, because a fast
-evaluator that is wrong in the same way as the compiler would prove nothing.
+A constant strike needs no circuit at all. TAP-02 numbers signal 0 as the constant
+zero and signal 1 as the constant one, so each bit of `K` is supplied by
+*referencing* one of those two signals. `test_aComposedCollarCostsNoGatesAtAnyStrike`
+publishes three different strikes and the transistor balance does not move once.
 
-The digital is the cheapest in the set at 73 gates, and the 39-gate gap to the
-collar is the whole argument for a component library in one number: the two share
-a comparator, and what differs is only the output block. Composition would let the
-second instrument pay for the output block alone. That composition does not exist
-yet — see [§14 item 11](#14-open-items-and-known-limits).
+#### The measurement
 
-The author of `min24` pays about 0.0017 OKB once. Every instrument afterwards pays
-the flat `TAPEOUT_FEE` of **0.0013 OKB** and burns nothing. If authors set
-`authorFeeBps`, and the circuit NFT trades on TapeOut's circuit market
-(`feeBps = 100`), a component becomes a **cash-flowing asset** whose price is the
-expected fee flow of everything that references it.
+```
+composed min12   transistors burned: 0      circuitInfo gateCount: 193
+monolithic min12 transistors burned: 193    circuitInfo gateCount: 193
+```
 
-That is the precise sense in which Stamp makes the circuit *the traded good* rather
-than a guard, and it is the one differentiator in
-[§15.1](#151-the-essence-in-one-paragraph) that no other TapeOut project occupies.
+Both numbers matter. The chain **knows** the composed circuit runs 193 gates — it
+resolves the REFs and reports the total — and charges for none of them. That is the
+economic claim, performed rather than argued.
 
+#### And the part that was wrong
+
+A composed **collar** resolves to **385 gates** where a monolithic one is **112**,
+and costs **1,184,682 gas to evaluate against 283,231 — 4.18×**, measured on the
+real interpreter.
+
+The reason is specialisation. Comparing against a compile-time constant lets most of
+each bit's logic collapse; a component taking two *variable* operands cannot do
+that, so a generic `cmp24` is 312 gates where a strike-specialised comparator inside
+the 112-gate collar is a fraction of it. Composition therefore trades the author's
+**one-time** transistor cost for a **permanent, per-settlement** gas cost.
+
+For the collar that trade is bad, and it is not close. The author saves 112
+transistors — **0.00112 OKB, about a tenth of a cent** — and every settlement of
+every series on that instrument pays 4.18× the gas forever.
+
+So the honest rule, which this document did not have before the measurement:
+
+> **Composition is free exactly when the component is used at full generality, and
+> expensive when a monolithic circuit could have specialised against a constant.**
+
+`minof2` is the free case: both operands really are variable, the composed circuit
+resolves to *exactly* the monolithic 193 gates, and the author pays nothing. The
+collar is the expensive case. The instruments that genuinely want a component
+library are therefore the **multi-observation** ones — spread, basket, min-of-N —
+and not the strike-based ones, which are better off monolithic.
+
+That is a narrower claim than [§15.1](#151-the-essence-in-one-paragraph) made, and
+the corrections are recorded in
+[§16.21](#1621-the-component-gate-counts-in-65-were-estimates-and-they-were-wrong-by-4)
+and [§16.22](#1622-a-component-library-is-a-pure-win-wrong-it-is-a-trade-and-for-the-collar-a-bad-one).
+What survives is still the differentiator no other TapeOut project occupies: a
+circuit here is a **traded good** with a cash flow, because `authorFeeBps` accrues
+to whoever owns the circuit NFT and the circuit NFT trades on TapeOut's own market.
+The library is real. It is just worth building for two-observation payoffs first.
+
+#### What a REF costs to run
+
+**62,412 gas per REF**, measured — not the ~35,000 this section used to estimate.
+Composition's overhead is the resolution, and it is charged per reference, so a
+deeply nested library pays for its depth at every settlement. Two levels is
+comfortable; the composed collar's three references are what make its 4.18× as
+steep as it is.
 
 ---
 
@@ -2660,7 +2696,7 @@ manager, a named test fails and this document is wrong.
 ### 12.4 The reproduction script is part of the deliverable
 
 `./verify.sh` re-checks every claim this project makes and exits non-zero on any
-divergence. **40 checks, and it passes.**
+divergence. **42 checks, and it passes** — 45 with `--full`.
 
 ```
 $ ./verify.sh
@@ -2668,7 +2704,7 @@ LOCAL -- what this repository proves about itself
   [ok] forge build is clean, with no warnings
   [ok] every contract is inside EIP-170 (24,576) and EIP-3860 (49,152)
        tightest margin: SeriesDeployer, 252 bytes -- it embeds StampSeries' creation code
-  [ok] the whole suite passes (272 tests passed)
+  [ok] the whole suite passes (279 tests passed)
   [ok] every circuit verified exhaustively over a range of widths and parameters
        and the verifier still catches the msb_first comparator bug it was fooled by once
   [ok] --circuit collar  --strike 22000    -- 16,777,216/16,777,216 inputs, bytes unchanged
@@ -2676,7 +2712,9 @@ LOCAL -- what this repository proves about itself
   [ok] --circuit digital --strike 5000000  -- 16,777,216/16,777,216 inputs, bytes unchanged
   [ok] --circuit digital --strike 10000000 -- 16,777,216/16,777,216 inputs, bytes unchanged
   [ok] --circuit minof2  --half 12         -- 16,777,216/16,777,216 inputs, bytes unchanged
-  [ok] all 77 internal links in ARCHITECTURE.md resolve
+  [ok] --circuit cmp     --half 12         -- 16,777,216/16,777,216 inputs, bytes unchanged
+  [ok] --circuit mux     --half 12         -- 33,554,432/33,554,432 inputs, bytes unchanged
+  [ok] all 81 internal links in ARCHITECTURE.md resolve
   [ok] every selector tools/termsheet.py hard-codes matches cast sig
 CHAIN -- every fact section 3 and section 17 assert about X Layer
   [ok] chain id is 196
@@ -2693,11 +2731,11 @@ CHAIN -- every fact section 3 and section 17 assert about X Layer
   [ok] the BTC/USD feed still describes itself as BTC / USD, with 8 decimals
   [ok] a nonexistent Chainlink round answers with a zero price and does not revert
 
-[ok] 40 checks, none failed.
+[ok] 42 checks, none failed.
 ```
 
 Three modes. `--offline` drops the RPC and runs the local proofs alone.
-`--full` adds the two expensive scans and takes **43 checks** to zero failures:
+`--full` adds the two expensive scans and takes **45 checks** to zero failures:
 
 ```
 $ ./verify.sh --full
@@ -2711,7 +2749,7 @@ CHAIN (full) -- the exhaustive scans
        eval matches reference: 280/280
        step matches reference: 16/16
 
-[ok] 43 checks, none failed.
+[ok] 45 checks, none failed.
 ```
 
 Those two take about eight minutes and are the ones a public RPC will rate-limit,
@@ -2807,8 +2845,9 @@ In order. Decided now, while it is cheap, rather than at midnight on 4 December:
 | 2 | The exact Data Streams **stream id for NVDA/USD on X Layer** is not in hand. | Needed for the reference instrument. | Coverage is from OKX's and Chainlink's announcements (**secondary**). Ask in the TapeOut/X Layer developer channel, or read it from Chainlink's stream directory. |
 | 3 | NVDAx has **no meaningful local DEX liquidity** (0.311 tokens in the v4 singleton) and the claim tokens will have none either. | A design that needs a venue to sell the unwanted leg does not work here. | **VERIFIED, and this is what Change 1 answers.** Creation is now a trade at a maker's price, so neither leg needs a market to exist ([§2.9](#29-a-counterparty-not-a-market)). What remains unsolved and is **accepted**: a taker who changes their mind before settlement has no venue to exit into and must hold or find a bilateral buyer. |
 | 3b | An oracle-free local-TWAP observation source is impossible on X Layer today. | It would have been the strongest version of "no oracle". | **VERIFIED and closed.** Killed by the 0.311 NVDAx measurement, not by argument. [§2.4](#24-the-oracle-is-a-property-of-the-instrument-not-of-the-protocol) states what is actually claimed instead. |
-| 4 | Component gate counts in [§6.5](#65-the-component-library-and-why-it-is-the-real-product) are **estimated**. | They set the tape-out cost table. | **Half closed.** The three instruments the compiler actually emits are now measured and asserted by `test_componentGateCounts_areUnchanged` — collar 112 gates, digital 73, `minof2` 193, with the netlist bytes pinned too, so the cost table cannot drift in silence. The *component* counts stay estimated, and must, because a component's gate count only means anything once something REF-references it — which is item 11. |
-| 11 | **REF composition does not exist.** The compiler emits one monolithic NAND netlist and never emits the REF element. | It is the mechanism behind [§6.5](#65-the-component-library-and-why-it-is-the-real-product) and behind the differentiator [§15.1](#151-the-essence-in-one-paragraph) claims — a component as a cash-flowing asset. | **OPEN, and the largest gap between what this document argues and what the code does.** The economics are verified from four live receipts ([§3.11](#311-tapeout-economics-measured-from-four-live-receipts)): REF composition burns **zero** transistors, so a referenced component is paid for once by its author and free to everyone after. Nothing in the vault blocks it — a REF-composed circuit evaluates through the same `eval`, and the 39-gate gap between the digital and the collar is the saving in one number. What is missing is compiler work: emit `0x02` records, tape out `cmp24` and `mux24` as their own circuits, and reference them. No contract changes. |
+| 4 | Component gate counts in [§6.5](#65-the-component-library--built-measured-and-narrower-than-it-looked) are **estimated**. | They set the tape-out cost table. | **Half closed.** The three instruments the compiler actually emits are now measured and asserted by `test_componentGateCounts_areUnchanged` — collar 112 gates, digital 73, `minof2` 193, with the netlist bytes pinned too, so the cost table cannot drift in silence. The *component* counts stay estimated, and must, because a component's gate count only means anything once something REF-references it — which is item 11. |
+| 11 | ~~REF composition does not exist.~~ | — | **CLOSED, and it changed the conclusion.** Two parameter-free components (`cmp`, `mux`) are built and exhaustively verified; `min` composes from them with **zero gates of its own**, and a collar composes from `min` with the strike wired to TAP-02's constant signals. Measured on real contracts in `test/fork/RefComposition.t.sol`: a composed circuit burns **0 transistors** while `circuitInfo` reports the full resolved gate count. But a composed collar runs **385 gates / 1,184,682 gas** against a monolithic **112 / 283,231** — **4.18×** — because a generic comparator cannot specialise against a constant. So composition is free only at full generality (`minof2` composes to exactly its monolithic 193 gates) and expensive otherwise. See [§6.5](#65-the-component-library--built-measured-and-narrower-than-it-looked), [§16.21](#1621-the-component-gate-counts-in-65-were-estimates-and-they-were-wrong-by-4), [§16.22](#1622-a-component-library-is-a-pure-win-wrong-it-is-a-trade-and-for-the-collar-a-bad-one), [§16.23](#1623-a-ref-costs-about-35000-gas-wrong--62412). |
+| 11b | **No component is taped out on mainnet**, so no instrument references one in production. | The library's economics only accrue to a real author once the components exist on chain. | **OPEN.** Proven end to end on a fork; it needs the mainnet session and about 385 extra transistors (≈0.004 OKB) to tape `cmp24` and `mux24` out for real. Given [§16.22](#1622-a-component-library-is-a-pure-win-wrong-it-is-a-trade-and-for-the-collar-a-bad-one), the reference collar should stay **monolithic**, and the components exist for the two-observation instruments. |
 | 12 | **Sequential instruments are refused at registration**, and the code to evaluate them is orphaned. | Four of the nine rows in [§6.4](#64-the-instruments-this-makes-possible-without-touching-the-vault) — barrier, Asian, autocallable, range accrual — are the ones a venue with a menu cannot offer. | **OPEN, and gated deliberately.** `StampFactory` reverts `SequentialNotYetSupported` for any `nLatch != 0`; `PayoffCircuit.readNumeratorSequential` is written and tested but called by no contract. The blocker is concrete and arithmetic: `StampSeries` has **252 bytes** of growth before `SeriesDeployer` breaks EIP-170 (item 10a), and latched state plus a state write plus the sequential read path are far more than that. It needs a second architectural split, not a patch. Refusing registration is the right behaviour until then — a series whose circuit could never be stepped would always take its fallback. |
 | 5 | X Layer's tokenised-stock market size (**$259–304 M**) is **secondary**. | Used only in positioning, never in a mechanism. | Measurable by summing `totalSupply × price` over the xStock token set; not yet done. |
 | 6 | The TapeOut **factory is unsealed** (`isSealed() == false`), so new processors could in future use a different, owned beacon. | Would not affect any existing series. | **VERIFIED.** Handled by pinning per instrument and by registration rule 3's disjunction. |
@@ -2966,6 +3005,61 @@ did `$((latest + 5))` in shell, which truncated a 20-digit id and asked for a
 round in a nonexistent phase — so it saw a revert and reported that §3.14 no
 longer held. The script was wrong before the document was. Both are fixed, and the
 probe now asserts the exact field-by-field behaviour of both cases.
+
+### 16.21 "The component gate counts in §6.5 were estimates." **And they were wrong by 4×.**
+
+The table estimated `cmp24` at **~75 gates** and `mux24` at **~96**. Built and
+counted, they are **312** and **73**. The comparator was out by a factor of 4.2 and
+in the direction that matters — it is the expensive half, and the estimate made
+composition look cheaper than it is.
+
+`mux24` came in *under* its estimate, which is the tell: these were not measurements
+with error bars, they were guesses that happened to look like a table. Four of them
+were in a document that priced tape-out from them.
+
+**How it was caught.** By building them. [§14 item 4](#14-open-items-and-known-limits)
+had flagged the counts as estimated and named the test that would fix it, and that
+test did not exist; writing `test_componentGateCounts_areUnchanged` meant producing
+real circuits, and the real circuits disagreed. Every count in this document is now
+asserted by that test against a committed netlist, so the next drift fails the suite
+instead of ageing quietly.
+
+### 16.22 "A component library is a pure win." **Wrong. It is a trade, and for the collar a bad one.**
+
+This document argued the component library was "the real product": composition burns
+zero transistors, so an instrument assembled from references costs its author
+nothing. All of that is true and is now measured on chain.
+
+What was missing is the other side. A composed collar resolves to **385 gates and
+1,184,682 gas** where a monolithic one is **112 gates and 283,231** — **4.18×**,
+forever, on every settlement of every series using it. The author's saving is 112
+transistors, **0.00112 OKB**. Trading a tenth of a cent once for 4× the gas in
+perpetuity is not a win, and the earlier framing would have had an author take that
+trade without being told.
+
+The cause is specialisation, and it should have been obvious before it was measured:
+a comparator against a compile-time constant collapses most of its logic, and a
+reusable component taking two variable operands cannot. Genericity is exactly what
+makes a component reusable and exactly what makes it expensive.
+
+What survives is narrower and still real: composition is free **when the component
+is used at full generality**. `minof2` composes to *exactly* its monolithic 193
+gates, because with two variable operands there is nothing to specialise. So the
+library is worth building for multi-observation payoffs and not for strike-based
+ones.
+
+**How it was caught.** By measuring the thing the document was arguing for instead
+of only the half of it that supported the argument. The zero-transistor claim had
+been verified from four live receipts months earlier; nobody had asked what the
+composed circuit then cost to *run*. One `eval` against the real interpreter
+answered it.
+
+### 16.23 "A REF costs about 35,000 gas." **Wrong — 62,412.**
+
+Measured on the real interpreter, a REF's resolution overhead is **62,412 gas**,
+not the ~35,000 §6.5 estimated, and it is charged **per reference**. A nested
+library pays for its depth at every settlement, which is a real constraint on how
+deep a component tree should go and was invisible while the number was a guess.
 
 ### 16.1 "`circuitInfo`'s fourth field is an *element* count, not a gate count." **Wrong.**
 
@@ -3491,7 +3585,7 @@ from `tools/compile_instruments.py` and are asserted by a test
 | transistors to mint | 112 = 0.00112 OKB |
 | tape-out fee | 0.0013 OKB |
 
-That is a third of the ~171 gates [§6.5](#65-the-component-library-and-why-it-is-the-real-product)
+That is a third of the ~171 gates [§6.5](#65-the-component-library--built-measured-and-narrower-than-it-looked)
 estimated, because the strike is a compile-time constant: each comparator stage against a known
 `K_i` collapses to one or two gates, and a constant bit of `K` costs nothing at all since signals
 0 and 1 are free (TAP-02 §2).

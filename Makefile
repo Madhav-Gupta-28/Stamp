@@ -63,6 +63,8 @@ circuits:
 	$(COMPILE) verify --circuit digital --strike 5000000  --bits 24
 	$(COMPILE) verify --circuit digital --strike 10000000 --bits 24 --fixture digital_otm_vectors.json
 	$(COMPILE) verify --circuit minof2  --half 12
+	$(COMPILE) verify --circuit cmp     --half 12
+	$(COMPILE) verify --circuit mux     --half 12
 
 fixtures:
 	$(COMPILE) fixture --circuit collar  --strike 22000    --bits 24
@@ -70,6 +72,10 @@ fixtures:
 	$(COMPILE) fixture --circuit digital --strike 5000000  --bits 24
 	$(COMPILE) fixture --circuit digital --strike 10000000 --bits 24 --fixture digital_otm_vectors.json
 	$(COMPILE) fixture --circuit minof2  --half 12
+	$(COMPILE) fixture --circuit cmp     --half 12
+	$(COMPILE) fixture --circuit mux     --half 12
+	$(COMPILE) fixture --circuit cmp     --half 24
+	$(COMPILE) fixture --circuit mux     --half 24
 	@echo
 	@echo 'regenerated -- review `git diff tools/*.json` before committing.'
 

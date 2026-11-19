@@ -105,6 +105,8 @@ verify_circuit --circuit collar  --strike 5000000 --bits 24 --fixture collar_btc
 verify_circuit --circuit digital --strike 5000000 --bits 24
 verify_circuit --circuit digital --strike 10000000 --bits 24 --fixture digital_otm_vectors.json
 verify_circuit --circuit minof2  --half 12
+verify_circuit --circuit cmp     --half 12
+verify_circuit --circuit mux     --half 12
 
 # The specification's own cross-references.
 read -r total broken rest < <(python3 -I tools/links_check.py ARCHITECTURE.md)
