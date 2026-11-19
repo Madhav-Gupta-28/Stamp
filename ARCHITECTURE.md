@@ -2468,7 +2468,7 @@ that harder than anything else.
 | **2** | **19 Nov** | *(done)* `Observation.sol`, `AggregatorV3` path | **done**: 19 fork tests against the live BTC/USD feed — real round scaled to cents, the all-zeros ghost round refused, negative and zero prices refused, two-sided window, LSB-first packing, and a fuzz proving it never reverts |
 | 3 | 20–23 Nov | `StampClaim`, `StampSeries` (open / take / cancel / mint / redeem / observe / challenge / settleFallback / claim), `StampFactory` | the whole of [§12.1](#121-unit--foundry-both-18--and-6-decimal-collateral), [§12.1b](#121b-the-offer--unit) and [§12.2](#122-adversarial) green |
 | **4** | **19 Nov** | *(done)* `StampTerms` + `tools/termsheet.py` (digest, render, publish, verify) + `tools/selectors.sh` | **done**: 5 differential tests over 4 vector shapes; the tool read a real deployed series over RPC and its recomputed digest matched the chain exactly |
-| 5 | 25 Nov | `tools/compile_collar.py` + exhaustive verification | 16,777,216 / 16,777,216 inputs match the reference model |
+| **5** | **19 Nov** | *(done)* `tools/compile_collar.py`: build, exhaustive verify, well-formedness against the chain, fixture, self-check | **done**: **16,777,216 / 16,777,216** inputs, 112 gates, 784 bytes; the live TapeOut contract confirms well-formedness; exhaustive verification caught a real compiler bug that 512 random inputs did not |
 | 6 | 26 Nov | **Mainnet:** buy 0.1 BEM, create the Stamp processor, tape out `cmp24`, `mux24`, `min24`, then the collar as 1 REF | circuit ids on chain, and a receipt showing **0 transistors burned** for the REF-composed collar |
 | 7 | 26 Nov | **Mainnet:** `opener.open` (0.08 OKB), publish the term sheet, `DomainBinding.bind` (free) | `tape://<id>.2.<cpu>.tape` resolves, and `termsheet.py verify` says the page is the terms |
 | 8 | 27–28 Nov | **Mainnet:** deploy the factory and one NVDAx collar series; real two-wallet `open` → `take` | transaction hashes in `DEPLOYMENTS.md`; a stranger's wallet holds the upside leg |
@@ -2745,6 +2745,29 @@ so.
 creation a trade rather than a mint. Notably, the corrected design *contains* the
 old one — `open` then `cancel` is exactly `mint` — so the error cost a day of
 thinking and no code.
+
+### 16.18 The exhaustive check earned its keep on the first run
+
+The collar compiler's comparator rippled from the most significant bit downwards.
+That form needs **two** state bits — "already less" and "still equal" — and it was
+written with one, so every `x` below the lowest set bit of `K` compared as
+not-less and the circuit returned `K` instead of `x`.
+
+It passed TAP-02 well-formedness. It passed the deployed contract's own
+well-formedness simulation. It passed **512 random inputs against TAP-02's
+reference implementation**. The exhaustive check failed it immediately, at `x = 1`.
+
+Measured afterwards, with the bug deliberately reintroduced: a 512-sample random
+test passes the broken circuit **336 times out of 512**. Sampling had roughly a
+two-in-three chance of shipping it, every time it was run.
+
+The fix is the direction, not the logic: rippling upwards makes one state bit
+sufficient, because a more significant bit is processed later and overrides
+whatever the lower bits decided — which is exactly how magnitude comparison works.
+
+`compile_collar.py selfcheck` now reintroduces this bug on purpose and asserts the
+verifier catches it, and prints how often sampling would not have. A verifier that
+has never been shown to fail is not evidence.
 
 ### 16.17 A passing test suite said nothing about whether the code could be deployed
 
@@ -3116,6 +3139,39 @@ composed version, burning **0 transistors**
 from `tools/compile_collar.py` and are asserted by a test
 ([§14](#14-open-items-and-known-limits) item 4).
 
+### B.2b What it actually compiles to
+
+`tools/compile_collar.py` emits NAND records only. For `K = 22,000` over 24 bits:
+
+| | |
+| --- | --- |
+| gates | **112** |
+| netlist | **784 bytes** |
+| `nIn` / `nOut` / `nState` | 24 / 24 / 0 |
+| evaluation gas | ~**305,000**, which is **0.15%** of an X Layer block |
+| transistors to mint | 112 = 0.00112 OKB |
+| tape-out fee | 0.0013 OKB |
+
+That is a third of the ~171 gates [§6.5](#65-the-component-library-and-why-it-is-the-real-product)
+estimated, because the strike is a compile-time constant: each comparator stage against a known
+`K_i` collapses to one or two gates, and a constant bit of `K` costs nothing at all since signals
+0 and 1 are free (TAP-02 §2).
+
+The construction, in full:
+
+```
+lt := (x < K), rippling from the LEAST significant bit upwards
+    K_i = 1  ->  lt' = (not x_i) or  lt        nand(x_i, not lt)
+    K_i = 0  ->  lt' = (not x_i) and lt        not(nand(not x_i, lt))
+
+out_i, as the last nOut gates, in index order (TAP-02 section 4)
+    K_i = 1  ->  out_i = x_i or (not lt)       nand(not x_i, lt)
+    K_i = 0  ->  out_i = x_i and lt            not(nand(x_i, lt))
+```
+
+The upward ripple is the part worth stating, and
+[§16.18](#1618-the-exhaustive-check-earned-its-keep-on-the-first-run) is why.
+
 ### B.3 How it is verified — exhaustively, not by sampling
 
 This is the step that replaces an audit, and it is only possible because the payoff
@@ -3131,13 +3187,41 @@ tools/compile_collar.py --strike 22000 --bits 24 --verify
 # mismatches: 0
 ```
 
-Three distinct things are being compared, and all three must agree:
+Four distinct things are compared, and all four must agree:
 
-1. the **intent** — a four-line Python model of `min(x, K)`;
-2. the **netlist**, evaluated by TAP-02's reference implementation over **every
-   possible input**;
-3. the **chain**, evaluated by the real interpreter on a sample, because 16.7 M
-   `eth_call`s is not a reasonable thing to do to a public endpoint.
+1. the **intent** — a closed-form model of `min(x, K)` as bit-vectors;
+2. the **netlist**, evaluated over **every possible input**;
+3. **TAP-02's own reference implementation**, on a random sample, because the fast
+   evaluator in (2) is ours and an evaluator wrong in the same way as the compiler
+   would prove nothing;
+4. **the deployed contract**, which is asked directly whether it would accept the
+   netlist — see below.
+
+**How 16.7 million evaluations take a second.** Each signal is held as a
+`2^24`-bit integer whose bit `j` is that signal's value when the input is `j`, so
+a NAND across every input at once is a single `~(a & b)` on two 2 MB integers. The
+whole exhaustive run is one pass over 112 gates rather than 16,777,216 passes over
+a 112-element interpreter loop. The first version built those input vectors by
+concatenating one period at a time, which is quadratic and did not finish; the
+doubling construction that replaced it is checked against the naive definition at
+widths 1, 2, 3, 5 and 8.
+
+**The chain's own verdict.** TAP-02 §6 notes that a simulated `tapeout` reaches
+the well-formedness checks only when it carries the fee from an address whose
+balance covers it — which an `eth_call` state override can arrange. So
+`compile_collar.py wellform` asks the deployed processor directly:
+
+```
+simulated tapeout of 784 bytes against 0xB04E…93FF
+  -> 0x03dee4c5 ERC1155InsufficientBalance(...)
+[ok] reached the transistor burn, which is as far as a simulation by an address
+     holding no transistors can get
+```
+
+Reaching the burn means every §3 check passed **on the deployed contract**, not on
+our loader. The controls confirm the method discriminates: a bad opcode returns
+`Error("bad opcode")`, a forward reference `Error("NAND: future signal")`, a zero
+output width `Error("no outputs")`, and a wrong fee `Error("tapeout fee")`.
 
 Layer 2 is what makes the claim total. There is no input for which this instrument
 does something unexpected, and that is a statement about all 16,777,216 of them
