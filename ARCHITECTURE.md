@@ -1213,6 +1213,48 @@ returning the floor when nothing can be observed; and a broken pin refusing sett
 dust in [§8.3](#83-rounding-has-exactly-one-safe-direction) became visible as a concrete
 satoshi rather than a theoretical wei.
 
+### 3.17 What sequential support costs, measured not estimated
+
+[§14 item 12](#14-open-items-and-known-limits) used to say sequential circuits were
+blocked by a tight size margin. "Tight" is not a number, so here is the number.
+
+`SeriesDeployer` carries `type(StampSeries).creationCode` inside its own runtime —
+that is the whole reason it exists ([§16.17](#1617-a-passing-test-suite-said-nothing-about-whether-the-code-could-be-deployed)) — so
+**every byte added to `StampSeries` is a byte added to `SeriesDeployer`**, which
+sits at 24,324 against EIP-170's 24,576. The margin is **252 bytes**, and
+`./verify.sh` prints it on every run so it can never again be a word.
+
+The experiment: add to `StampSeries` the minimum a sequential series needs — one
+`bytes` state variable and one write to it at settlement — and build.
+
+```
+            StampSeries initcode      20,858
+            SeriesDeployer runtime    25,055      limit 24,576
+            -> OVER BY 479 BYTES
+```
+
+**The first line of sequential support already overshoots by 479 bytes**, before
+any state threading, any `step` loop, any sequential read path, and before the
+factory stops refusing it. So this is not a feature waiting on a few hundred spare
+bytes; it needs the creation code moved out of the deployer's runtime into a
+data-only contract, which is a change to the path that deploys every series that
+holds money.
+
+That is step one, not the whole job. The harder blocker is a design question:
+`challenge` replays the observation with different proofs, and a latched circuit's
+output depends on the *sequence* of inputs it has seen. Either state is recomputed
+from scratch on every challenge — in which case `step` is being used as a pure
+function and the latches buy nothing — or settlement becomes path-dependent and the
+"closest reading wins" argument in [§5.3](#53-stampseries--settlement) stops
+holding, because two settlers replaying different paths reach different states from
+the same final reading. Neither answer is written yet, and shipping the size fix
+without it would produce a vault that accepts barrier instruments and settles them
+ambiguously.
+
+Measured here so the decision is made on evidence: sequential is **out of scope for
+this submission**, and said so in [§6.4](#64-the-instruments-this-makes-possible-without-touching-the-vault)
+rather than left looking like a feature.
+
 
 ## 4. System architecture
 
@@ -2586,7 +2628,9 @@ end-to-end test behind it:
 | `test/fork/ConstantDenominator.t.sol` | **`DenomKind.Constant` had never been settled.** Every settlement in the suite used `DenomKind.Source`; the constant path was registration-tested only, and it is the denominator for five of the nine rows in [§6.4](#64-the-instruments-this-makes-possible-without-touching-the-vault). Also the first tests to settle at `w = ONE` and at `w = 0`. | 5 |
 | `test/fork/MultiSource.t.sol` | **No series with two sources had ever been created or settled.** `Observation.pack` was unit-tested with two sources, but registration's width arithmetic, `observe` with two proofs, the worst-timed-reading attribution in `_evaluate`, and `denomSource` actually selecting between observations had only ever run with `n == 1`. | 10 |
 | `test/unit/QuoteCheck.t.sol` | `StampLens` claimed to flag non-standard quote tokens and did not. Now it does, against raw returns `abi.encode` cannot produce. | 14 |
-| `test/unit/GateCounts.t.sol` | Gate counts set the cost table in this document and nothing asserted them. | 3 |
+| `test/unit/GateCounts.t.sol` | Gate counts set the cost table in this document and nothing asserted them. | 4 |
+| `test/fork/RefComposition.t.sol` | **The component library did not exist.** [§6.5](#65-the-component-library--built-measured-and-narrower-than-it-looked) argued it was "the real product" and the compiler had never emitted a REF. Now it does, and the measurement narrowed the claim. | 6 |
+| `test/fork/DataStreams.t.sol` | [§3.9](#39-chainlink-data-streams-on-x-layer-live-free-and-permissionless) asserted the verifier was live, free and permissionless in prose. Now each is a test, and what is still unproven is a test too. | 8 |
 
 ### 12.1 Unit — Foundry, both 18- and 6-decimal collateral
 
@@ -2704,7 +2748,7 @@ LOCAL -- what this repository proves about itself
   [ok] forge build is clean, with no warnings
   [ok] every contract is inside EIP-170 (24,576) and EIP-3860 (49,152)
        tightest margin: SeriesDeployer, 252 bytes -- it embeds StampSeries' creation code
-  [ok] the whole suite passes (279 tests passed)
+  [ok] the whole suite passes (287 tests passed)
   [ok] every circuit verified exhaustively over a range of widths and parameters
        and the verifier still catches the msb_first comparator bug it was fooled by once
   [ok] --circuit collar  --strike 22000    -- 16,777,216/16,777,216 inputs, bytes unchanged
@@ -2804,7 +2848,7 @@ that harder than anything else.
 | **8a** | **19 Nov** | *(done)* `script/DeployXLayer.s.sol`, three phases, and the full trade rehearsed against mainnet state | **done**: 9 fork tests. The rehearsal runs on **real WBTC** and the **real Chainlink BTC/USD feed**, through a collar taped out onto a real TapeOut processor and evaluated by TapeOut's own interpreter ([§3.16](#316-the-full-trade-rehearsed-on-real-wbtc-and-the-real-feed)) |
 | 8b | 27–28 Nov | **Mainnet:** run the three phases; real two-wallet `open` → `take` | transaction hashes in `DEPLOYMENTS.md`; a stranger's wallet holds the upside leg |
 | **9a** | **19 Nov** | *(done)* `StampLens`: terms, health with a live solvency check, circuit, raw netlist, the offer book, both payoff curves, and `checkQuote` | **done**: 9 fork tests + 14 unit. The curve is **the circuit's own answer** at every point, not a model of it ([§5.9](#59-stamplens--the-payoff-curve-is-the-circuit-not-a-model)) |
-| **G** | **19 Nov** | *(done)* **Gap audit**: every line of `src/` read against this document. Closed: the two untested settlement paths, the four document defects, `verify.sh`, the `Makefile`, `DEPLOYMENTS.md`, the gate-count assertion | **done**: 272 tests, and `./verify.sh` passes 40 checks ([§12.4](#124-the-reproduction-script-is-part-of-the-deliverable)). Two instruments added — the digital and `minof2` — each verified on all 16,777,216 inputs. Left open and said so: REF composition ([§14 item 11](#14-open-items-and-known-limits)) and sequential circuits ([item 12](#14-open-items-and-known-limits)) |
+| **G** | **19–20 Nov** | *(done)* **Gap audit**: every line of `src/` read against this document, and every promise in it re-checked. Closed: the two untested settlement paths, the four document defects, `verify.sh`, the `Makefile`, `DEPLOYMENTS.md`, the gate-count assertion, **REF composition**, and the Data Streams properties | **done**: 287 tests, and `./verify.sh` passes 42 checks, 45 with `--full` ([§12.4](#124-the-reproduction-script-is-part-of-the-deliverable)). Four circuits added — the digital, `minof2`, and the `cmp`/`mux` components — each verified on every input it can be given. Four claims corrected ([§16.20](#1620-a-nonexistent-chainlink-round-returns-160-bytes-of-zero-wrong-in-detail)–[§16.23](#1623-a-ref-costs-about-35000-gas-wrong--62412)). Left open with the blocker measured: sequential circuits ([§3.17](#317-what-sequential-support-costs-measured-not-estimated)) |
 | 9b | 29–30 Nov | The site, on top of the lens: the term sheet rendered live, the curve plotted, the offer book | a stranger can read an instrument with no wallet |
 | 10 | 1 Dec | **Mainnet:** settle that series and claim both legs | `Settled` and two `Claimed` transactions on chain |
 | 11 | 2 Dec | Data Streams path, **if** credentials have arrived; otherwise skip — the `AggregatorV3` path already settled a real series | a second series settled against a signed report |
@@ -2841,22 +2885,13 @@ In order. Decided now, while it is cheap, rather than at midnight on 4 December:
 
 | # | Item | Why it matters | Status |
 | --- | --- | --- | --- |
-| 1 | **A live Data Streams report has not been pushed through `verify` end to end**, and registration therefore **refuses** `DataStreamsV3` sources for now (`DataStreamsNotYetSupported`). | It is the intended observation path for equities. Refusing registration is deliberate: a series declaring a source settlement cannot verify would always take its fallback, which is a trap rather than a feature. The gate and the `KindUnsupported` fault are both removed by build-order step 11. | The verifier is proven live, free, open and reachable ([§3.9](#39-chainlink-data-streams-on-x-layer-live-free-and-permissionless)). Closing it needs Data Streams API credentials to *fetch* a report; using one needs nothing. Until then the `AggregatorV3` path (live BTC/USD feed verified) is the fallback and is built first. **UNVERIFIED.** |
-| 2 | The exact Data Streams **stream id for NVDA/USD on X Layer** is not in hand. | Needed for the reference instrument. | Coverage is from OKX's and Chainlink's announcements (**secondary**). Ask in the TapeOut/X Layer developer channel, or read it from Chainlink's stream directory. |
+| 1 | **A live Data Streams report has not been pushed through `verify` end to end**, and registration therefore **refuses** `DataStreamsV3` sources for now (`DataStreamsNotYetSupported`). | It is the intended observation path for equities. Refusing registration is deliberate: a series declaring a source settlement cannot verify would always take its fallback, which is a trap rather than a feature. | **OPEN, and now bounded by tests instead of prose.** `test/fork/DataStreams.t.sol` asserts the three properties the design depends on against the live `VerifierProxy 2.0.0`: `s_feeManager() == 0` so verification is **free**, `s_accessController() == 0` so it is **open to anyone** (which is what makes a permissionless settler possible at all), and a forged report is rejected by **routing** — an attacker-chosen config digest reverts `VerifierNotFound(bytes32)` before any signature check, so a report cannot be fabricated, only replayed from a real feed. `Observation` already reports that revert as `CallFailed`. What remains unproven is only whether a **genuine** report is accepted, which needs credentials to *fetch* one; using one needs nothing, and the two zero-address checks are the proof of that. 8 tests. || 2 | The exact Data Streams **stream id for NVDA/USD on X Layer** is not in hand. | Needed for the reference instrument. | Coverage is from OKX's and Chainlink's announcements (**secondary**). Ask in the TapeOut/X Layer developer channel, or read it from Chainlink's stream directory. |
 | 3 | NVDAx has **no meaningful local DEX liquidity** (0.311 tokens in the v4 singleton) and the claim tokens will have none either. | A design that needs a venue to sell the unwanted leg does not work here. | **VERIFIED, and this is what Change 1 answers.** Creation is now a trade at a maker's price, so neither leg needs a market to exist ([§2.9](#29-a-counterparty-not-a-market)). What remains unsolved and is **accepted**: a taker who changes their mind before settlement has no venue to exit into and must hold or find a bilateral buyer. |
 | 3b | An oracle-free local-TWAP observation source is impossible on X Layer today. | It would have been the strongest version of "no oracle". | **VERIFIED and closed.** Killed by the 0.311 NVDAx measurement, not by argument. [§2.4](#24-the-oracle-is-a-property-of-the-instrument-not-of-the-protocol) states what is actually claimed instead. |
 | 4 | Component gate counts in [§6.5](#65-the-component-library--built-measured-and-narrower-than-it-looked) are **estimated**. | They set the tape-out cost table. | **Half closed.** The three instruments the compiler actually emits are now measured and asserted by `test_componentGateCounts_areUnchanged` — collar 112 gates, digital 73, `minof2` 193, with the netlist bytes pinned too, so the cost table cannot drift in silence. The *component* counts stay estimated, and must, because a component's gate count only means anything once something REF-references it — which is item 11. |
 | 11 | ~~REF composition does not exist.~~ | — | **CLOSED, and it changed the conclusion.** Two parameter-free components (`cmp`, `mux`) are built and exhaustively verified; `min` composes from them with **zero gates of its own**, and a collar composes from `min` with the strike wired to TAP-02's constant signals. Measured on real contracts in `test/fork/RefComposition.t.sol`: a composed circuit burns **0 transistors** while `circuitInfo` reports the full resolved gate count. But a composed collar runs **385 gates / 1,184,682 gas** against a monolithic **112 / 283,231** — **4.18×** — because a generic comparator cannot specialise against a constant. So composition is free only at full generality (`minof2` composes to exactly its monolithic 193 gates) and expensive otherwise. See [§6.5](#65-the-component-library--built-measured-and-narrower-than-it-looked), [§16.21](#1621-the-component-gate-counts-in-65-were-estimates-and-they-were-wrong-by-4), [§16.22](#1622-a-component-library-is-a-pure-win-wrong-it-is-a-trade-and-for-the-collar-a-bad-one), [§16.23](#1623-a-ref-costs-about-35000-gas-wrong--62412). |
 | 11b | **No component is taped out on mainnet**, so no instrument references one in production. | The library's economics only accrue to a real author once the components exist on chain. | **OPEN.** Proven end to end on a fork; it needs the mainnet session and about 385 extra transistors (≈0.004 OKB) to tape `cmp24` and `mux24` out for real. Given [§16.22](#1622-a-component-library-is-a-pure-win-wrong-it-is-a-trade-and-for-the-collar-a-bad-one), the reference collar should stay **monolithic**, and the components exist for the two-observation instruments. |
-| 12 | **Sequential instruments are refused at registration**, and the code to evaluate them is orphaned. | Four of the nine rows in [§6.4](#64-the-instruments-this-makes-possible-without-touching-the-vault) — barrier, Asian, autocallable, range accrual — are the ones a venue with a menu cannot offer. | **OPEN, and gated deliberately.** `StampFactory` reverts `SequentialNotYetSupported` for any `nLatch != 0`; `PayoffCircuit.readNumeratorSequential` is written and tested but called by no contract. The blocker is concrete and arithmetic: `StampSeries` has **252 bytes** of growth before `SeriesDeployer` breaks EIP-170 (item 10a), and latched state plus a state write plus the sequential read path are far more than that. It needs a second architectural split, not a patch. Refusing registration is the right behaviour until then — a series whose circuit could never be stepped would always take its fallback. |
-| 5 | X Layer's tokenised-stock market size (**$259–304 M**) is **secondary**. | Used only in positioning, never in a mechanism. | Measurable by summing `totalSupply × price` over the xStock token set; not yet done. |
-| 6 | The TapeOut **factory is unsealed** (`isSealed() == false`), so new processors could in future use a different, owned beacon. | Would not affect any existing series. | **VERIFIED.** Handled by pinning per instrument and by registration rule 3's disjunction. |
-| 7 | No **audit**, of Stamp or of TapeOut's interpreter. | It is a settlement contract holding collateral. | Stated, not hidden ([§10.2](#102-what-is-deliberately-trusted)). Aarka's 5 audit rounds inform the design; they do not cover this code. |
-| 8 | **Corporate actions** cannot be guarded on chain, because NVDAx does not implement ERC-8056. | A split between registration and settlement moves the payoff. | **VERIFIED** (`uiMultiplier()` reverts). Instrument-level disclosure (F-9). Keeping instrument tenors short is the practical mitigation. |
-| 9 | ~~ERC-6551 brain wallets are unused by this design.~~ | — | **CLOSED by Change 2.** The container now hosts the instrument's term sheet, checked against an on-chain digest ([§2.10](#210-why-the-term-sheet-is-derived-from-the-chain-not-published-to-it), [§3.13](#313-deweb-is-live-free-to-activate-and-almost-unused)). |
-| 9b | A **protocol fee switch does not exist**, by design — no contract here has an owner. | Criterion 1 asks for a revenue model. | **VERIFIED and intentional.** The revenue is author-side, not landlord-side; [§15.4](#154-the-business-model-stated-plainly) says exactly how. |
-| 9c | The **quote asset is unguarded** against fee-on-transfer behaviour (F-16). | A maker could receive less than `cost`. | **ACCEPTED, and the limit is now exact.** The maker names the quote asset and the protocol takes no custody of it. `StampLens.checkQuote` reports the one thing a view can establish — whether the address is a working ERC-20 (code, a usable `decimals()`, a well-formed `symbol()`, an answering `totalSupply` and `balanceOf`), which catches the common wrong-chain or mistyped address. **Fee-on-transfer is not detectable from a view** and is not claimed to be: finding it out requires moving tokens. `wellFormed` says the token works, never that it is honest, and `test_aWellFormedTokenCanStillBeDishonest` exists so that is never misread. 14 tests. |
-| 10a | ~~`StampFactory` and `SeriesDeployer` exceed the EIP-170 contract size limit.~~ | — | **CLOSED.** Every contract now fits, verified by `forge build --sizes` and by a real broadcast deployment to a node started with `--code-size-limit 24576` ([§16.17](#1617-a-passing-test-suite-said-nothing-about-whether-the-code-could-be-deployed)). Margins: factory 13,177, deployer 252, series 10,861. The deployer's margin is thin and is the number to watch when anything is added to `StampSeries`. |
+| 12 | **Sequential instruments are refused at registration**, and the code to evaluate them is orphaned. | Four of the nine rows in [§6.4](#64-the-instruments-this-makes-possible-without-touching-the-vault) — barrier, Asian, autocallable, range accrual — are the ones a venue with a menu cannot offer. | **OPEN, and now measured rather than estimated.** `StampFactory` reverts `SequentialNotYetSupported` for any `nLatch != 0`; `PayoffCircuit.readNumeratorSequential` is written and tested but called by no contract. Adding **one `bytes` state variable and a single write** to `StampSeries` puts `SeriesDeployer` at **25,055 bytes — 479 over EIP-170** ([§3.17](#317-what-sequential-support-costs-measured-not-estimated)). That is the floor, before any state threading, step loop or sequential read path. So this needs an architectural change first, and there is a **second, harder** blocker that is not about size at all: a challenge replays the observation, and with latched state the result becomes path-dependent unless state is recomputed from scratch, which would break the "closest reading wins" equilibrium that [§5.3](#53-stampseries--settlement) rests on. Refusing registration is the right behaviour until both are answered. |
 | 13 | The **challenge window is 1 hour** and the number is a judgement call. | Too short invites a badly-timed report; too long delays claims. | **ASSUMPTION.** One hour is ~3,600 X Layer blocks and comfortably longer than any observed reorg. Revisit with data. |
 
 ---
