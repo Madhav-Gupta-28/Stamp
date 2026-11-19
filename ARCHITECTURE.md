@@ -957,9 +957,9 @@ The other measured fees:
 
 | Fee | Value | Read from |
 | --- | --- | --- |
-| `TAPEOUT_FEE` on the processor | **1.3 × 10^15 wei = 0.0013 OKB** | `cast call $P "TAPEOUT_FEE()(uint256)"`; confirmed as the `value` of all four receipts above |
-| Cerebr transistor `mintPrice()` | 1 × 10^13 wei = 0.00001 OKB | `cast call 0x84b5…7D2D "mintPrice()(uint256)"` |
-| Transistor contract `protocolFee()` | 6.6 × 10^14 wei = 0.00066 OKB | same contract |
+| `TAPEOUT_FEE` on the processor | **1.3 × 10^15 wei = 0.0013 OKB**, still **native** | `cast call $P "TAPEOUT_FEE()(uint256)"`; confirmed as the `value` of all four receipts above and of a tape-out on 16 Nov, after the fee migration |
+| Cerebr transistor `mintPrice()` / `protocolFee()` | 1 × 10^13 / 6.6 × 10^14, **in OKB** | Cerebr's CPU predates the migration |
+| **Minting transistors on a CPU created today** | **in BEM, not OKB** | established by rehearsal, [§3.15](#315-creating-a-processor-and-what-it-costs-rehearsed-against-the-real-contracts) |
 | Factory `protocolFee()` | 1 × 10^6 wei | `cast call $F "protocolFee()(uint256)"` |
 | Circuit market `feeBps()` | **100** (1.00%) | `cast call 0xd89f…75DB "feeBps()(uint256)"` |
 | Factory `cpuCount()` | **430** | |
@@ -1017,6 +1017,45 @@ Note also that the gap between consecutive rounds here was **10,626 seconds**
 (about 3 hours). A design that assumed a round exists near any given instant would
 be wrong on this feed, which is why the window is a declared, two-sided tolerance
 rather than a freshness assumption.
+
+### 3.15 Creating a processor, and what it costs, rehearsed against the real contracts
+
+Step 6 spends money and signs transactions, so the whole sequence was run first against a fork
+of X Layer with the real factory, the real transistor token and the real interpreter.
+`test/fork/MainnetSequence.t.sol` is that rehearsal, and it corrected three things a reading of
+the receipts had got wrong.
+
+**`createCPU(string name, string symbol, string story, uint256 cap, uint256 mintPrice)`**,
+selector `0x47f9b5fd`. It costs **0.1 BEM** and `value = 0`.
+
+| What a reading of the receipts suggested | What the rehearsal established |
+| --- | --- |
+| `createCPU` returns the processor | It returns the **transistor token**. The processor is `factory.cpuAt(cpuCount - 1)`. Taking the return value for the processor is silent and wrong. |
+| Minting transistors costs OKB — Cerebr paid 7.6 × 10^14 native for 10 | Minting is **priced in BEM** on any CPU created after the November migration. Paying native reverts with no reason; paying nothing reverts with `ERC20InsufficientAllowance(transistorContract, 0, n × mintPrice)`, which is what named the token. |
+| `mintPrice` is TapeOut's to set | `mintPrice` is a **parameter of `createCPU`**, so on our own processor we choose it. Setting it to **0** makes a mint cost only `protocolFee()`, which is **0.01 BEM per transaction** regardless of quantity. |
+
+So the whole of step 6, measured:
+
+| | Cost |
+| --- | --- |
+| Create the Stamp processor | **0.10 BEM** |
+| Mint 112 transistors (`mintPrice = 0`) | **0.01 BEM** |
+| Tape out the collar | **0.0013 OKB** |
+| Gas, all three | ~1.9M ≈ 0.00004 OKB |
+
+**And the part no off-chain tool could establish.** The rehearsal tapes out the netlist that
+`tools/compile_collar.py` produced and then evaluates it **on X Layer's own interpreter**, at
+every probe the exhaustive verification recorded:
+
+```
+circuitInfo -> nIn 24, nOut 24, nState 0, gateCount 112   (the chain counts what the compiler emitted)
+eval(19,000) = 19,000      below the strike, min is x
+eval(25,000) = 22,000      above it, min is K
+measured eval gas 275,284  against the cost model's 304,959
+```
+
+Step 5 proved the netlist correct against TAP-02's reference implementation and well-formed by
+simulating `tapeout`. Neither of those is the deployed evaluator. This is, and it agrees.
 
 ### 3.13 DeWEB is live, free to activate, and almost unused
 
@@ -2424,6 +2463,8 @@ manager, a named test fails and this document is wrong.
 | `test_conformance_37Circuits` | the [Appendix A](#appendix-a--the-37-circuit-conformance-table) table, re-derived from chain |
 | `test_verifier_isFreeAndOpen` **(passing)** | `typeAndVersion() == "VerifierProxy 2.0.0"`, `s_feeManager() == 0`, `s_accessController() == 0` |
 | `test_tapeoutFee_isUnchanged` **(passing)** | `TAPEOUT_FEE == 1.3e15` wei |
+| `test_step6_createMintTapeoutAndEvaluate` **(passing)** | the whole mainnet sequence on a fork: create the CPU for 0.1 BEM, mint for 0.01 BEM, tape out, and evaluate the compiled collar **on X Layer's own interpreter** at every probe |
+| `test_step6_evaluationGasMatchesTheCostModel` **(passing)** | 275,284 measured against 304,959 predicted, on the real evaluator |
 | `test_endToEnd_collarOnNvdax` | open, take from a second wallet, settle with a report, claim both legs, on a fork, with real NVDAx |
 | `test_deweb_addressesAndFeesAreUnchanged` | `SiteRegistry` and `DomainBinding` implementations still match TAP-10; `opener.FEE() == 0.08 OKB`; `DomainBinding.monthlyFee() == 0` ([§3.13](#313-deweb-is-live-free-to-activate-and-almost-unused)) |
 | `test_deweb_containerMatchesAccountOf` | the series' recorded `container` equals `opener.accountOf(processor, circuitId)` on the live opener |
@@ -2469,7 +2510,7 @@ that harder than anything else.
 | 3 | 20–23 Nov | `StampClaim`, `StampSeries` (open / take / cancel / mint / redeem / observe / challenge / settleFallback / claim), `StampFactory` | the whole of [§12.1](#121-unit--foundry-both-18--and-6-decimal-collateral), [§12.1b](#121b-the-offer--unit) and [§12.2](#122-adversarial) green |
 | **4** | **19 Nov** | *(done)* `StampTerms` + `tools/termsheet.py` (digest, render, publish, verify) + `tools/selectors.sh` | **done**: 5 differential tests over 4 vector shapes; the tool read a real deployed series over RPC and its recomputed digest matched the chain exactly |
 | **5** | **19 Nov** | *(done)* `tools/compile_collar.py`: build, exhaustive verify, well-formedness against the chain, fixture, self-check | **done**: **16,777,216 / 16,777,216** inputs, 112 gates, 784 bytes; the live TapeOut contract confirms well-formedness; exhaustive verification caught a real compiler bug that 512 random inputs did not |
-| 6 | 26 Nov | **Mainnet:** buy 0.1 BEM, create the Stamp processor, tape out `cmp24`, `mux24`, `min24`, then the collar as 1 REF | circuit ids on chain, and a receipt showing **0 transistors burned** for the REF-composed collar |
+| 6 | 26 Nov | **Mainnet:** buy BEM, create the Stamp processor, tape out the collar | **rehearsed in full against the real contracts** ([§3.15](#315-creating-a-processor-and-what-it-costs-rehearsed-against-the-real-contracts)); needs 0.11 BEM, 0.0013 OKB and a funded key |
 | 7 | 26 Nov | **Mainnet:** `opener.open` (0.08 OKB), publish the term sheet, `DomainBinding.bind` (free) | `tape://<id>.2.<cpu>.tape` resolves, and `termsheet.py verify` says the page is the terms |
 | 8 | 27–28 Nov | **Mainnet:** deploy the factory and one NVDAx collar series; real two-wallet `open` → `take` | transaction hashes in `DEPLOYMENTS.md`; a stranger's wallet holds the upside leg |
 | 9 | 29–30 Nov | `StampLens` + the site: pin status, the netlist, the brute-forced payoff curve, the offer book from logs, term-sheet verification | a stranger can reproduce a payoff and check a term sheet with no wallet |
@@ -2745,6 +2786,21 @@ so.
 creation a trade rather than a mint. Notably, the corrected design *contains* the
 old one — `open` then `cancel` is exactly `mint` — so the error cost a day of
 thinking and no code.
+
+### 16.19 "Transistors cost OKB." **Wrong since the November fee migration.**
+
+Cerebr's October receipts show a transistor mint paying 7.6 × 10^14 **native**, and an earlier
+cost estimate in this project repeated that. On any CPU created after the fee migration minting
+is **priced in BEM**: paying native reverts with no reason at all, and paying nothing reverts
+with `ERC20InsufficientAllowance`, which is what identified the token.
+
+Two consequences, both good. `mintPrice` is a parameter of `createCPU`, so on our own processor
+we set it to zero and a mint costs only the `protocolFee` of **0.01 BEM per transaction**,
+whatever the quantity. And the OKB side of step 6 collapses to the 0.0013 tape-out fee plus gas.
+
+Found by rehearsing the sequence on a fork rather than by reading receipts, which is the general
+point: **a receipt tells you what someone paid under the rules of the day, not what the rules
+are now.**
 
 ### 16.18 The exhaustive check earned its keep on the first run
 
