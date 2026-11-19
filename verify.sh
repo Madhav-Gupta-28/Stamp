@@ -1,0 +1,245 @@
+#!/usr/bin/env bash
+#
+# Re-check every claim this project makes, and exit non-zero on any divergence.
+#
+# ARCHITECTURE.md section 12.4: "A specification whose facts cannot be re-checked by its reader
+# is a story. This one can be, in one command." This is that command.
+#
+#   ./verify.sh              local proofs + every pinned chain fact        (~2 min)
+#   ./verify.sh --offline    local proofs only, no RPC                     (~90 s)
+#   ./verify.sh --full       adds the 430-processor census and TAP-02 conformance  (~8 min)
+#
+# Two kinds of check live here and the difference matters:
+#
+#   LOCAL    things this repository proves about itself -- that the contracts fit the EVM, that
+#            the suite passes, that every circuit computes what it claims on *every* input, and
+#            that the committed netlists are the bytes the compiler still produces.
+#
+#   CHAIN    things the specification asserts about X Layer mainnet. These are the claims a
+#            reader cannot check by reading, and the ones that would quietly rot: an address
+#            that changes, a beacon that regains an owner, a feed that stops answering.
+#
+# Requires: foundry (forge, cast), python3. RPC override: XLAYER_RPC.
+
+set -uo pipefail
+cd "$(dirname "$0")"
+
+RPC="${XLAYER_RPC:-https://rpc.xlayer.tech}"
+MODE="${1:-}"
+FAIL=0
+CHECKS=0
+
+bold() { printf '\033[1m%s\033[0m\n' "$1"; }
+ok()   { CHECKS=$((CHECKS+1)); printf '  \033[32m[ok]\033[0m %s\n' "$1"; }
+bad()  { CHECKS=$((CHECKS+1)); FAIL=$((FAIL+1)); printf '  \033[31m[FAIL]\033[0m %s\n' "$1"; }
+note() { printf '       %s\n' "$1"; }
+
+# assert <description> <expected> <actual>
+assert() {
+  if [ "$2" = "$3" ]; then ok "$1"; else bad "$1 -- expected '$2', got '$3'"; fi
+}
+
+call() { cast call "$1" "$2" --rpc-url "$RPC" 2>/dev/null | tr -d '\n'; }
+
+# =============================================================================== local
+
+bold "LOCAL -- what this repository proves about itself"
+
+if out=$(forge build --force 2>&1); then
+  warns=$(printf '%s' "$out" | grep -cE '^(Warning|Error)' || true)
+  assert "forge build is clean, with no warnings" "0" "$warns"
+else
+  bad "forge build failed"; printf '%s\n' "$out" | tail -5
+fi
+
+# EIP-170 (24,576 runtime) and EIP-3860 (49,152 initcode), for every contract we deploy
+if sizes=$(forge build --sizes --json 2>/dev/null); then
+  read -r over < <(printf '%s' "$sizes" | python3 -I tools/sizes_check.py)
+  tight=$(printf '%s' "$sizes" | python3 -I tools/sizes_check.py | tail -1)
+  if [ -z "$over" ]; then
+    ok "every contract is inside EIP-170 (24,576) and EIP-3860 (49,152)"
+    note "tightest margin: ${tight%%|*}, ${tight##*|} bytes -- it embeds StampSeries' creation code"
+  else
+    bad "a contract exceeds an EVM size limit: ${over//|/, }"
+  fi
+else
+  bad "forge build --sizes failed"
+fi
+
+if out=$(forge test 2>&1); then
+  n=$(printf '%s' "$out" | grep -oE '[0-9]+ tests passed' | tail -1)
+  ok "the whole suite passes (${n:-unknown})"
+else
+  bad "forge test failed"
+  printf '%s\n' "$out" | grep -E '^\[FAIL' | head -5
+fi
+
+# Every circuit, on every input it can be given. This is the step that replaces an audit.
+if out=$(python3 -I tools/compile_instruments.py selfcheck --bits 12 2>&1); then
+  if printf '%s' "$out" | grep -q '^\[ok\] every circuit verified exhaustively'; then
+    caught=$(printf '%s' "$out" | grep -c 'caught' || true)
+    ok "every circuit verified exhaustively over a range of widths and parameters"
+    [ "$caught" -ge 1 ] && note "and the verifier still catches the msb_first comparator bug it was fooled by once"
+  else
+    bad "compiler selfcheck reported a failure"; printf '%s\n' "$out" | tail -4
+  fi
+else
+  bad "compiler selfcheck did not run"
+fi
+
+# The committed netlists must still be what the compiler produces, byte for byte.
+verify_circuit() {
+  if out=$(python3 -I tools/compile_instruments.py verify "$@" 2>&1); then
+    if printf '%s' "$out" | grep -q '^\[ok\] the netlist computes'; then
+      n=$(printf '%s' "$out" | grep -oE '[0-9,]+/[0-9,]+ inputs' | head -1)
+      ok "$* -- $n, and the committed bytes are unchanged"
+    else
+      bad "$* diverged"; printf '%s\n' "$out" | tail -4
+    fi
+  else
+    bad "$* did not run"
+  fi
+}
+verify_circuit --circuit collar  --strike 22000   --bits 24
+verify_circuit --circuit collar  --strike 5000000 --bits 24 --fixture collar_btc_vectors.json
+verify_circuit --circuit digital --strike 5000000 --bits 24
+verify_circuit --circuit digital --strike 10000000 --bits 24 --fixture digital_otm_vectors.json
+verify_circuit --circuit minof2  --half 12
+
+# The specification's own cross-references.
+read -r total broken rest < <(python3 -I tools/links_check.py ARCHITECTURE.md)
+assert "all $total internal links in ARCHITECTURE.md resolve" "0" "$broken"
+
+if out=$(bash tools/selectors.sh 2>&1); then
+  ok "every selector tools/termsheet.py hard-codes matches cast sig"
+else
+  bad "a hard-coded selector is wrong"; printf '%s\n' "$out" | tail -4
+fi
+
+if [ "$MODE" = "--offline" ]; then
+  bold "SKIPPED -- chain checks (--offline)"
+  printf '\n%s\n' "$CHECKS checks, $FAIL failed."
+  exit $(( FAIL > 0 ))
+fi
+
+# =============================================================================== chain
+
+bold "CHAIN -- every fact ARCHITECTURE.md section 3 and section 17 assert about X Layer"
+
+assert "chain id is 196" "196" "$(cast chain-id --rpc-url "$RPC" 2>/dev/null)"
+assert "block gas limit is 210,000,000" "210000000" "$(cast block latest --field gasLimit --rpc-url "$RPC" 2>/dev/null)"
+
+# Section 3.2: the interpreter is immutable, because both beacons renounced ownership.
+assert "circuit beacon has no owner" \
+  "0x0000000000000000000000000000000000000000" \
+  "$(call 0xf70d1ed4f62CF3780157B0b421b7E2F45bD0991C 'owner()(address)')"
+assert "circuit beacon still points at the frozen interpreter" \
+  "0x977f217887E085D298Cb3819cDAD5A0ee35F29B2" \
+  "$(call 0xf70d1ed4f62CF3780157B0b421b7E2F45bD0991C 'implementation()(address)')"
+assert "transistor beacon has no owner" \
+  "0x0000000000000000000000000000000000000000" \
+  "$(call 0x1059ad62cabb6a6925bb65aa617300556c60a51b 'owner()(address)')"
+assert "transistor beacon still points at its frozen implementation" \
+  "0x265bf10faB9ddEC0eE0A649C6B9DB845f1b9a06b" \
+  "$(call 0x1059ad62cabb6a6925bb65aa617300556c60a51b 'implementation()(address)')"
+
+# Section 14 item 6: the factory is unsealed, which is why pinning is per instrument.
+assert "the TapeOut factory is still unsealed (so pinning is per instrument)" \
+  "false" "$(call 0x1f09DAeFA827f02CBb40967cc91b259763760761 'isSealed()(bool)')"
+
+cpus=$(call 0x1f09DAeFA827f02CBb40967cc91b259763760761 'cpuCount()(uint256)')
+cpus=${cpus%% *}
+if [ "${cpus:-0}" -ge 430 ] 2>/dev/null; then
+  ok "the factory reports $cpus processors (section 3.3 enumerated 430 at block 76,251,727)"
+else
+  bad "cpuCount() is ${cpus:-unreadable}, below the 430 section 3.3 enumerated"
+fi
+
+# Section 17: every address in the table is still a live contract.
+for pair in \
+  "TapeOut factory:0x1f09DAeFA827f02CBb40967cc91b259763760761" \
+  "circuit beacon:0xf70d1ed4f62CF3780157B0b421b7E2F45bD0991C" \
+  "circuit implementation:0x977f217887E085D298Cb3819cDAD5A0ee35F29B2" \
+  "transistor beacon:0x1059ad62cabb6a6925bb65aa617300556c60a51b" \
+  "circuit market:0xd89f358c48a7B632c9845af2a02A32eB90DD75DB" \
+  "container opener:0x536adD8F30f03b69f6fbF29d425A816A0dC50106" \
+  "ERC-6551 registry:0x000000006551c19487814612e58FE06813775758" \
+  "DeWEB hub:0xe61A9C7213a6Aa616C246a2B569e555B417b25ee" \
+  "Cerebr processor:0xB04EB79D1A5EECaabAAfF7B77d7c27578EE693FF" \
+  "Data Streams verifier proxy:0xcE73c8ad08CBDEaCa6078BF0627C8fe0a9a536E7" \
+  "BTC/USD push feed:0x4D6f6488a2B3a5f7b088f276887f608a1e9805c4" \
+  "NVDAx:0xc845b2894dBddd03858fd2D643B4eF725fE0849d" \
+  "USDC:0x74b7F16337b8972027F6196A17a631aC6dE26d22" \
+  "WBTC:0xEA034fb02eB1808C2cc3adbC15f447B93CbE08e1" \
+  "BEM:0x60e62Efa9405d6873C5deaBD4E6CC91c25363952" \
+  "Uniswap v4 PoolManager:0x360E68faCcca8cA495c1B759Fd9EEe466db9FB32" ; do
+  name="${pair%%:*}"; addr="${pair##*:}"
+  size=$(cast codesize "$addr" --rpc-url "$RPC" 2>/dev/null)
+  if [ "${size:-0}" -gt 0 ] 2>/dev/null; then ok "$name is live ($size bytes)"; else bad "$name has no code at $addr"; fi
+done
+
+# Section 3.9: the Data Streams verifier is free and permissionless.
+assert "the Data Streams verifier has no access controller (it is open to anyone)" \
+  "0x0000000000000000000000000000000000000000" \
+  "$(call 0xcE73c8ad08CBDEaCa6078BF0627C8fe0a9a536E7 's_accessController()(address)')"
+
+# Section 3.10 / the reference instrument's collateral.
+assert "WBTC reports 8 decimals (the non-18 path the rehearsal uses)" \
+  "8" "$(call 0xEA034fb02eB1808C2cc3adbC15f447B93CbE08e1 'decimals()(uint8)')"
+
+feed=0x4D6f6488a2B3a5f7b088f276887f608a1e9805c4
+assert "the BTC/USD feed still describes itself as BTC / USD" \
+  '"BTC / USD"' "$(call $feed 'description()(string)')"
+assert "the BTC/USD feed reports 8 decimals" "8" "$(call $feed 'decimals()(uint8)')"
+
+# Section 3.14: a round that does not exist answers with a zero price instead of reverting, and
+# a round in a nonexistent phase reverts. Observation refuses both, by different checks, so both
+# are probed rather than remembered. The round id is phase-encoded and does not fit a signed
+# 64-bit integer, which is why this is python and not shell arithmetic.
+if out=$(python3 -I tools/round_zero_check.py "$feed" 2>&1); then
+  ok "a nonexistent Chainlink round answers with a zero price and does not revert (section 3.14)"
+  note "$out"
+else
+  bad "section 3.14 no longer holds: $out"
+fi
+
+# =============================================================================== full
+
+if [ "$MODE" = "--full" ]; then
+  bold "CHAIN (full) -- the exhaustive scans"
+
+  if out=$(python3 -I tools/census.py 2>&1); then
+    res=$(printf '%s' "$out" | grep -oE 'resolved [0-9]+ / [0-9]+' | head -1)
+    prefixes=$(printf '%s' "$out" | grep -oE 'distinct executable prefixes: [0-9]+' | grep -oE '[0-9]+$')
+    anomalies=$(printf '%s' "$out" | grep -oE 'anomalies: \[.*\]' | head -1)
+    assert "section 3.3: exactly one distinct executable prefix across every processor" "1" "${prefixes:-?}"
+    assert "section 3.3: no anomalies in the processor census" "anomalies: []" "${anomalies:-missing}"
+    note "$res"
+  else
+    bad "the processor census did not complete (public RPC rate limits are the usual cause)"
+  fi
+
+  if out=$(python3 -I tools/conform.py 2>&1); then
+    if printf '%s' "$out" | grep -qiE 'fail|mismatch'; then
+      bad "TAP-02 conformance reported a divergence"; printf '%s\n' "$out" | tail -6
+    else
+      ok "section 3.4: TAP-02 conformance holds on X Layer"
+      printf '%s\n' "$out" | tail -4 | sed 's/^/       /'
+    fi
+  else
+    bad "the TAP-02 conformance run did not complete"
+  fi
+else
+  note ""
+  note "run with --full to add the 430-processor census and the TAP-02 conformance suite"
+fi
+
+# =============================================================================== verdict
+
+printf '\n'
+if [ "$FAIL" -eq 0 ]; then
+  printf '\033[32m[ok]\033[0m %s checks, none failed.\n' "$CHECKS"
+else
+  printf '\033[31m[FAIL]\033[0m %s checks, %s failed.\n' "$CHECKS" "$FAIL"
+fi
+exit $(( FAIL > 0 ))

@@ -8,7 +8,7 @@ import {PayoffCircuit} from "../../src/PayoffCircuit.sol";
 
 /// @notice Ties the compiled collar netlist to the payoff the protocol claims it settles.
 ///
-/// `tools/compile_collar.py` proves the netlist computes `min(x, K)` on all 16,777,216 inputs.
+/// `tools/compile_instruments.py` proves the netlist computes `min(x, K)` on all 16,777,216 inputs.
 /// That is a statement about the circuit alone. This is the other half: that `min(x, K)` fed
 /// through the vault's own arithmetic is Aarka's floor payoff, `min(S,K)/S`, at the exact
 /// values the compiler produced -- so the circuit, the envelope and the economics are checked
@@ -22,7 +22,7 @@ contract CollarTest is Test {
 
     function setUp() public {
         json = vm.readFile("tools/collar_vectors.json");
-        assertEq(json.readString(".format"), "stamp-collar-vectors/1", "unexpected fixture");
+        assertEq(json.readString(".format"), "stamp-instrument-vectors/1", "unexpected fixture");
         strike = json.readUint(".strike");
     }
 

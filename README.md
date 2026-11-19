@@ -25,6 +25,27 @@ people who disagree about a price, and a chip that settles between them.
 > from X Layer mainnet at a pinned block, and §16 lists every claim this project got
 > wrong and how it was caught. Read that, not this.
 
+## Check it yourself, in one command
+
+```sh
+./verify.sh            # the repository's own proofs, plus every pinned X Layer fact
+./verify.sh --offline  # the local proofs alone, no RPC
+./verify.sh --full     # adds the 430-processor census and TAP-02 conformance (~8 min)
+```
+
+**40 checks, and it passes.** It exits non-zero on any divergence, so the claims in
+the specification are assertions rather than prose: that the contracts fit the EVM,
+that the suite passes, that every circuit computes what it claims on **every one of
+its 16,777,216 inputs**, that the committed netlists are still the bytes the
+compiler produces — and that the circuit beacon on X Layer still has no owner, the
+interpreter is still the one every series pins, and the BTC/USD feed still answers.
+
+Writing it falsified one of our own claims within the hour; that is in
+[§16.20](./ARCHITECTURE.md#1620-a-nonexistent-chainlink-round-returns-160-bytes-of-zero-wrong-in-detail).
+
+`make` is the shorter door — build, suite, size limits, exhaustive circuit proofs.
+`make help` lists the rest.
+
 ## What exists
 
 | File | What it does | Tested |
@@ -40,9 +61,9 @@ people who disagree about a price, and a chip that settles between them.
 | `src/StampFactory.sol` | Permissionless, deterministic series creation. No owner, no registry approval. | — |
 | `src/StampClaim.sol`, `src/StampTerms.sol` | The two halves, and the canonical terms digest a DeWEB term sheet is checked against. | — |
 | `test/unit/` | An audit of the libraries, plus the vault end to end through the genuine beacon-proxy path. | 118 unit tests |
-| `tools/compile_collar.py` | Compiles `min(x, K)` to a TapeOut netlist — 112 gates, 784 bytes — and verifies it on **all 16,777,216 inputs**, against TAP-02's reference implementation, and against the deployed contract's own well-formedness check. | 3 Solidity + 5 tool checks |
+| `tools/compile_instruments.py` | Compiles `min(x, K)` to a TapeOut netlist — 112 gates, 784 bytes — and verifies it on **all 16,777,216 inputs**, against TAP-02's reference implementation, and against the deployed contract's own well-formedness check. | 3 Solidity + 5 tool checks |
 | `tools/termsheet.py` | Renders a term sheet as a deterministic function of a series' on-chain terms, and verifies any copy someone else is showing you against the chain. | 5 differential tests |
-| `src/StampLens.sol` | Read-only: terms, health with a live solvency check, the raw netlist, the offer book, and the payoff curve evaluated by TapeOut's own interpreter. | 9 fork tests |
+| `src/StampLens.sol` | Read-only: terms, health with a live solvency check, the raw netlist, the offer book, a quote-token check, and two payoff curves — both evaluated by TapeOut's own interpreter. | 9 fork + 14 unit |
 | `script/DeployXLayer.s.sol` | The mainnet deployment in three phases, each returning what the next needs. Refuses any chain but 196. | 5 fork tests |
 | `test/invariant/` | 16,384 random call sequences per invariant, in two suites: one from before the observation instant, one from a settled fixture with the legs split across actors. | 10 invariants |
 | `test/fork/Immutability.t.sol` | The chain facts the design rests on, so they cannot rot quietly. | 13 fork tests |

@@ -1,19 +1,27 @@
 #!/usr/bin/env python3
-"""Compile a collar payoff to a TapeOut netlist, and prove it correct on every input.
+"""Compile Stamp's instrument set to TapeOut netlists, and prove each one correct on every input.
 
-The payoff is `num = min(x, K)`: the circuit half of ARCHITECTURE.md section 6.3. The vault
-supplies `x` -- the observation, LSB-first -- and divides by it, so this circuit only has to
-compute the numerator. `K` is a compile-time constant, which is correct: the strike is a term of
-the instrument, and terms are immutable.
+Every circuit here computes a **numerator** only. The vault supplies the observation LSB-first
+and performs the single division itself against the denominator the instrument declared, which
+is why none of these needs a divider (ARCHITECTURE.md sections 6.1 and 6.2).
 
-    build    --strike N --bits B     write the netlist and print its shape
-    verify   --strike N --bits B     check it on EVERY input, not a sample
-    wellform --strike N --bits B     ask X Layer itself whether it would accept it
-    selfcheck                        run the whole thing over a range of strikes and widths
+    collar   num = min(x, K)            denominator: the observation      -> w = min(S,K)/S
+    digital  num = 1 if x >= K else 0   denominator: the constant 1       -> w = 1 or 0
+    minof2   num = min(a, b)            denominator: observation b        -> w = min(A,B)/B
+
+    build    --circuit C [params]    write the netlist and print its shape
+    verify   --circuit C [params]    check it on EVERY input, not a sample
+    wellform --circuit C [params]    ask X Layer itself whether it would accept it
+    fixture  --circuit C [params]    pin the bytes, so a compiler change shows up as a diff
+    selfcheck                        run every circuit over a range of parameters and widths
 
 Verification is exhaustive rather than sampled, and that is the point: a payoff is a function of
-`B` bits, so for B = 24 there are 16,777,216 inputs and all of them can be checked. That is the
-step that replaces an audit, and it is only possible because the artifact is this small.
+`nIn` bits, so for nIn = 24 there are 16,777,216 inputs and all of them can be checked. That is
+the step that replaces an audit, and it is only possible because the artifact is this small.
+
+`digital` and `minof2` exist because the two settlement paths they exercise -- a **constant**
+denominator, and a **second observation source** -- were production code with no end-to-end test
+behind them. A circuit was needed before either could be settled at all.
 """
 
 from __future__ import annotations
@@ -72,6 +80,17 @@ class Builder:
 
     def input_bit(self, i: int) -> int:
         return 2 + i
+
+    def or_(self, a: int, b: int) -> int:
+        # or(a, b) == nand(not a, not b)
+        return self.nand(self.not_(a), self.not_(b))
+
+    def xor_(self, a: int, b: int) -> int:
+        t = self.nand(a, b)
+        return self.nand(self.nand(a, t), self.nand(b, t))
+
+    def xnor_(self, a: int, b: int) -> int:
+        return self.not_(self.xor_(a, b))
 
     def encode(self) -> bytes:
         out = bytearray()
@@ -141,6 +160,87 @@ def build_collar(strike: int, bits: int, mutate: str = "") -> tuple[bytes, int, 
     return b.encode(), bits, bits
 
 
+def build_digital(strike: int, bits: int) -> tuple[bytes, int, int]:
+    """`1 if x >= K else 0` over `bits` bits, as a single output bit. Returns (netlist, nIn, nOut).
+
+    The digital of ARCHITECTURE.md section 6.4. Paired with `denomKind = Constant` and
+    `denomConst = 1`, the vault computes `w = min(num, 1) * ONE / 1`, so the floor leg takes the
+    whole position when the observation is at or above the strike and none of it when it is
+    below. There is no middle, which is what makes it a binary.
+
+    It reuses the collar's comparator and then throws away everything but the one bit, which is
+    the cheapest instrument in the set: one output gate on top of the ripple.
+    """
+    if not 1 <= bits <= 64:
+        raise ValueError("bits out of range")
+    if not 0 <= strike < (1 << bits):
+        raise ValueError(f"strike {strike} does not fit in {bits} bits")
+
+    b = Builder(bits)
+    x = [b.input_bit(i) for i in range(bits)]
+    nx = [b.not_(x[i]) for i in range(bits)]
+
+    # the same LSB-upwards ripple as the collar, and for the same reason (see build_collar)
+    lt = CONST0
+    for i in range(bits):
+        if (strike >> i) & 1:
+            lt = b.nand(x[i], b.not_(lt))
+        else:
+            lt = b.and_(nx[i], lt)
+
+    # TAP-02 section 4: the output is the LAST signal. `x >= K` is `not (x < K)`.
+    first_out = b.next
+    b.not_(lt)
+    assert b.next - first_out == 1, "the output block must be exactly nOut gates"
+    return b.encode(), bits, 1
+
+
+def build_minof2(half: int) -> tuple[bytes, int, int]:
+    """`min(a, b)` over two `half`-bit observations. Returns (netlist, nIn, nOut).
+
+    The two-source instrument of ARCHITECTURE.md section 6.4, and the circuit that makes the
+    multi-source settlement path reachable. Input bits `[0, half)` are the first observation and
+    `[half, 2*half)` the second, which is exactly the order `Observation.pack` writes them in:
+    source 0 first, each value LSB-first.
+
+    Paired with `denomKind = Source` and `denomSource = 1`, the vault computes
+    `w = min(A, B) / B`, so the floor leg keeps whichever of the two assets did worse, measured
+    in units of the second. Nothing in the circuit knows which observation is which -- the
+    instrument decides that by naming its denominator.
+    """
+    if not 1 <= half <= 32:
+        raise ValueError("half out of range")
+
+    n_in = 2 * half
+    b = Builder(n_in)
+    a = [b.input_bit(i) for i in range(half)]
+    c = [b.input_bit(half + i) for i in range(half)]
+
+    # lt := (a < b), rippling from the least significant bit upwards, as in build_collar. With
+    # both operands now variable, each step needs the two facts a constant strike gave for free:
+    #
+    #     lt' = (a_i < b_i)  or  ((a_i == b_i) and lt)
+    #
+    # and a more significant bit is processed later, so it overrides the lower bits' verdict.
+    lt = CONST0
+    for i in range(half):
+        a_lt_b = b.and_(b.not_(a[i]), c[i])  # a_i = 0, b_i = 1
+        eq = b.xnor_(a[i], c[i])
+        lt = b.or_(a_lt_b, b.and_(eq, lt))
+
+    # out_i = lt ? a_i : b_i, as nand(nand(lt, a_i), nand(not lt, b_i)).
+    # Every precursor is emitted first so the output block is exactly nOut contiguous gates.
+    nlt = b.not_(lt)
+    p1 = [b.nand(lt, a[i]) for i in range(half)]
+    p2 = [b.nand(nlt, c[i]) for i in range(half)]
+
+    first_out = b.next
+    for i in range(half):
+        b.nand(p1[i], p2[i])
+    assert b.next - first_out == half, "the output block must be exactly nOut gates"
+    return b.encode(), n_in, half
+
+
 # --------------------------------------------------------------------------- evaluating
 
 
@@ -162,12 +262,15 @@ def _input_vector(i: int, bits: int) -> int:
     return v & ((1 << n) - 1)
 
 
-def bitslice_eval(netlist: bytes, bits: int) -> list[int]:
+def bitslice_eval(netlist: bytes, bits: int, n_out: int | None = None) -> list[int]:
     """Evaluate the netlist for EVERY input at once, and return one big integer per output bit.
 
     Each signal is held as a 2**bits-wide integer whose bit `j` is that signal's value when the
     input is `j`. A NAND over all inputs is then a single `~(a & b)` on two large integers, so
     the whole exhaustive run is one pass over the gates rather than 2**bits passes.
+
+    `bits` is nIn; `n_out` defaults to nIn for the square circuits and is given explicitly for
+    the ones that narrow (the digital returns 1 bit, `minof2` returns half).
 
     For 24 bits that is ~170 operations on 2 MB integers instead of 16,777,216 evaluations of a
     170-element interpreter loop -- seconds instead of days. `verify` cross-checks this against
@@ -189,7 +292,7 @@ def bitslice_eval(netlist: bytes, bits: int) -> list[int]:
         sig.append(~(sig[a] & sig[bb]) & mask)
         p += 7
 
-    return sig[-bits:]
+    return sig[-(n_out if n_out is not None else bits):]
 
 
 def expected_bitslices(strike: int, bits: int) -> list[int]:
@@ -205,6 +308,96 @@ def expected_bitslices(strike: int, bits: int) -> list[int]:
         k_i = (strike >> i) & 1
         out.append((xi & below) | (at_or_above if k_i else 0))
     return out
+
+
+def expected_digital(strike: int, bits: int) -> list[int]:
+    """`1 if j >= K else 0` for every `j`, as one bit-vector."""
+    n = 1 << bits
+    mask = (1 << n) - 1
+    below = (1 << min(strike, n)) - 1  # bit j set iff j < K
+    return [mask & ~below]
+
+
+def expected_minof2(half: int) -> list[int]:
+    """`min(a, b)` for every packed input, as one integer per output bit.
+
+    Derived from `min`'s definition by ranges rather than by comparison, so it shares no
+    reasoning with the circuit it checks. For each fixed `b` the inputs form a contiguous block
+    of `2**half` bits, and inside that block `a < b` is the prefix `[0, b)`: below it the answer
+    is `a`, at or above it the answer is the constant `b`. Assembling 2**half blocks of 2**half
+    bits is fast, and -- unlike rippling a comparator over bit-vectors -- it cannot be wrong in
+    the same way the compiler is.
+    """
+    nb = 1 << half
+    full = (1 << nb) - 1
+    a_pat = [_input_vector(i, half) for i in range(half)]  # bit a set iff (a >> i) & 1
+
+    out = [0] * half
+    for b in range(nb):
+        below = (1 << b) - 1  # bit a set iff a < b
+        at_or_above = full & ~below
+        for i in range(half):
+            blk = (a_pat[i] & below) | (at_or_above if (b >> i) & 1 else 0)
+            out[i] |= blk << (b * nb)
+    return out
+
+
+# --------------------------------------------------------------------------- the registry
+
+
+class Spec:
+    """One instrument: how to build it, what it ought to compute, and where to pin it.
+
+    The commands below are generic over this, so adding an instrument to the set means adding a
+    `Spec` and nothing else. `expected` must be derived independently of `build` -- a model that
+    reasons the way the compiler does would agree with its bugs.
+    """
+
+    def __init__(self, name, netlist, n_in, n_out, model, expected, label, probes, fixture, params):
+        self.name, self.netlist, self.n_in, self.n_out = name, netlist, n_in, n_out
+        self.model, self.expected, self.label = model, expected, label
+        self.probes, self.fixture, self.params = probes, fixture, params
+
+
+def spec(args) -> Spec:
+    circuit = getattr(args, "circuit", "collar")
+    if circuit == "collar":
+        nl, ni, no = build_collar(args.strike, args.bits)
+        n = 1 << args.bits
+        return Spec(
+            "collar", nl, ni, no,
+            lambda x: min(x, args.strike),
+            lambda: expected_bitslices(args.strike, args.bits),
+            f"collar  min(x, {args.strike:,})  over {args.bits} bits",
+            sorted({0, 1, 2, args.strike - 1, args.strike, args.strike + 1,
+                    args.strike * 2, n - 2, n - 1} & set(range(n))),
+            "collar_vectors.json", ("strike", "bits"),
+        )
+    if circuit == "digital":
+        nl, ni, no = build_digital(args.strike, args.bits)
+        n = 1 << args.bits
+        return Spec(
+            "digital", nl, ni, no,
+            lambda x: 1 if x >= args.strike else 0,
+            lambda: expected_digital(args.strike, args.bits),
+            f"digital  x >= {args.strike:,}  over {args.bits} bits -> 1 bit",
+            sorted({0, 1, args.strike - 1, args.strike, args.strike + 1, n - 1} & set(range(n))),
+            "digital_vectors.json", ("strike", "bits"),
+        )
+    if circuit == "minof2":
+        h = args.half
+        nl, ni, no = build_minof2(h)
+        m = (1 << h) - 1
+        return Spec(
+            "minof2", nl, ni, no,
+            lambda x: min(x & m, (x >> h) & m),
+            lambda: expected_minof2(h),
+            f"minof2  min(a, b)  over two {h}-bit observations",
+            sorted({0, 1, m, m << h, (m << h) | m, (1 << h) | 1,
+                    (5 << h) | 3, (3 << h) | 5, ((m - 1) << h) | m} & set(range(1 << ni))),
+            "minof2_vectors.json", ("half",),
+        )
+    raise ValueError(f"unknown circuit {circuit}")
 
 
 # --------------------------------------------------------------------------- commands
@@ -224,83 +417,80 @@ def _shape(netlist: bytes, n_in: int, n_out: int) -> dict:
 
 
 def cmd_build(args):
-    netlist, n_in, n_out = build_collar(args.strike, args.bits)
-    s = _shape(netlist, n_in, n_out)
-    print(f"collar  min(x, {args.strike})  over {args.bits} bits")
-    for k, v in s.items():
+    sp = spec(args)
+    sh = _shape(sp.netlist, sp.n_in, sp.n_out)
+    print(sp.label)
+    for k, v in sh.items():
         print(f"  {k:<10} {v}")
-    gas = 47_023 + 2_303 * s["gates"]
+    gas = 47_023 + 2_303 * sh["gates"]
     print(f"  {'eval gas':<10} ~{gas:,}  ({gas / 210_000_000 * 100:.2f}% of an X Layer block)")
-    print(f"  {'transistors':<10} {s['gates']}  = {s['gates'] * 0.00001:.5f} OKB to mint")
+    print(f"  {'transistors':<10} {sh['gates']}  = {sh['gates'] * 0.00001:.5f} OKB to mint")
     print(f"  {'tape-out':<10} 0.0013 OKB")
     if args.out:
         with open(args.out, "wb") as f:
-            f.write(netlist)
+            f.write(sp.netlist)
         print(f"\nwritten to {args.out}")
     return 0
 
 
 def cmd_verify(args):
-    netlist, n_in, n_out = build_collar(args.strike, args.bits)
-    s = _shape(netlist, n_in, n_out)
-    n = 1 << args.bits
-    print(f"collar  min(x, {args.strike})  over {args.bits} bits "
-          f"({s['gates']} gates, {s['bytes']} bytes)")
+    sp = spec(args)
+    sh = _shape(sp.netlist, sp.n_in, sp.n_out)
+    n = 1 << sp.n_in
+    print(f"{sp.label} ({sh['gates']} gates, {sh['bytes']} bytes)")
+
+    def read(slices, j):
+        return sum(((slices[i] >> j) & 1) << i for i in range(sp.n_out))
 
     # 1. the fast evaluator must agree with TAP-02's own, or it proves nothing
     print(f"\n1. bit-sliced evaluator vs TAP-02 reference.py, on {args.sample} random inputs")
     import random
 
     rng = random.Random(args.seed)
-    circuit = ref.load(netlist, n_in, n_out)
-    slices = bitslice_eval(netlist, args.bits)
+    circuit = ref.load(sp.netlist, sp.n_in, sp.n_out)
+    slices = bitslice_eval(sp.netlist, sp.n_in, sp.n_out)
     bad = 0
     for _ in range(args.sample):
         j = rng.randrange(n)
-        _, outs = ref.beat(circuit, [], [(j >> i) & 1 for i in range(args.bits)])
-        for i in range(args.bits):
+        _, outs = ref.beat(circuit, [], [(j >> i) & 1 for i in range(sp.n_in)])
+        for i in range(sp.n_out):
             if outs[i] != ((slices[i] >> j) & 1):
                 bad += 1
-    print(f"   {args.sample - 0 if not bad else 0}/{args.sample} agree" if bad == 0
-          else f"   MISMATCH on {bad} bits")
     if bad:
+        print(f"   MISMATCH on {bad} bits")
         return 1
     print(f"   [ok] {args.sample}/{args.sample}")
 
-    # 2. the exhaustive check
+    # 2. the exhaustive check, against a model derived independently of the compiler
     print(f"\n2. every input: {n:,} of them")
     t0 = time.time()
-    want = expected_bitslices(args.strike, args.bits)
-    mismatched = [i for i in range(args.bits) if slices[i] != want[i]]
+    want = sp.expected()
+    mismatched = [i for i in range(sp.n_out) if slices[i] != want[i]]
     dt = time.time() - t0
     if mismatched:
-        # locate one concrete counterexample so the failure is reportable
         i = mismatched[0]
         diff = slices[i] ^ want[i]
         j = (diff & -diff).bit_length() - 1
-        got = sum(((slices[k] >> j) & 1) << k for k in range(args.bits))
-        exp = min(j, args.strike)
-        print(f"   MISMATCH at x={j}: circuit says {got}, min(x,K) is {exp}")
+        print(f"   MISMATCH at x={j}: circuit says {read(slices, j)}, model says {sp.model(j)}")
         return 1
-    print(f"   [ok] {n:,}/{n:,} inputs, all {args.bits} output bits, in {dt:.1f}s")
+    print(f"   [ok] {n:,}/{n:,} inputs, all {sp.n_out} output bit(s), in {dt:.1f}s")
 
     # 3. the boundaries, named explicitly, because they are where a comparator goes wrong
     print("\n3. the boundaries")
-    for j in sorted({0, 1, args.strike - 1, args.strike, args.strike + 1, n - 1} & set(range(n))):
-        got = sum(((slices[i] >> j) & 1) << i for i in range(args.bits))
-        flag = "ok" if got == min(j, args.strike) else "FAIL"
-        print(f"   x={j:<12} min(x,K)={min(j, args.strike):<12} circuit={got:<12} [{flag}]")
-        if got != min(j, args.strike):
+    for j in sp.probes:
+        got, exp = read(slices, j), sp.model(j)
+        print(f"   x={j:<12} model={exp:<12} circuit={got:<12} [{'ok' if got == exp else 'FAIL'}]")
+        if got != exp:
             return 1
 
     print("\n4. the committed fixture")
-    drift = _fixture_matches(netlist, args.strike, args.bits, _fixture_path(args))
+    drift = _fixture_matches(sp, _fixture_path(args, sp))
     if drift:
         print(f"   [FAIL] {drift}; re-run `fixture` and review the diff")
         return 1
     print("   [ok] the compiler still produces the committed bytes")
 
-    print("\n[ok] the netlist computes min(x, K) on every input it can be given")
+    print(f"\n[ok] the netlist computes {sp.name} on every input it can be given")
     return 0
 
 
@@ -319,7 +509,8 @@ def cmd_wellform(args):
     transistor burn for a well-formed one when the caller holds no tokens. So "reverts with an
     ERC-1155 balance error" is the chain saying yes.
     """
-    netlist, n_in, n_out = build_collar(args.strike, args.bits)
+    sp = spec(args)
+    netlist, n_in, n_out = sp.netlist, sp.n_in, sp.n_out
     caller = "0x000000000000000000000000000000000000dEaD"
 
     head = (
@@ -372,85 +563,103 @@ def _revert_string(raw: str):
 
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-FIXTURE = os.path.join(_HERE, "collar_vectors.json")
 
 
-def _fixture_path(args) -> str:
-    return os.path.join(_HERE, getattr(args, "fixture", None) or "collar_vectors.json")
+def _fixture_path(args, sp) -> str:
+    return os.path.join(_HERE, getattr(args, "fixture", None) or sp.fixture)
+
 
 
 def cmd_fixture(args):
     """Pin the compiler's output, so a change to it shows up as a diff rather than silently."""
-    netlist, n_in, n_out = build_collar(args.strike, args.bits)
-    slices = bitslice_eval(netlist, args.bits)
-    n = 1 << args.bits
-    probes = sorted({0, 1, 2, args.strike - 1, args.strike, args.strike + 1,
-                     args.strike * 2, n - 2, n - 1} & set(range(n)))
+    sp = spec(args)
+    slices = bitslice_eval(sp.netlist, sp.n_in, sp.n_out)
     out = {
-        "format": "stamp-collar-vectors/1",
-        "note": "Generated by tools/compile_collar.py fixture. `verify` refuses to pass if the "
-                "compiler no longer produces these exact bytes, so a change to the gate "
+        "format": "stamp-instrument-vectors/1",
+        "note": "Generated by tools/compile_instruments.py fixture. `verify` refuses to pass if "
+                "the compiler no longer produces these exact bytes, so a change to the gate "
                 "construction is visible in a diff instead of silent.",
-        "strike": args.strike,
-        "bits": args.bits,
-        "shape": _shape(netlist, n_in, n_out),
-        "netlist": "0x" + netlist.hex(),
+        "circuit": sp.name,
+        "label": sp.label,
+        # the parameters stay flat at the top level: this is a published contract that
+        # test/unit/Collar.t.sol and the term-sheet tooling read by name.
+        **{k: getattr(args, k) for k in sp.params},
+        "shape": _shape(sp.netlist, sp.n_in, sp.n_out),
+        "netlist": "0x" + sp.netlist.hex(),
         "probes": [
             {"x": j,
-             "expected": min(j, args.strike),
-             "circuit": sum(((slices[i] >> j) & 1) << i for i in range(args.bits))}
-            for j in probes
+             "expected": sp.model(j),
+             "circuit": sum(((slices[i] >> j) & 1) << i for i in range(sp.n_out))}
+            for j in sp.probes
         ],
     }
-    path = _fixture_path(args)
+    path = _fixture_path(args, sp)
     with open(path, "w") as f:
         json.dump(out, f, indent=2)
         f.write("\n")
-    print(f"[ok] {len(netlist)} bytes, {out['shape']['gates']} gates -> {path}")
+    print(f"[ok] {len(sp.netlist)} bytes, {out['shape']['gates']} gates -> {path}")
     return 0
 
 
-def _fixture_matches(netlist: bytes, strike: int, bits: int, path: str = FIXTURE) -> str:
+def _fixture_matches(sp, path: str) -> str:
     if not os.path.exists(path):
         return "no fixture committed"
     f = json.load(open(path))
-    if f["strike"] != strike or f["bits"] != bits:
+    if f.get("circuit") != sp.name:
         return ""
-    if f["netlist"] != "0x" + netlist.hex():
+    if f["netlist"] != "0x" + sp.netlist.hex():
         return "the compiler no longer produces the committed bytes"
     return ""
 
 
 def cmd_selfcheck(args):
-    """Exhaustive verification over many strikes and every width up to a bound."""
+    """Exhaustive verification of every circuit in the set, over a range of parameters."""
     failures = 0
+
+    print("collar  min(x, K)")
     for bits in range(2, args.bits + 1):
         n = 1 << bits
-        strikes = sorted({0, 1, n // 3, n // 2, n - 2, n - 1})
-        for k in strikes:
-            netlist, n_in, n_out = build_collar(k, bits)
-            ref.load(netlist, n_in, n_out)
-            got = bitslice_eval(netlist, bits)
-            want = expected_bitslices(k, bits)
-            ok = got == want
-            if not ok:
-                failures += 1
-            print(f"  bits={bits:<3} K={k:<12} {n:>10,} inputs  "
-                  f"{len(netlist) // 7:>4} gates  [{'ok' if ok else 'FAIL'}]")
+        for k in sorted({0, 1, n // 3, n // 2, n - 2, n - 1}):
+            nl, ni, no = build_collar(k, bits)
+            ref.load(nl, ni, no)
+            ok = bitslice_eval(nl, ni, no) == expected_bitslices(k, bits)
+            failures += not ok
+            print(f"  bits={bits:<3} K={k:<12} {n:>10,} inputs  {len(nl) // 7:>4} gates  "
+                  f"[{'ok' if ok else 'FAIL'}]")
+
+    print("\ndigital  x >= K")
+    for bits in range(2, args.bits + 1):
+        n = 1 << bits
+        for k in sorted({0, 1, n // 2, n - 1}):
+            nl, ni, no = build_digital(k, bits)
+            ref.load(nl, ni, no)
+            ok = bitslice_eval(nl, ni, no) == expected_digital(k, bits)
+            failures += not ok
+            print(f"  bits={bits:<3} K={k:<12} {n:>10,} inputs  {len(nl) // 7:>4} gates  "
+                  f"[{'ok' if ok else 'FAIL'}]")
+
+    print("\nminof2  min(a, b)")
+    for half in range(1, (args.bits // 2) + 1):
+        nl, ni, no = build_minof2(half)
+        ref.load(nl, ni, no)
+        ok = bitslice_eval(nl, ni, no) == expected_minof2(half)
+        failures += not ok
+        print(f"  half={half:<3} {'':<14} {1 << ni:>10,} inputs  {len(nl) // 7:>4} gates  "
+              f"[{'ok' if ok else 'FAIL'}]")
+
     # The verifier has to be shown to fail on a circuit that is actually wrong, or passing it
     # means nothing. This is the real bug, reintroduced on purpose.
     print("\n  the verifier, checked against the mistake that was actually made:")
     nl, ni, no = build_collar(22_000, 16, mutate="msb_first")
     ref.load(nl, ni, no)  # still well-formed -- the bug is semantic, not structural
-    caught = bitslice_eval(nl, 16) != expected_bitslices(22_000, 16)
+    caught = bitslice_eval(nl, ni, no) != expected_bitslices(22_000, 16)
     print(f"  msb_first comparator at bits=16  [{'caught' if caught else 'NOT CAUGHT'}]")
-    if not caught:
-        failures += 1
+    failures += not caught
 
     import random as _r
 
     rng = _r.Random(1)
-    sl = bitslice_eval(nl, 16)
+    sl = bitslice_eval(nl, ni, no)
     missed = sum(
         1 for _ in range(512)
         for j in [rng.randrange(1 << 16)]
@@ -458,27 +667,25 @@ def cmd_selfcheck(args):
     )
     print(f"  and 512 random inputs would have passed it {missed}/512 of the time")
 
-    print(f"\n{'[ok] every strike and width verified exhaustively' if not failures else f'[FAIL] {failures}'}")
+    print(f"\n{'[ok] every circuit verified exhaustively' if not failures else f'[FAIL] {failures}'}")
     return 1 if failures else 0
 
 
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
-    for name in ("build", "verify", "wellform"):
+    for name in ("build", "verify", "wellform", "fixture"):
         sp = sub.add_parser(name)
+        sp.add_argument("--circuit", choices=("collar", "digital", "minof2"), default="collar")
         sp.add_argument("--strike", type=int, default=22_000)
         sp.add_argument("--bits", type=int, default=24)
+        sp.add_argument("--half", type=int, default=12)
+        sp.add_argument("--fixture")
         if name == "build":
             sp.add_argument("--out")
         if name == "verify":
             sp.add_argument("--sample", type=int, default=512)
             sp.add_argument("--seed", type=int, default=7)
-            sp.add_argument("--fixture")
-    fx = sub.add_parser("fixture")
-    fx.add_argument("--strike", type=int, default=22_000)
-    fx.add_argument("--bits", type=int, default=24)
-    fx.add_argument("--fixture")
     sc = sub.add_parser("selfcheck")
     sc.add_argument("--bits", type=int, default=12)
     args = p.parse_args()

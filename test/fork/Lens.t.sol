@@ -108,8 +108,7 @@ contract LensTest is Test {
     }
 
     function test_payoffCurve_atTheStrikeBoundary() public view {
-        (uint256[] memory xs, uint256[] memory ws,) =
-            lens.payoffCurve(series, STRIKE_CENTS - 1, STRIKE_CENTS + 1, 3);
+        (uint256[] memory xs, uint256[] memory ws,) = lens.payoffCurve(series, STRIKE_CENTS - 1, STRIKE_CENTS + 1, 3);
         assertEq(ws[0], ONE, "one cent below the strike");
         assertEq(ws[1], ONE, "at the strike");
         assertLt(ws[2], ONE, "one cent above it");

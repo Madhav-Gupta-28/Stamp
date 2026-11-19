@@ -39,7 +39,7 @@ interface IProcessorFull {
 /// Step 6 spends money and signs transactions, so everything that can fail is made to fail here
 /// first: the CPU fee token and amount, the transistor mint, the burn, the tape-out, and -- the
 /// part no off-chain tool can establish -- that **X Layer's own interpreter** computes
-/// `min(x, K)` from the netlist `tools/compile_collar.py` produced.
+/// `min(x, K)` from the netlist `tools/compile_instruments.py` produced.
 ///
 /// Step 5 proved the netlist correct on all 16,777,216 inputs against TAP-02's reference
 /// implementation, and proved it well-formed by simulating `tapeout`. Neither of those is the

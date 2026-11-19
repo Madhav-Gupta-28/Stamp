@@ -35,7 +35,7 @@ interface IProcessorFull {
 ///
 /// Nothing here is mocked. The collateral is the real **WBTC** on X Layer, the observation is
 /// the real **Chainlink BTC/USD feed**, the payoff is the collar that
-/// `tools/compile_collar.py` compiled and verified on all 16,777,216 inputs, taped out onto a
+/// `tools/compile_instruments.py` compiled and verified on all 16,777,216 inputs, taped out onto a
 /// real TapeOut processor and evaluated by TapeOut's own interpreter. The only things supplied
 /// by the test are balances.
 ///

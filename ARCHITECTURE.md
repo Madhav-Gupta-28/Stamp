@@ -1033,103 +1033,6 @@ tokenised equity. (An earlier draft of this document said "zero finance", which 
 wrong — Stego is a vault, OpenGate is staking, Covenant routes tax. See
 [§16.3](#163-the-tapeout-field-has-zero-finance-wrong).)
 
-### 3.14 A Chainlink round that does not exist answers with zeros
-
-Pinned at block 76,307,305, against the live BTC/USD feed
-`0x4D6f6488a2B3a5f7b088f276887f608a1e9805c4` (`description()` = `"BTC / USD"`,
-8 decimals, `version()` 6):
-
-| Round id | Answer | USD | `updatedAt` |
-| --- | --- | --- | --- |
-| `18446744073709567755` (phase 1, round 16139) | `6376277000000` | 63,762.77 | 1,795,071,693 |
-| `18446744073709567754` | `6342075200000` | 63,420.75 | 1,795,061,067 |
-| **`18446744073709567760`** (does not exist) | **`0`** | — | **`0`** |
-
-That last row is the trap, and it is the same shape as the empty-returndata trap
-in [§3.3](#33-all-430-processors-exhaustively):
-
-```sh
-cast call 0x4D6f…05c4 "getRoundData(uint80)" 18446744073709567760 --rpc-url …
-# 0x0000…0000   160 bytes of zero. Status: SUCCESS. It does not revert.
-```
-
-So a caller that checks only for a revert reads a **price of zero** from a round
-that was never published. `Observation` refuses it on `updatedAt == 0`, and
-`test_read_refusesANonexistentRound` asserts both halves: that the feed really
-does answer, and that we really do refuse it.
-
-Note also that the gap between consecutive rounds here was **10,626 seconds**
-(about 3 hours). A design that assumed a round exists near any given instant would
-be wrong on this feed, which is why the window is a declared, two-sided tolerance
-rather than a freshness assumption.
-
-### 3.16 The full trade, rehearsed on real WBTC and the real feed
-
-`test/fork/FullTrade.t.sol` runs the whole product against X Layer mainnet state with nothing
-mocked but balances. The collateral is **WBTC** (`0xEA03…08e1`, 8 decimals), the observation is
-the **live Chainlink BTC/USD feed**, and the payoff is the collar `tools/compile_collar.py`
-compiled, verified on all 16,777,216 inputs, and taped out onto a real TapeOut processor.
-
-The instrument is economically coherent, which matters for the demo: a WBTC holder keeps the
-floor below **$50,000** and sells everything above it.
-
-```
-BTC price            6,376,277 cents   ($63,762.77, from the live feed)
-w                    0.784156648150637119   = min(S,K)/S
-floor paid              78,219,625 sats
-upside paid             21,530,374 sats
-dust left in vault               1 sat
-floor value          4,987,499 cents   against a 5,000,000-cent strike
-```
-
-Four cases pass: the full trade; the floor being worth `min(S,K)` in dollars; the fallback
-returning the floor when nothing can be observed; and a broken pin refusing settlement while
-`redeem` returns principal in full.
-
-**The 8-decimal collateral matters.** Every earlier test used an 18-decimal token. WBTC exercises
-`claimScale`, the ask arithmetic and the claim rounding at a different scale, and it is where the
-dust in [§8.3](#83-rounding-has-exactly-one-safe-direction) became visible as a concrete
-satoshi rather than a theoretical wei.
-
-### 3.15 Creating a processor, and what it costs, rehearsed against the real contracts
-
-Step 6 spends money and signs transactions, so the whole sequence was run first against a fork
-of X Layer with the real factory, the real transistor token and the real interpreter.
-`test/fork/MainnetSequence.t.sol` is that rehearsal, and it corrected three things a reading of
-the receipts had got wrong.
-
-**`createCPU(string name, string symbol, string story, uint256 cap, uint256 mintPrice)`**,
-selector `0x47f9b5fd`. It costs **0.1 BEM** and `value = 0`.
-
-| What a reading of the receipts suggested | What the rehearsal established |
-| --- | --- |
-| `createCPU` returns the processor | It returns the **transistor token**. The processor is `factory.cpuAt(cpuCount - 1)`. Taking the return value for the processor is silent and wrong. |
-| Minting transistors costs OKB — Cerebr paid 7.6 × 10^14 native for 10 | Minting is **priced in BEM** on any CPU created after the November migration. Paying native reverts with no reason; paying nothing reverts with `ERC20InsufficientAllowance(transistorContract, 0, n × mintPrice)`, which is what named the token. |
-| `mintPrice` is TapeOut's to set | `mintPrice` is a **parameter of `createCPU`**, so on our own processor we choose it. Setting it to **0** makes a mint cost only `protocolFee()`, which is **0.01 BEM per transaction** regardless of quantity. |
-
-So the whole of step 6, measured:
-
-| | Cost |
-| --- | --- |
-| Create the Stamp processor | **0.10 BEM** |
-| Mint 112 transistors (`mintPrice = 0`) | **0.01 BEM** |
-| Tape out the collar | **0.0013 OKB** |
-| Gas, all three | ~1.9M ≈ 0.00004 OKB |
-
-**And the part no off-chain tool could establish.** The rehearsal tapes out the netlist that
-`tools/compile_collar.py` produced and then evaluates it **on X Layer's own interpreter**, at
-every probe the exhaustive verification recorded:
-
-```
-circuitInfo -> nIn 24, nOut 24, nState 0, gateCount 112   (the chain counts what the compiler emitted)
-eval(19,000) = 19,000      below the strike, min is x
-eval(25,000) = 22,000      above it, min is K
-measured eval gas 275,284  against the cost model's 304,959
-```
-
-Step 5 proved the netlist correct against TAP-02's reference implementation and well-formed by
-simulating `tapeout`. Neither of those is the deployed evaluator. This is, and it agrees.
-
 ### 3.13 DeWEB is live, free to activate, and almost unused
 
 Every address TAP-10 lists for X Layer was re-read today, and — unlike the DeWEB
@@ -1194,6 +1097,122 @@ instrument's terms and close to the first real use of the facility on this chain
 ---
 
 ---
+### 3.14 A Chainlink round that does not exist answers with zeros
+
+Pinned at block 76,307,305, against the live BTC/USD feed
+`0x4D6f6488a2B3a5f7b088f276887f608a1e9805c4` (`description()` = `"BTC / USD"`,
+8 decimals, `version()` 6):
+
+| Round id | Answer | USD | `updatedAt` |
+| --- | --- | --- | --- |
+| `18446744073709567755` (phase 1, round 16139) | `6376277000000` | 63,762.77 | 1,795,071,693 |
+| `18446744073709567754` | `6342075200000` | 63,420.75 | 1,795,061,067 |
+| **`18446744073709567760`** (does not exist) | **`0`** | — | **`0`** |
+
+That last row is the trap, and it is the same shape as the empty-returndata trap
+in [§3.3](#33-all-430-processors-exhaustively):
+
+```sh
+cast call 0x4D6f…05c4 "getRoundData(uint80)" 18446744073709567760 --rpc-url …
+# answer 0, startedAt 0, updatedAt 0.  Status: SUCCESS.  It does not revert.
+```
+
+So a caller that checks only for a revert reads a **price of zero** from a round
+that was never published. `Observation` refuses it on `updatedAt == 0`, and
+`test_read_refusesANonexistentRound` asserts both halves: that the feed really
+does answer, and that we really do refuse it.
+
+**There are two behaviours here, not one, and the difference matters.** A round
+**past the latest within an existing phase** succeeds as above — and the
+`roundId` and `answeredInRound` words come back **echoed from the request**, not
+zeroed, so the return is a well-formed answer carrying a zero price rather than
+"160 bytes of zero". A round in a **phase that does not exist** *reverts*, which
+`Observation` reports as `CallFailed`. Both are refused, by different checks, and
+`tools/round_zero_check.py` asserts both still behave that way on every
+`./verify.sh` run. An earlier version of this section described the first case as
+all-zero returndata, which was wrong in detail though not in substance — see
+[§16.20](#1620-a-nonexistent-chainlink-round-returns-160-bytes-of-zero-wrong-in-detail).
+
+A practical note that cost a bug in `verify.sh` itself: the round id is
+**phase-encoded**, `(phase << 64) | aggregatorRoundId`. The live id above is phase
+1, round 16,139. It does not fit a signed 64-bit integer, so shell arithmetic
+truncates it silently and a probe built that way asks for a nonsense round and
+sees a revert. Stamp never does arithmetic on a round id — the settler names one
+and `Observation` passes it straight through — so this is a hazard for tooling,
+not for the vault.
+
+Note also that the gap between consecutive rounds here was **10,626 seconds**
+(about 3 hours). A design that assumed a round exists near any given instant would
+be wrong on this feed, which is why the window is a declared, two-sided tolerance
+rather than a freshness assumption.
+
+### 3.15 Creating a processor, and what it costs, rehearsed against the real contracts
+
+Step 6 spends money and signs transactions, so the whole sequence was run first against a fork
+of X Layer with the real factory, the real transistor token and the real interpreter.
+`test/fork/MainnetSequence.t.sol` is that rehearsal, and it corrected three things a reading of
+the receipts had got wrong.
+
+**`createCPU(string name, string symbol, string story, uint256 cap, uint256 mintPrice)`**,
+selector `0x47f9b5fd`. It costs **0.1 BEM** and `value = 0`.
+
+| What a reading of the receipts suggested | What the rehearsal established |
+| --- | --- |
+| `createCPU` returns the processor | It returns the **transistor token**. The processor is `factory.cpuAt(cpuCount - 1)`. Taking the return value for the processor is silent and wrong. |
+| Minting transistors costs OKB — Cerebr paid 7.6 × 10^14 native for 10 | Minting is **priced in BEM** on any CPU created after the November migration. Paying native reverts with no reason; paying nothing reverts with `ERC20InsufficientAllowance(transistorContract, 0, n × mintPrice)`, which is what named the token. |
+| `mintPrice` is TapeOut's to set | `mintPrice` is a **parameter of `createCPU`**, so on our own processor we choose it. Setting it to **0** makes a mint cost only `protocolFee()`, which is **0.01 BEM per transaction** regardless of quantity. |
+
+So the whole of step 6, measured:
+
+| | Cost |
+| --- | --- |
+| Create the Stamp processor | **0.10 BEM** |
+| Mint 112 transistors (`mintPrice = 0`) | **0.01 BEM** |
+| Tape out the collar | **0.0013 OKB** |
+| Gas, all three | ~1.9M ≈ 0.00004 OKB |
+
+**And the part no off-chain tool could establish.** The rehearsal tapes out the netlist that
+`tools/compile_instruments.py` produced and then evaluates it **on X Layer's own interpreter**, at
+every probe the exhaustive verification recorded:
+
+```
+circuitInfo -> nIn 24, nOut 24, nState 0, gateCount 112   (the chain counts what the compiler emitted)
+eval(19,000) = 19,000      below the strike, min is x
+eval(25,000) = 22,000      above it, min is K
+measured eval gas 275,284  against the cost model's 304,959
+```
+
+Step 5 proved the netlist correct against TAP-02's reference implementation and well-formed by
+simulating `tapeout`. Neither of those is the deployed evaluator. This is, and it agrees.
+
+### 3.16 The full trade, rehearsed on real WBTC and the real feed
+
+`test/fork/FullTrade.t.sol` runs the whole product against X Layer mainnet state with nothing
+mocked but balances. The collateral is **WBTC** (`0xEA03…08e1`, 8 decimals), the observation is
+the **live Chainlink BTC/USD feed**, and the payoff is the collar `tools/compile_instruments.py`
+compiled, verified on all 16,777,216 inputs, and taped out onto a real TapeOut processor.
+
+The instrument is economically coherent, which matters for the demo: a WBTC holder keeps the
+floor below **$50,000** and sells everything above it.
+
+```
+BTC price            6,376,277 cents   ($63,762.77, from the live feed)
+w                    0.784156648150637119   = min(S,K)/S
+floor paid              78,219,625 sats
+upside paid             21,530,374 sats
+dust left in vault               1 sat
+floor value          4,987,499 cents   against a 5,000,000-cent strike
+```
+
+Four cases pass: the full trade; the floor being worth `min(S,K)` in dollars; the fallback
+returning the floor when nothing can be observed; and a broken pin refusing settlement while
+`redeem` returns principal in full.
+
+**The 8-decimal collateral matters.** Every earlier test used an 18-decimal token. WBTC exercises
+`claimScale`, the ask arithmetic and the claim rounding at a different scale, and it is where the
+dust in [§8.3](#83-rounding-has-exactly-one-safe-direction) became visible as a concrete
+satoshi rather than a theoretical wei.
+
 
 ## 4. System architecture
 
@@ -1237,9 +1256,14 @@ instrument's terms and close to the first real use of the facility on this chain
 | `src/StampSeries.sol` | 400 | **none** | One isolated vault: open, take, cancel, redeem, observe, challenge, settle-fallback, claim. No owner, no pause, no upgrade, no privileged withdrawal. |
 | `src/StampTerms.sol` | 90 | — | The canonical terms encoding and its SHA-256 digest, computed on chain with the precompile. What a published term sheet is checked against. |
 | `src/StampClaim.sol` | 70 | its series | The two ERC-20 halves. Mint and burn are callable only by the series. |
+| `src/SeriesDeployer.sol` | 85 | `creator`, until `bind` | Holds `StampSeries`' creation code and CREATE2s it. Exists only because the factory plus that code exceeded EIP-170 ([§16.17](#1617-a-passing-test-suite-said-nothing-about-whether-the-code-could-be-deployed)); `bind` is one-shot and renounces. |
+| `src/StampDeploy.sol` | 30 | — | The three-step deploy order written once, so a script and a test cannot disagree about it. |
 | `src/StampFactory.sol` | 150 | **none** | Deterministic `CREATE2` creation of series, and the append-only series registry. No owner. |
-| `src/StampLens.sol` | 230 | — | Read-only aggregation for the front end and for a stranger with a node: terms, health, circuit, raw netlist, offers, and the payoff curve evaluated by TapeOut's interpreter. |
-| `tools/` | — | — | `census.py`, `conform.py`, `compile_collar.py`, `termsheet.py`, `verify.sh`. |
+| `src/StampLens.sol` | 300 | — | Read-only aggregation for the front end and for a stranger with a node: terms, health with a live solvency check, circuit, raw netlist, offers, `checkQuote`, and two payoff curves — the diagonal and the one-source sweep — both evaluated by TapeOut's own interpreter. |
+| `verify.sh` | 230 | — | Re-checks every claim in this document against the chain and the repository; exits non-zero on divergence ([§12.4](#124-the-reproduction-script-is-part-of-the-deliverable)). |
+| `Makefile` | 110 | — | `make` runs the build, the suite, the size limits and the exhaustive circuit proofs; `make verify` runs the script above. |
+| `script/DeployXLayer.s.sol` | 180 | — | The mainnet deployment in three phases, each returning what the next needs. Refuses any chain but 196. |
+| `tools/` | — | — | `census.py`, `conform.py`, `compile_instruments.py`, `termsheet.py`, `verify.sh`. |
 
 Ten files, about 1,630 lines of Solidity. Four of them already exist and pass 63
 fork tests against mainnet.
@@ -1848,6 +1872,9 @@ function circuit(StampSeries) returns (Circuit memory);  // pinout, gate count, 
 function netlist(StampSeries) returns (bytes memory);    // the raw bytes, to decode yourself
 function offer(StampSeries, address maker, uint256 amount)
     returns (uint256 escrowed, uint256 askPerLeg, address quote, uint256 cost, bool takeable);
+function offerWithQuote(StampSeries, address maker, uint256 amount)
+    returns (..., QuoteCheck memory q);                   // the offer, and the asset it is priced in
+function checkQuote(address token) returns (QuoteCheck memory);
 function payoffCurve(StampSeries, uint256 from, uint256 to, uint256 points)
     returns (uint256[] memory xs, uint256[] memory ws, uint8[] memory faults);
 ```
@@ -1865,6 +1892,14 @@ computes, not because anything here was told to expect it.
 
 `health` computes the solvency bound of [§8.2](#82-the-solvency-proof) live, so **anyone can
 check that the vault can pay what it owes** without taking our word or running our tests.
+
+`checkQuote` is deliberately modest about what a `view` can know. It establishes that a quote
+address is a **working** ERC-20 — code present, a `decimals()` inside the 77 bound the scaling
+path needs, a `symbol()` of the right ABI shape, an answering `totalSupply` and `balanceOf` — and
+`offerWithQuote` hands a taker that verdict before they approve anything. It does **not** detect
+fee-on-transfer, because detecting that requires moving tokens and no view can; F-16 stays
+accepted and [§14 item 9c](#14-open-items-and-known-limits) says so. `wellFormed` means the
+token works, not that it is honest.
 
 Two guards worth naming: `points` is capped at 512 and the range must be ordered, so a caller
 cannot ask a node for an unbounded loop; and `faults[i]` is non-zero wherever the circuit
@@ -1981,21 +2016,41 @@ no governance over the underlying, and no code of ours deciding the split.
 
 ### 6.4 The instruments this makes possible, without touching the vault
 
-| Instrument | Circuit | `nLatch` | Denominator |
-| --- | --- | --- | --- |
-| **Collar / floor + upside** (the reference) | `min(x, K)` | 0 | the observation |
-| Digital / binary | one comparator | 0 | constant 1 |
-| Capped participation | `clamp(p·(x−K), 0, C)` | 0 | constant |
-| Spread on two underlyings | subtract two observations | 0 | either observation |
-| Weighted basket | weighted sum | 0 | constant |
-| **Barrier knock-out** | a LATCH that sets on first touch and never clears | 1 | the observation |
-| Asian / running average | accumulator + counter in LATCHes | ~48 | constant |
-| Autocallable | a state machine in LATCHes | ~8 | the observation |
-| Range accrual | a counter | ~16 | constant |
+| Instrument | Circuit | `nLatch` | Denominator | Status |
+| --- | --- | --- | --- | --- |
+| **Collar / floor + upside** (the reference) | `min(x, K)` | 0 | the observation | **built** — 112 gates, settled on real WBTC ([§3.16](#316-the-full-trade-rehearsed-on-real-wbtc-and-the-real-feed)) |
+| **Digital / binary** | one comparator | 0 | constant 1 | **built** — 73 gates, settled at both `w = ONE` and `w = 0` |
+| **Two-asset minimum** | `min(a, b)` over two observations | 0 | either observation | **built** — 193 gates, settled with two sources |
+| Capped participation | `clamp(p·(x−K), 0, C)` | 0 | constant | compiler work only; the vault path is the digital's |
+| Spread on two underlyings | subtract two observations | 0 | either observation | compiler work only; the vault path is `minof2`'s |
+| Weighted basket | weighted sum | 0 | constant | compiler work only |
+| **Barrier knock-out** | a LATCH that sets on first touch and never clears | 1 | the observation | **refused at registration** |
+| Asian / running average | accumulator + counter in LATCHes | ~48 | constant | **refused at registration** |
+| Autocallable | a state machine in LATCHes | ~8 | the observation | **refused at registration** |
+| Range accrual | a counter | ~16 | constant | **refused at registration** |
 
-The last four cannot be done by a venue with a menu, and they are reachable only
-because `step` is pure
-([§2.3](#23-why-step-matters-and-why-it-is-safe)).
+Three are built and settled. Three more are compiler work alone: they need a
+netlist, and nothing in the vault changes, which is the claim
+[§4.2](#42-the-separation-that-makes-an-open-instrument-set-safe) makes and this
+table is the evidence for. The digital in particular needed **no contract change
+at all** — it is the first instrument to use a constant denominator, and the path
+was already there and already sound.
+
+The last four are **refused at registration today**: `StampFactory` reverts
+`SequentialNotYetSupported` for any circuit with a LATCH. They cannot be done by a
+venue with a menu, they are reachable only because `step` is pure
+([§2.3](#23-why-step-matters-and-why-it-is-safe)), and they are the sharpest thing
+this design could offer — so it is worth being exact about what stands between
+here and there, rather than leaving the row looking like a feature.
+
+`PayoffCircuit.readNumeratorSequential` is written and tested and **called by no
+contract**. Wiring it up needs `StampSeries` to carry latched state between
+`step`s, and `StampSeries` has **252 bytes of growth left** before
+`SeriesDeployer`, which embeds its creation code, breaks EIP-170
+([§14 item 10a](#14-open-items-and-known-limits)). State storage, a state write on
+`observe`, and the sequential read path are far more than 252 bytes. So this is not
+a coding task but an architectural one — a second split, on the model of the first
+— and that is why these four rows say *refused* rather than *soon*.
 
 ### 6.5 The component library, and why it is the real product
 
@@ -2014,9 +2069,28 @@ instrument references:
 | `latch_touch` — a one-way barrier flag | ~12 + 1 LATCH | " | every barrier |
 | **`collar`** = `min24` + a constant | **1 REF**, **0 transistors** | **nobody** | |
 
-Exact gate counts are produced by the compiler and asserted by
-`test_componentGateCounts_areUnchanged`, so the table above is *estimated* until
-that test is written ([§14](#14-open-items-and-known-limits) item 4).
+The table above is still **estimated**, and will stay estimated until REF
+composition exists, because a component's gate count is only meaningful once
+something references it. What is now *measured and asserted* is the set of
+monolithic instruments the compiler actually emits:
+
+| Instrument | Gates | Bytes | Eval gas | Verified |
+| --- | --- | --- | --- | --- |
+| `collar` — `min(x, K)`, 24→24 | **112** | 784 | 304,959 | 16,777,216/16,777,216 inputs |
+| `digital` — `x >= K`, 24→1 | **73** | 511 | 215,142 | 16,777,216/16,777,216 inputs |
+| `minof2` — `min(a, b)`, 24→12 | **193** | 1,351 | 491,502 | 16,777,216/16,777,216 inputs |
+
+`test_componentGateCounts_areUnchanged` asserts every one of those numbers, and the
+netlist bytes behind them, so the cost table in this document cannot drift from the
+compiler in silence ([§14 item 4](#14-open-items-and-known-limits)). Each was also
+cross-checked against TAP-02's own reference implementation, because a fast
+evaluator that is wrong in the same way as the compiler would prove nothing.
+
+The digital is the cheapest in the set at 73 gates, and the 39-gate gap to the
+collar is the whole argument for a component library in one number: the two share
+a comparator, and what differs is only the output block. Composition would let the
+second instrument pay for the output block alone. That composition does not exist
+yet — see [§14 item 11](#14-open-items-and-known-limits).
 
 The author of `min24` pays about 0.0017 OKB once. Every instrument afterwards pays
 the flat `TAPEOUT_FEE` of **0.0013 OKB** and burns nothing. If authors set
@@ -2028,25 +2102,6 @@ That is the precise sense in which Stamp makes the circuit *the traded good* rat
 than a guard, and it is the one differentiator in
 [§15.1](#151-the-essence-in-one-paragraph) that no other TapeOut project occupies.
 
---- | --- | --- | --- |
-| `cmp16`, `cmp24` — unsigned compare | ~50 / ~75 | the first author | every instrument |
-| `mux16` — 2:1 select | ~64 | " | " |
-| `div_q14` — 14-bit quotient divider | ~3,300 | " | every ratio payoff |
-| `mul16x14` | ~400 | " | participation payoffs |
-| `clamp_bp` — clamp to 10,000 | ~60 | " | every instrument |
-| `collar` = `cmp` + `mux` + `div_q14` | 3 REFs, 0 transistors | **nothing** | |
-
-A collar taped out as three REFs costs its author **0.0013 OKB** and burns no
-transistors, and it evaluates in `47,023 + 2,303 × 3,328 + 3 × 35,000 ≈ 7.8 M` gas
-— 3.7% of one X Layer block.
-
-The author of `div_q14` paid 0.0346 OKB once. If they set `authorFeeBps` on the
-instruments they publish, and if the circuit NFT is sold on TapeOut's circuit
-market (`feeBps = 100`), then the component becomes a **cash-flowing asset** whose
-price is the expected future fee flow of everything that references it. That is the
-sense in which Stamp makes the circuit the traded good rather than a guard — and it
-is the one differentiator in [§15.1](#151-the-essence-in-one-paragraph) that no
-other TapeOut project occupies.
 
 ---
 
@@ -2087,9 +2142,9 @@ they can verify all three before spending anything.
 
 ```
 1.  write the payoff in Verilog or by hand; compile to a netlist
-      tools/compile_collar.py --strike 22000 --bits 24   -> netlist.bin, 171 gates
+      tools/compile_instruments.py --strike 22000 --bits 24   -> netlist.bin, 171 gates
 2.  verify it exhaustively against the Python reference over all 2**24 inputs
-      tools/compile_collar.py --verify                   -> 16,777,216 / 16,777,216
+      tools/compile_instruments.py --verify                   -> 16,777,216 / 16,777,216
 3.  mint 171 transistors, tapeout(netlist, nIn=24, nOut=24)   -> circuit #N
       cost: 171 * 0.00001 + 0.0013 = 0.00301 OKB   (native, and frozen -- §3.11)
 4.  publish the term sheet                              (§2.10)
@@ -2486,6 +2541,17 @@ Coverage of `src/`: **100% of lines** in `Decode`, `CircuitPin`, `PayoffCircuit`
 `Observation`, `StampClaim` and `StampTerms`; 99.4% in `StampSeries`, 98.5% in
 `Instrument`, 98.2% in `StampFactory`.
 
+**Added after the gap audit of 19 November.** Three suites exist because a review of
+every line against this document found reachable production code with no
+end-to-end test behind it:
+
+| Suite | What had no coverage before it | Tests |
+| --- | --- | --- |
+| `test/fork/ConstantDenominator.t.sol` | **`DenomKind.Constant` had never been settled.** Every settlement in the suite used `DenomKind.Source`; the constant path was registration-tested only, and it is the denominator for five of the nine rows in [§6.4](#64-the-instruments-this-makes-possible-without-touching-the-vault). Also the first tests to settle at `w = ONE` and at `w = 0`. | 5 |
+| `test/fork/MultiSource.t.sol` | **No series with two sources had ever been created or settled.** `Observation.pack` was unit-tested with two sources, but registration's width arithmetic, `observe` with two proofs, the worst-timed-reading attribution in `_evaluate`, and `denomSource` actually selecting between observations had only ever run with `n == 1`. | 10 |
+| `test/unit/QuoteCheck.t.sol` | `StampLens` claimed to flag non-standard quote tokens and did not. Now it does, against raw returns `abi.encode` cannot produce. | 14 |
+| `test/unit/GateCounts.t.sol` | Gate counts set the cost table in this document and nothing asserted them. | 3 |
+
 ### 12.1 Unit — Foundry, both 18- and 6-decimal collateral
 
 | Test | Asserts |
@@ -2593,19 +2659,83 @@ manager, a named test fails and this document is wrong.
 
 ### 12.4 The reproduction script is part of the deliverable
 
-`verify.sh` re-runs every claim in [§3](#3-verified-chain-facts) against mainnet and
-exits non-zero on any divergence:
+`./verify.sh` re-checks every claim this project makes and exits non-zero on any
+divergence. **40 checks, and it passes.**
 
-```sh
-./verify.sh
-# [ok] chain id 196, block gas limit 210,000,000
-# [ok] beacon 0xf70d…991c owner() == 0x0
-# [ok] 430/430 processors, 1 distinct executable prefix, 1 embedded beacon
-# [ok] TAP-02 conformance: 37/37 re-encode, 37/37 circuitInfo, 280/280 eval, 16/16 step
-# [ok] cost model: 2,303 gas/gate ± 0.6% of TAP-02's independent BSC measurement
-# [ok] verifier proxy: free, no access controller
-# [ok] REF tape-out burns 0 transistors (receipts #5, #12) vs 6 and 37 (receipts #4, #11)
 ```
+$ ./verify.sh
+LOCAL -- what this repository proves about itself
+  [ok] forge build is clean, with no warnings
+  [ok] every contract is inside EIP-170 (24,576) and EIP-3860 (49,152)
+       tightest margin: SeriesDeployer, 252 bytes -- it embeds StampSeries' creation code
+  [ok] the whole suite passes (272 tests passed)
+  [ok] every circuit verified exhaustively over a range of widths and parameters
+       and the verifier still catches the msb_first comparator bug it was fooled by once
+  [ok] --circuit collar  --strike 22000    -- 16,777,216/16,777,216 inputs, bytes unchanged
+  [ok] --circuit collar  --strike 5000000  -- 16,777,216/16,777,216 inputs, bytes unchanged
+  [ok] --circuit digital --strike 5000000  -- 16,777,216/16,777,216 inputs, bytes unchanged
+  [ok] --circuit digital --strike 10000000 -- 16,777,216/16,777,216 inputs, bytes unchanged
+  [ok] --circuit minof2  --half 12         -- 16,777,216/16,777,216 inputs, bytes unchanged
+  [ok] all 77 internal links in ARCHITECTURE.md resolve
+  [ok] every selector tools/termsheet.py hard-codes matches cast sig
+CHAIN -- every fact section 3 and section 17 assert about X Layer
+  [ok] chain id is 196
+  [ok] block gas limit is 210,000,000
+  [ok] circuit beacon has no owner
+  [ok] circuit beacon still points at the frozen interpreter
+  [ok] transistor beacon has no owner
+  [ok] transistor beacon still points at its frozen implementation
+  [ok] the TapeOut factory is still unsealed (so pinning is per instrument)
+  [ok] the factory reports 435 processors (section 3.3 enumerated 430 at block 76,251,727)
+  [ok] 16 of 16 section 17 addresses are live contracts
+  [ok] the Data Streams verifier has no access controller (it is open to anyone)
+  [ok] WBTC reports 8 decimals (the non-18 path the rehearsal uses)
+  [ok] the BTC/USD feed still describes itself as BTC / USD, with 8 decimals
+  [ok] a nonexistent Chainlink round answers with a zero price and does not revert
+
+[ok] 40 checks, none failed.
+```
+
+Three modes. `--offline` drops the RPC and runs the local proofs alone.
+`--full` adds the two expensive scans and takes **43 checks** to zero failures:
+
+```
+$ ./verify.sh --full
+CHAIN (full) -- the exhaustive scans
+  [ok] section 3.3: exactly one distinct executable prefix across every processor
+  [ok] section 3.3: no anomalies in the processor census
+       resolved 430 / 430
+  [ok] section 3.4: TAP-02 conformance holds on X Layer
+       re-encode identical: 37/37
+       circuitInfo (nState,gateCount) matches decoded netlist: 37/37
+       eval matches reference: 280/280
+       step matches reference: 16/16
+
+[ok] 43 checks, none failed.
+```
+
+Those two take about eight minutes and are the ones a public RPC will rate-limit,
+which is why they are opt-in rather than default.
+
+**Two kinds of check live in it, and the distinction is the point.** The LOCAL
+block is what this repository proves about itself: that the contracts fit the EVM,
+that the suite passes, that every circuit computes what it claims on *every* input
+it can be given, and that the committed netlists are still the bytes the compiler
+produces. The CHAIN block is what the specification asserts about X Layer — the
+claims a reader cannot check by reading, and the ones that rot quietly. An address
+that changes, a beacon that regains an owner, a feed that stops answering: each is
+a sentence in [§3](#3-verified-chain-facts) that would go on being read as true.
+
+Writing it immediately earned its place by falsifying one of those sentences.
+[§3.14](#314-a-chainlink-round-that-does-not-exist-answers-with-zeros) claimed a
+nonexistent round returns 160 bytes of zero; it returns a well-formed answer with
+the round id echoed and only the price and timestamps zeroed, and a nonexistent
+*phase* reverts instead. That is recorded in
+[§16.20](#1620-a-nonexistent-chainlink-round-returns-160-bytes-of-zero-wrong-in-detail).
+A claim nobody re-runs is a claim nobody checks.
+
+`make` is the shorter door: the default target is the build, the suite, the size
+limits and the exhaustive circuit proofs, and `make verify` runs the script above.
 
 A specification whose facts cannot be re-checked by its reader is a story. This one
 can be, in one command.
@@ -2630,12 +2760,13 @@ that harder than anything else.
 | **2** | **19 Nov** | *(done)* `Observation.sol`, `AggregatorV3` path | **done**: 19 fork tests against the live BTC/USD feed — real round scaled to cents, the all-zeros ghost round refused, negative and zero prices refused, two-sided window, LSB-first packing, and a fuzz proving it never reverts |
 | 3 | 20–23 Nov | `StampClaim`, `StampSeries` (open / take / cancel / mint / redeem / observe / challenge / settleFallback / claim), `StampFactory` | the whole of [§12.1](#121-unit--foundry-both-18--and-6-decimal-collateral), [§12.1b](#121b-the-offer--unit) and [§12.2](#122-adversarial) green |
 | **4** | **19 Nov** | *(done)* `StampTerms` + `tools/termsheet.py` (digest, render, publish, verify) + `tools/selectors.sh` | **done**: 5 differential tests over 4 vector shapes; the tool read a real deployed series over RPC and its recomputed digest matched the chain exactly |
-| **5** | **19 Nov** | *(done)* `tools/compile_collar.py`: build, exhaustive verify, well-formedness against the chain, fixture, self-check | **done**: **16,777,216 / 16,777,216** inputs, 112 gates, 784 bytes; the live TapeOut contract confirms well-formedness; exhaustive verification caught a real compiler bug that 512 random inputs did not |
+| **5** | **19 Nov** | *(done)* `tools/compile_instruments.py`: build, exhaustive verify, well-formedness against the chain, fixture, self-check | **done**: **16,777,216 / 16,777,216** inputs, 112 gates, 784 bytes; the live TapeOut contract confirms well-formedness; exhaustive verification caught a real compiler bug that 512 random inputs did not |
 | 6 | 26 Nov | **Mainnet:** buy BEM, create the Stamp processor, tape out the collar | **rehearsed in full against the real contracts** ([§3.15](#315-creating-a-processor-and-what-it-costs-rehearsed-against-the-real-contracts)); needs 0.11 BEM, 0.0013 OKB and a funded key |
 | ~~7~~ | — | ~~DeWEB publication~~ — **cut**, see [§2.10](#210-why-the-term-sheet-is-derived-from-the-chain-not-published-to-it). The term sheet is rendered from chain instead, at no cost. The publishing path is kept and tested for v2. | — |
 | **8a** | **19 Nov** | *(done)* `script/DeployXLayer.s.sol`, three phases, and the full trade rehearsed against mainnet state | **done**: 9 fork tests. The rehearsal runs on **real WBTC** and the **real Chainlink BTC/USD feed**, through a collar taped out onto a real TapeOut processor and evaluated by TapeOut's own interpreter ([§3.16](#316-the-full-trade-rehearsed-on-real-wbtc-and-the-real-feed)) |
 | 8b | 27–28 Nov | **Mainnet:** run the three phases; real two-wallet `open` → `take` | transaction hashes in `DEPLOYMENTS.md`; a stranger's wallet holds the upside leg |
-| **9a** | **19 Nov** | *(done)* `StampLens`: terms, health with a live solvency check, circuit, raw netlist, the offer book, and the payoff curve | **done**: 9 fork tests. The curve is **the circuit's own answer** at every point, not a model of it ([§5.9](#59-stamplens--the-payoff-curve-is-the-circuit-not-a-model)) |
+| **9a** | **19 Nov** | *(done)* `StampLens`: terms, health with a live solvency check, circuit, raw netlist, the offer book, both payoff curves, and `checkQuote` | **done**: 9 fork tests + 14 unit. The curve is **the circuit's own answer** at every point, not a model of it ([§5.9](#59-stamplens--the-payoff-curve-is-the-circuit-not-a-model)) |
+| **G** | **19 Nov** | *(done)* **Gap audit**: every line of `src/` read against this document. Closed: the two untested settlement paths, the four document defects, `verify.sh`, the `Makefile`, `DEPLOYMENTS.md`, the gate-count assertion | **done**: 272 tests, and `./verify.sh` passes 40 checks ([§12.4](#124-the-reproduction-script-is-part-of-the-deliverable)). Two instruments added — the digital and `minof2` — each verified on all 16,777,216 inputs. Left open and said so: REF composition ([§14 item 11](#14-open-items-and-known-limits)) and sequential circuits ([item 12](#14-open-items-and-known-limits)) |
 | 9b | 29–30 Nov | The site, on top of the lens: the term sheet rendered live, the curve plotted, the offer book | a stranger can read an instrument with no wallet |
 | 10 | 1 Dec | **Mainnet:** settle that series and claim both legs | `Settled` and two `Claimed` transactions on chain |
 | 11 | 2 Dec | Data Streams path, **if** credentials have arrived; otherwise skip — the `AggregatorV3` path already settled a real series | a second series settled against a signed report |
@@ -2676,16 +2807,18 @@ In order. Decided now, while it is cheap, rather than at midnight on 4 December:
 | 2 | The exact Data Streams **stream id for NVDA/USD on X Layer** is not in hand. | Needed for the reference instrument. | Coverage is from OKX's and Chainlink's announcements (**secondary**). Ask in the TapeOut/X Layer developer channel, or read it from Chainlink's stream directory. |
 | 3 | NVDAx has **no meaningful local DEX liquidity** (0.311 tokens in the v4 singleton) and the claim tokens will have none either. | A design that needs a venue to sell the unwanted leg does not work here. | **VERIFIED, and this is what Change 1 answers.** Creation is now a trade at a maker's price, so neither leg needs a market to exist ([§2.9](#29-a-counterparty-not-a-market)). What remains unsolved and is **accepted**: a taker who changes their mind before settlement has no venue to exit into and must hold or find a bilateral buyer. |
 | 3b | An oracle-free local-TWAP observation source is impossible on X Layer today. | It would have been the strongest version of "no oracle". | **VERIFIED and closed.** Killed by the 0.311 NVDAx measurement, not by argument. [§2.4](#24-the-oracle-is-a-property-of-the-instrument-not-of-the-protocol) states what is actually claimed instead. |
-| 4 | Component gate counts in [§6.5](#65-the-component-library-and-why-it-is-the-real-product) are **estimated**. | They set the tape-out cost table. | Produced by `tools/compile_collar.py` at build step 5 and then asserted by a test. |
+| 4 | Component gate counts in [§6.5](#65-the-component-library-and-why-it-is-the-real-product) are **estimated**. | They set the tape-out cost table. | **Half closed.** The three instruments the compiler actually emits are now measured and asserted by `test_componentGateCounts_areUnchanged` — collar 112 gates, digital 73, `minof2` 193, with the netlist bytes pinned too, so the cost table cannot drift in silence. The *component* counts stay estimated, and must, because a component's gate count only means anything once something REF-references it — which is item 11. |
+| 11 | **REF composition does not exist.** The compiler emits one monolithic NAND netlist and never emits the REF element. | It is the mechanism behind [§6.5](#65-the-component-library-and-why-it-is-the-real-product) and behind the differentiator [§15.1](#151-the-essence-in-one-paragraph) claims — a component as a cash-flowing asset. | **OPEN, and the largest gap between what this document argues and what the code does.** The economics are verified from four live receipts ([§3.11](#311-tapeout-economics-measured-from-four-live-receipts)): REF composition burns **zero** transistors, so a referenced component is paid for once by its author and free to everyone after. Nothing in the vault blocks it — a REF-composed circuit evaluates through the same `eval`, and the 39-gate gap between the digital and the collar is the saving in one number. What is missing is compiler work: emit `0x02` records, tape out `cmp24` and `mux24` as their own circuits, and reference them. No contract changes. |
+| 12 | **Sequential instruments are refused at registration**, and the code to evaluate them is orphaned. | Four of the nine rows in [§6.4](#64-the-instruments-this-makes-possible-without-touching-the-vault) — barrier, Asian, autocallable, range accrual — are the ones a venue with a menu cannot offer. | **OPEN, and gated deliberately.** `StampFactory` reverts `SequentialNotYetSupported` for any `nLatch != 0`; `PayoffCircuit.readNumeratorSequential` is written and tested but called by no contract. The blocker is concrete and arithmetic: `StampSeries` has **252 bytes** of growth before `SeriesDeployer` breaks EIP-170 (item 10a), and latched state plus a state write plus the sequential read path are far more than that. It needs a second architectural split, not a patch. Refusing registration is the right behaviour until then — a series whose circuit could never be stepped would always take its fallback. |
 | 5 | X Layer's tokenised-stock market size (**$259–304 M**) is **secondary**. | Used only in positioning, never in a mechanism. | Measurable by summing `totalSupply × price` over the xStock token set; not yet done. |
 | 6 | The TapeOut **factory is unsealed** (`isSealed() == false`), so new processors could in future use a different, owned beacon. | Would not affect any existing series. | **VERIFIED.** Handled by pinning per instrument and by registration rule 3's disjunction. |
 | 7 | No **audit**, of Stamp or of TapeOut's interpreter. | It is a settlement contract holding collateral. | Stated, not hidden ([§10.2](#102-what-is-deliberately-trusted)). Aarka's 5 audit rounds inform the design; they do not cover this code. |
 | 8 | **Corporate actions** cannot be guarded on chain, because NVDAx does not implement ERC-8056. | A split between registration and settlement moves the payoff. | **VERIFIED** (`uiMultiplier()` reverts). Instrument-level disclosure (F-9). Keeping instrument tenors short is the practical mitigation. |
 | 9 | ~~ERC-6551 brain wallets are unused by this design.~~ | — | **CLOSED by Change 2.** The container now hosts the instrument's term sheet, checked against an on-chain digest ([§2.10](#210-why-the-term-sheet-is-derived-from-the-chain-not-published-to-it), [§3.13](#313-deweb-is-live-free-to-activate-and-almost-unused)). |
 | 9b | A **protocol fee switch does not exist**, by design — no contract here has an owner. | Criterion 1 asks for a revenue model. | **VERIFIED and intentional.** The revenue is author-side, not landlord-side; [§15.4](#154-the-business-model-stated-plainly) says exactly how. |
-| 9c | The **quote asset is unguarded** against fee-on-transfer behaviour (F-16). | A maker could receive less than `cost`. | **ACCEPTED.** The maker names the quote asset and the protocol takes no custody of it. The lens flags non-standard quote tokens. |
+| 9c | The **quote asset is unguarded** against fee-on-transfer behaviour (F-16). | A maker could receive less than `cost`. | **ACCEPTED, and the limit is now exact.** The maker names the quote asset and the protocol takes no custody of it. `StampLens.checkQuote` reports the one thing a view can establish — whether the address is a working ERC-20 (code, a usable `decimals()`, a well-formed `symbol()`, an answering `totalSupply` and `balanceOf`), which catches the common wrong-chain or mistyped address. **Fee-on-transfer is not detectable from a view** and is not claimed to be: finding it out requires moving tokens. `wellFormed` says the token works, never that it is honest, and `test_aWellFormedTokenCanStillBeDishonest` exists so that is never misread. 14 tests. |
 | 10a | ~~`StampFactory` and `SeriesDeployer` exceed the EIP-170 contract size limit.~~ | — | **CLOSED.** Every contract now fits, verified by `forge build --sizes` and by a real broadcast deployment to a node started with `--code-size-limit 24576` ([§16.17](#1617-a-passing-test-suite-said-nothing-about-whether-the-code-could-be-deployed)). Margins: factory 13,177, deployer 252, series 10,861. The deployer's margin is thin and is the number to watch when anything is added to `StampSeries`. |
-| 10 | The **challenge window is 1 hour** and the number is a judgement call. | Too short invites a badly-timed report; too long delays claims. | **ASSUMPTION.** One hour is ~3,600 X Layer blocks and comfortably longer than any observed reorg. Revisit with data. |
+| 13 | The **challenge window is 1 hour** and the number is a judgement call. | Too short invites a badly-timed report; too long delays claims. | **ASSUMPTION.** One hour is ~3,600 X Layer blocks and comfortably longer than any observed reorg. Revisit with data. |
 
 ---
 
@@ -2808,6 +2941,31 @@ else is a consequence of that or it is noise.
 Every claim below was asserted earlier in this project's own working notes, and
 every one was killed by running something. They are kept because a specification
 that hides its corrections is not a specification anyone should build from.
+
+### 16.20 "A nonexistent Chainlink round returns 160 bytes of zero." **Wrong in detail.**
+
+[§3.14](#314-a-chainlink-round-that-does-not-exist-answers-with-zeros) said the
+return was all zeros. It is not: `roundId` and `answeredInRound` are **echoed back
+from the request**, and only `answer`, `startedAt` and `updatedAt` are zero. And a
+round in a phase that does not exist does not answer at all — it **reverts**.
+
+The substance survived, which is why this is a correction and not a bug: the trap
+is a zero *price* with a zero *timestamp*, `Observation` refuses on
+`updatedAt == 0`, and the revert path was already handled as `CallFailed`. But the
+claim as written was checkable and false, and it was false for eleven days.
+
+**How it was caught.** By writing `verify.sh`. The whole point of
+[§12.4](#124-the-reproduction-script-is-part-of-the-deliverable) is that a claim
+nobody re-runs is a claim nobody checks, and the first time this one was re-run as
+an assertion rather than read as prose, it failed. It had been verified once, by
+hand, against one round id, and the note taken from that session was a
+simplification of what was actually on the screen.
+
+The same exercise found the phase-encoding hazard: the first version of the probe
+did `$((latest + 5))` in shell, which truncated a 20-digit id and asked for a
+round in a nonexistent phase — so it saw a revert and reported that §3.14 no
+longer held. The script was wrong before the document was. Both are fixed, and the
+probe now asserts the exact field-by-field behaviour of both cases.
 
 ### 16.1 "`circuitInfo`'s fourth field is an *element* count, not a gate count." **Wrong.**
 
@@ -2946,7 +3104,7 @@ The fix is the direction, not the logic: rippling upwards makes one state bit
 sufficient, because a more significant bit is processed later and overrides
 whatever the lower bits decided — which is exactly how magnitude comparison works.
 
-`compile_collar.py selfcheck` now reintroduces this bug on purpose and asserts the
+`compile_instruments.py selfcheck` now reintroduces this bug on purpose and asserts the
 verifier catches it, and prints how often sampling would not have. A verifier that
 has never been shown to fail is not evidence.
 
@@ -3317,12 +3475,12 @@ therefore costs **zero gates**.
 Estimated 171 NAND for the inline version; 1 REF plus the constant wiring for the
 composed version, burning **0 transistors**
 ([§3.11](#311-tapeout-economics-measured-from-four-live-receipts)). Exact counts come
-from `tools/compile_collar.py` and are asserted by a test
+from `tools/compile_instruments.py` and are asserted by a test
 ([§14](#14-open-items-and-known-limits) item 4).
 
 ### B.2b What it actually compiles to
 
-`tools/compile_collar.py` emits NAND records only. For `K = 22,000` over 24 bits:
+`tools/compile_instruments.py` emits NAND records only. For `K = 22,000` over 24 bits:
 
 | | |
 | --- | --- |
@@ -3359,7 +3517,7 @@ This is the step that replaces an audit, and it is only possible because the pay
 is a function of 24 bits.
 
 ```sh
-tools/compile_collar.py --strike 22000 --bits 24 --verify
+tools/compile_instruments.py --strike 22000 --bits 24 --verify
 # building netlist ...                                171 NAND, 1197 bytes
 # reference model: w(x) = min(x, 22000) / x
 # evaluating all 2**24 = 16,777,216 inputs through TAP-02 reference.py ...
@@ -3390,7 +3548,7 @@ widths 1, 2, 3, 5 and 8.
 **The chain's own verdict.** TAP-02 §6 notes that a simulated `tapeout` reaches
 the well-formedness checks only when it carries the fee from an address whose
 balance covers it — which an `eth_call` state override can arrange. So
-`compile_collar.py wellform` asks the deployed processor directly:
+`compile_instruments.py wellform` asks the deployed processor directly:
 
 ```
 simulated tapeout of 784 bytes against 0xB04E…93FF
