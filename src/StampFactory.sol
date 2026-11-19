@@ -58,12 +58,12 @@ contract StampFactory {
     error CollateralNotAToken(address collateral);
     error CollateralDecimalsUnusable(uint256 decimals);
 
-    constructor(ITapeOutFactory tapeOut_, IContainerOpener opener_) {
+    /// @param deployer_ A `SeriesDeployer` this factory will then be bound to. See the note on
+    ///        `SeriesDeployer.factory` for why the two are deployed separately and in what order.
+    constructor(ITapeOutFactory tapeOut_, IContainerOpener opener_, SeriesDeployer deployer_) {
         tapeOut = tapeOut_;
         opener = opener_;
-        // Created here so that it records this factory as its only caller, with no
-        // initialisation step and no window in which anyone else could claim it.
-        deployer = new SeriesDeployer();
+        deployer = deployer_;
     }
 
     /// @notice Validate an instrument's terms, snapshot its circuit, and deploy its series.
@@ -146,7 +146,7 @@ contract StampFactory {
                             bytes1(0xff),
                             address(deployer),
                             _salt(collateral, instrumentHash),
-                            keccak256(type(StampSeries).creationCode)
+                            deployer.seriesCodeHash()
                         )
                     )
                 )

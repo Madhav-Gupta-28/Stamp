@@ -9,6 +9,10 @@ import {Pin} from "./CircuitPin.sol";
 
 /// @notice Reads a numerator out of a taped-out circuit, and refuses anything else.
 ///
+/// @dev `readNumerator`, `weigh` and `split` are `public`, so this library is deployed once and
+///      linked by address rather than copied into every caller -- see the note in `CircuitPin`.
+///      All three are pure or view over memory arguments.
+///
 /// This is the whole security model of the protocol, and it is deliberately not a review process:
 ///
 ///   The circuit chooses the split. The vault enforces that a split is all it can choose.
@@ -110,14 +114,14 @@ library PayoffCircuit {
     /// @dev `min` comes first, so `w <= ONE` holds for every numerator a circuit can return --
     ///      including one larger than the denominator, including 2**64 - 1. This single `min` is
     ///      what makes the conservation envelope independent of the circuit's behaviour.
-    function weigh(uint256 num, uint256 den) internal pure returns (uint256 w, Fault fault) {
+    function weigh(uint256 num, uint256 den) public pure returns (uint256 w, Fault fault) {
         if (den == 0) return (0, Fault.ZeroDenominator);
         return (Math.mulDiv(Math.min(num, den), ONE, den), Fault.None);
     }
 
     /// @notice The conservation envelope. Exact by construction: the junior claim is the
     ///         remainder, so no rounding dust is created or destroyed at any `w`.
-    function split(uint256 collateral, uint256 w) internal pure returns (uint256 senior, uint256 junior) {
+    function split(uint256 collateral, uint256 w) public pure returns (uint256 senior, uint256 junior) {
         senior = Math.mulDiv(collateral, w, ONE);
         junior = collateral - senior;
     }

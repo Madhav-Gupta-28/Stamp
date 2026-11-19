@@ -7,6 +7,7 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {ITapeOutFactory} from "../src/Instrument.sol";
 import {PayoffCircuit} from "../src/PayoffCircuit.sol";
 import {IContainerOpener, StampFactory} from "../src/StampFactory.sol";
+import {StampDeploy} from "../src/StampDeploy.sol";
 import {StampSeries} from "../src/StampSeries.sol";
 import {DenomKind, Instrument, Source, SourceKind} from "../src/Types.sol";
 import {
@@ -16,7 +17,8 @@ import {
     MockOpener,
     MockTapeOutFactory,
     MockToken,
-    ProxyCode
+    ProxyCode,
+    RawDeploy
 } from "../test/unit/Mocks.sol";
 
 /// @notice Stands a complete Stamp up on a local node, so `tools/termsheet.py` can be run
@@ -27,7 +29,6 @@ import {
 /// exercised end to end before it is pointed at anything that holds value.
 contract DeployLocal is Script {
     uint256 constant ONE = PayoffCircuit.ONE;
-    address constant PROCESSOR = address(0xC1C1);
 
     function run() external {
         uint64 observeAt = uint64(block.timestamp + 7 days);
@@ -39,14 +40,13 @@ contract DeployLocal is Script {
         MockOpener opener = new MockOpener();
         MockInterpreter impl = new MockInterpreter(22_000, msg.sender, 24, 24, 0);
         MockBeacon beacon = new MockBeacon(address(impl));
-        vm.stopBroadcast();
 
-        // The genuine beacon-proxy runtime, so `beaconFromCode` meets the real shape.
-        vm.etch(PROCESSOR, ProxyCode.forBeacon(address(beacon)));
-
-        vm.startBroadcast();
-        tapeOut.setCPU(PROCESSOR, true);
-        StampFactory factory = new StampFactory(ITapeOutFactory(address(tapeOut)), IContainerOpener(address(opener)));
+        // A real deployment of the genuine beacon-proxy runtime, so `beaconFromCode` meets the
+        // shape it will meet on X Layer. `vm.etch` would not survive a broadcast.
+        address processor = address(new RawDeploy(ProxyCode.forBeacon(address(beacon))));
+        tapeOut.setCPU(processor, true);
+        (StampFactory factory,) =
+            StampDeploy.deployStamp(ITapeOutFactory(address(tapeOut)), IContainerOpener(address(opener)));
 
         Source[] memory src = new Source[](1);
         src[0] = Source({
@@ -60,7 +60,7 @@ contract DeployLocal is Script {
         StampSeries series = factory.create(
             IERC20(address(collateral)),
             Instrument({
-                processor: PROCESSOR,
+                processor: processor,
                 circuitId: 16,
                 sources: src,
                 denomKind: DenomKind.Source,
@@ -75,6 +75,7 @@ contract DeployLocal is Script {
         );
         vm.stopBroadcast();
 
+        console.log("PROCESSOR", processor);
         console.log("SERIES", address(series));
         console.log("FACTORY", address(factory));
         console.log("COLLATERAL", address(collateral));

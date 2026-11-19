@@ -2467,7 +2467,7 @@ that harder than anything else.
 | 1 | **19 Nov** | *(done)* Change 1 and Change 2 specified: [§2.9](#29-a-counterparty-not-a-market), [§2.10](#210-why-the-term-sheet-belongs-on-deweb), [§5.3](#53-stampseries--settlement), [§5.6](#56-stampterms--what-a-published-term-sheet-is-checked-against), [§3.13](#313-deweb-is-live-free-to-activate-and-almost-unused) | **done** |
 | **2** | **19 Nov** | *(done)* `Observation.sol`, `AggregatorV3` path | **done**: 19 fork tests against the live BTC/USD feed — real round scaled to cents, the all-zeros ghost round refused, negative and zero prices refused, two-sided window, LSB-first packing, and a fuzz proving it never reverts |
 | 3 | 20–23 Nov | `StampClaim`, `StampSeries` (open / take / cancel / mint / redeem / observe / challenge / settleFallback / claim), `StampFactory` | the whole of [§12.1](#121-unit--foundry-both-18--and-6-decimal-collateral), [§12.1b](#121b-the-offer--unit) and [§12.2](#122-adversarial) green |
-| 4 | 24 Nov | `StampTerms` + `tools/termsheet.py` (render, publish, verify) | `test_termsDigest_matchesTheToolOutput` green |
+| **4** | **19 Nov** | *(done)* `StampTerms` + `tools/termsheet.py` (digest, render, publish, verify) + `tools/selectors.sh` | **done**: 5 differential tests over 4 vector shapes; the tool read a real deployed series over RPC and its recomputed digest matched the chain exactly |
 | 5 | 25 Nov | `tools/compile_collar.py` + exhaustive verification | 16,777,216 / 16,777,216 inputs match the reference model |
 | 6 | 26 Nov | **Mainnet:** buy 0.1 BEM, create the Stamp processor, tape out `cmp24`, `mux24`, `min24`, then the collar as 1 REF | circuit ids on chain, and a receipt showing **0 transistors burned** for the REF-composed collar |
 | 7 | 26 Nov | **Mainnet:** `opener.open` (0.08 OKB), publish the term sheet, `DomainBinding.bind` (free) | `tape://<id>.2.<cpu>.tape` resolves, and `termsheet.py verify` says the page is the terms |
@@ -2518,7 +2518,7 @@ In order. Decided now, while it is cheap, rather than at midnight on 4 December:
 | 9 | ~~ERC-6551 brain wallets are unused by this design.~~ | — | **CLOSED by Change 2.** The container now hosts the instrument's term sheet, checked against an on-chain digest ([§2.10](#210-why-the-term-sheet-belongs-on-deweb), [§3.13](#313-deweb-is-live-free-to-activate-and-almost-unused)). |
 | 9b | A **protocol fee switch does not exist**, by design — no contract here has an owner. | Criterion 1 asks for a revenue model. | **VERIFIED and intentional.** The revenue is author-side, not landlord-side; [§15.4](#154-the-business-model-stated-plainly) says exactly how. |
 | 9c | The **quote asset is unguarded** against fee-on-transfer behaviour (F-16). | A maker could receive less than `cost`. | **ACCEPTED.** The maker names the quote asset and the protocol takes no custody of it. The lens flags non-standard quote tokens. |
-| 10a | **BLOCKING: `StampFactory` and `SeriesDeployer` exceed the EIP-170 contract size limit.** Measured with `forge build --sizes`: factory **33,034** bytes and deployer **25,562** against the 24,576 limit, and the factory's initcode is **58,928** against EIP-3860's 49,152. A contract that writes `new StampSeries{salt: ...}()` carries the series' whole creation code in its own runtime. | **Neither can be deployed to X Layer.** Nothing else in the design is affected: `StampSeries` is 15,285 with 9,291 to spare, and the full test suite passes because `anvil` does not enforce the limit and no test deploys through a size check. | **OPEN, and it blocks build-order step 8.** The fix is to stop inlining: make `Instruments`, `CircuitPin`, `PayoffCircuit`, `Observation` and `StampTerms` deployed libraries with `public` entry points so their code is linked by address rather than copied into every caller, and keep the `new` in a deployer whose only other content is the registry-free deploy call. Cloning one implementation per series was considered and rejected: the series keeps its terms in `immutable`s, which live in the implementation's code, so every clone would read the same terms and "there are no setters" would stop being true. |
+| 10a | ~~`StampFactory` and `SeriesDeployer` exceed the EIP-170 contract size limit.~~ | — | **CLOSED.** Every contract now fits, verified by `forge build --sizes` and by a real broadcast deployment to a node started with `--code-size-limit 24576` ([§16.17](#1617-a-passing-test-suite-said-nothing-about-whether-the-code-could-be-deployed)). Margins: factory 13,177, deployer 252, series 10,861. The deployer's margin is thin and is the number to watch when anything is added to `StampSeries`. |
 | 10 | The **challenge window is 1 hour** and the number is a judgement call. | Too short invites a badly-timed report; too long delays claims. | **ASSUMPTION.** One hour is ~3,600 X Layer blocks and comfortably longer than any observed reorg. Revisit with data. |
 
 ---
@@ -2759,8 +2759,28 @@ with the validation rules, the registry and the string helpers beside it the fac
 over. Splitting the `new` into `SeriesDeployer` moved the problem rather than solving it -- the
 deployer is 25,562, still over -- because the inlined libraries are a large part of both.
 
-Recorded as [§14](#14-open-items-and-known-limits) item 10a, blocking step 8. The lesson is one
-line for the build order: **measure the bytecode size before writing the tests, not after.**
+**How it was fixed**, in three steps, each one measured:
+
+| Change | Factory | Deployer |
+| --- | --- | --- |
+| as written | 33,034 | 25,562 |
+| `predict` stopped mentioning `type(StampSeries).creationCode` — one expression that pulled the whole 21 KB creation code into the factory, and moved the hash to an `immutable` on the deployer, which already carries that code | **11,399** | 25,626 |
+| `Observation`, `CircuitPin.intact` and `PayoffCircuit` made `public` rather than `internal`, so each is deployed once and linked by address instead of copied into every caller | 11,399 | 24,324 |
+| the factory stopped creating the deployer in its constructor, which had put its *initcode* at 55,990 against EIP-3860's 49,152; the two are now deployed in order and bound once by `StampDeploy` | 11,647 initcode | 44,569 initcode |
+
+Making those libraries `public` costs a `DELEGATECALL` per use and changes nothing about what they
+can do — all three are pure or view over memory arguments.
+
+Cloning one implementation per series through a minimal proxy was considered and rejected: the
+series keeps its terms in `immutable`s, and an immutable lives in the implementation's code
+rather than the clone's, so every clone would read the same terms and "the terms cannot be
+changed, there are no setters" would stop being true.
+
+The lesson is one line for the build order: **measure the bytecode size before writing the
+tests, not after.** `script/DeployLocal.s.sol` now stands a complete Stamp up on a local node, so
+deployability is checked by a real broadcast rather than by a simulation that silently ignores
+the limit — it deploys the genuine beacon-proxy runtime through a constructor that returns it,
+because `vm.etch` does not survive a broadcast.
 
 ### 16.15 A resting offer was a free option from the observation instant
 

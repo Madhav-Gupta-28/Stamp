@@ -141,6 +141,18 @@ contract MockOpener {
     }
 }
 
+/// @notice Deploys a contract whose runtime code is exactly the bytes it is given.
+/// @dev `vm.etch` only exists inside the EVM a test runs in, so a broadcast script cannot use it
+///      to stand up a beacon proxy. This can: the constructor returns the bytes, which becomes
+///      the deployed runtime. It is how the real TapeOut proxies are deployed too.
+contract RawDeploy {
+    constructor(bytes memory code) {
+        assembly {
+            return(add(code, 32), mload(code))
+        }
+    }
+}
+
 /// @notice Builds the real TapeOut beacon-proxy runtime with a chosen beacon spliced in.
 /// @dev The bytes are the live code of processor 0xB04E…93FF on X Layer, with bytes 36..55 --
 ///      the low 20 bytes of the PUSH32 immediate at byte 23 -- replaced. Using the genuine

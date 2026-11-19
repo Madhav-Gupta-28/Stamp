@@ -14,6 +14,12 @@ interface IAggregatorV3 {
 
 /// @notice Turns a declared observation source into the bits a payoff circuit consumes.
 ///
+/// @dev `read`, `pack` and `distance` are `public`, not `internal`, so this library is **deployed
+///      once and linked by address** rather than copied into every caller. That is not a style
+///      choice: inlined into `StampSeries` it put `SeriesDeployer`, which carries the series'
+///      creation code, past the EIP-170 limit. The functions are pure or view over memory
+///      arguments, so reaching them by DELEGATECALL changes nothing about what they can do.
+///
 /// Three rules govern everything here, and all three exist because of a measurement rather
 /// than a preference:
 ///
@@ -58,7 +64,7 @@ library Observation {
     ///        `observeAt` is as good an estimate of the price at `observeAt` as one from just
     ///        after, and "closest to observeAt" is the objective rule a challenge can enforce.
     function read(Source memory src, bytes memory proof, uint64 observeAt, uint32 window)
-        internal
+        public
         view
         returns (Reading memory r, Fault fault)
     {
@@ -148,7 +154,7 @@ library Observation {
     }
 
     /// @notice |a - b|, for comparing how close two observations are to the appointed instant.
-    function distance(uint64 a, uint64 b) internal pure returns (uint64) {
+    function distance(uint64 a, uint64 b) public pure returns (uint64) {
         return a >= b ? a - b : b - a;
     }
 

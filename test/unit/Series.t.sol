@@ -9,6 +9,7 @@ import {Observation} from "../../src/Observation.sol";
 import {PayoffCircuit} from "../../src/PayoffCircuit.sol";
 import {StampFactory, IContainerOpener} from "../../src/StampFactory.sol";
 import {SeriesDeployer} from "../../src/SeriesDeployer.sol";
+import {StampDeploy} from "../../src/StampDeploy.sol";
 import {StampSeries} from "../../src/StampSeries.sol";
 import {StampClaim} from "../../src/StampClaim.sol";
 import {DenomKind, Instrument, Source, SourceKind} from "../../src/Types.sol";
@@ -51,7 +52,7 @@ contract SeriesTest is Test {
         vm.etch(PROCESSOR, ProxyCode.forBeacon(address(beacon)));
         tapeOut.setCPU(PROCESSOR, true);
 
-        factory = new StampFactory(ITapeOutFactory(address(tapeOut)), IContainerOpener(address(opener)));
+        (factory,) = StampDeploy.deployStamp(ITapeOutFactory(address(tapeOut)), IContainerOpener(address(opener)));
 
         feed.setRound(ROUND, 25_000_00, OBSERVE_AT); // $250.00 at 8 decimals... see _price
         series = factory.create(IERC20(address(collateral)), _instrument(0));

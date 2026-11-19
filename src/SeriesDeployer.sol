@@ -22,9 +22,33 @@ import {SeriesInit, StampSeries} from "./StampSeries.sol";
 /// be deployed at a chosen address with terms of its own and then pass itself off as one of ours.
 contract SeriesDeployer {
     error OnlyFactory();
+    error OnlyCreator();
+    error AlreadyBound();
     error NotDeploying();
 
-    address public immutable factory;
+    /// @notice Whoever deployed this contract, and the only address that may bind its factory.
+    address public immutable creator;
+
+    /// @notice The one contract allowed to deploy series. Set once, and never again.
+    /// @dev Storage rather than `immutable` because of EIP-3860. The factory cannot create this
+    ///      contract in its own constructor -- that would put the factory's initcode at 55,990
+    ///      against the 49,152 limit -- and this contract cannot create the factory either
+    ///      without a circular import. So the two are deployed in order and bound once:
+    ///
+    ///        1. deploy SeriesDeployer
+    ///        2. deploy StampFactory(tapeOut, opener, deployer)
+    ///        3. deployer.bind(factory)       -- irreversible, and only the creator may call it
+    ///
+    ///      Between 1 and 3 nothing is exposed: `deploy` requires `msg.sender == factory`, and
+    ///      while `factory` is zero no caller can satisfy that.
+    address public factory;
+
+    /// @notice `keccak256` of the series creation code, for CREATE2 address prediction.
+    /// @dev Kept here rather than in the factory. `type(StampSeries).creationCode` forces the
+    ///      whole creation code into whichever contract mentions it, and the factory mentioning
+    ///      it in `predict` was 21 KB of the 33 KB that put the factory over EIP-170. This
+    ///      contract already carries that code, so the hash is free here.
+    bytes32 public immutable seriesCodeHash;
 
     /// @dev Held only for the duration of one `deploy`, and read back by the series'
     ///      constructor. ABI-encoded because the legacy pipeline cannot copy a struct with a
@@ -33,11 +57,20 @@ contract SeriesDeployer {
     bytes private _pending;
 
     constructor() {
-        factory = msg.sender;
+        creator = msg.sender;
+        seriesCodeHash = keccak256(type(StampSeries).creationCode);
+    }
+
+    /// @notice Name the factory, once.
+    function bind(address factory_) external {
+        if (msg.sender != creator) revert OnlyCreator();
+        if (factory != address(0)) revert AlreadyBound();
+        if (factory_ == address(0)) revert OnlyFactory();
+        factory = factory_;
     }
 
     function deploy(bytes32 salt, bytes calldata init) external returns (StampSeries series) {
-        if (msg.sender != factory) revert OnlyFactory();
+        if (factory == address(0) || msg.sender != factory) revert OnlyFactory();
         _pending = init;
         series = new StampSeries{salt: salt}();
         delete _pending;

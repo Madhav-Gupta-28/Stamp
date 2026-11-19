@@ -7,6 +7,7 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {ITapeOutFactory} from "../../src/Instrument.sol";
 import {PayoffCircuit} from "../../src/PayoffCircuit.sol";
 import {IContainerOpener, StampFactory} from "../../src/StampFactory.sol";
+import {StampDeploy} from "../../src/StampDeploy.sol";
 import {StampSeries} from "../../src/StampSeries.sol";
 import {DenomKind, Instrument, Source, SourceKind} from "../../src/Types.sol";
 import {MockBeacon, MockFeed, MockInterpreter, MockOpener, MockTapeOutFactory, MockToken, ProxyCode} from "./Mocks.sol";
@@ -45,7 +46,8 @@ contract StaleOfferTest is Test {
         vm.etch(PROCESSOR, ProxyCode.forBeacon(address(beacon)));
         tapeOut.setCPU(PROCESSOR, true);
 
-        StampFactory factory = new StampFactory(ITapeOutFactory(address(tapeOut)), IContainerOpener(address(opener)));
+        (StampFactory factory,) =
+            StampDeploy.deployStamp(ITapeOutFactory(address(tapeOut)), IContainerOpener(address(opener)));
 
         Source[] memory src = new Source[](1);
         src[0] = Source(SourceKind.AggregatorV3, bytes32(0), address(feed), 24, -2, type(uint24).max);

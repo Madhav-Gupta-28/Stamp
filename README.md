@@ -40,6 +40,7 @@ people who disagree about a price, and a chip that settles between them.
 | `src/StampFactory.sol` | Permissionless, deterministic series creation. No owner, no registry approval. | — |
 | `src/StampClaim.sol`, `src/StampTerms.sol` | The two halves, and the canonical terms digest a DeWEB term sheet is checked against. | — |
 | `test/unit/` | An audit of the libraries, plus the vault end to end through the genuine beacon-proxy path. | 118 unit tests |
+| `tools/termsheet.py` | Renders a term sheet as a deterministic function of a series' on-chain terms, prints the commands to publish it to DeWEB, and verifies a published one in four steps. | 5 differential tests |
 | `test/invariant/` | 16,384 random call sequences per invariant, in two suites: one from before the observation instant, one from a settled fixture with the legs split across actors. | 10 invariants |
 | `test/fork/Immutability.t.sol` | The chain facts the design rests on, so they cannot rot quietly. | 13 fork tests |
 | `tools/census.py` | All 430 processors: code size, embedded beacon, distinct code prefixes. | 430/430 |

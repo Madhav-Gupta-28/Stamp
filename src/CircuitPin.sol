@@ -95,8 +95,12 @@ library CircuitPin {
     /// @dev Never reverts. This is load-bearing: a settlement path must be able to branch on
     ///      integrity rather than be blocked by it, or a broken pin becomes indistinguishable
     ///      from a broken node and the fallback path is unreachable.
+    /// @dev `public`, not `internal`: deployed once and linked by address rather than copied
+    ///      into every caller. Inlined, this and `PayoffCircuit` put `SeriesDeployer` -- which
+    ///      carries the series' creation code -- past the EIP-170 limit. It is a view over
+    ///      memory and account state, so DELEGATECALL changes nothing about what it can do.
     function intact(Pin memory pin, ITapeOutProcessor processor, IBeacon beacon, uint256 circuitId)
-        internal
+        public
         view
         returns (bool)
     {

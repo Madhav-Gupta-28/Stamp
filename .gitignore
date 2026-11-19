@@ -12,3 +12,5 @@ tools/*.json
 !tools/tap02/vectors.json
 
 .DS_Store
+broadcast/
+termsheet.html
