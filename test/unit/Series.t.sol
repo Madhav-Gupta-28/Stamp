@@ -8,6 +8,7 @@ import {Instruments, ITapeOutFactory} from "../../src/Instrument.sol";
 import {Observation} from "../../src/Observation.sol";
 import {PayoffCircuit} from "../../src/PayoffCircuit.sol";
 import {StampFactory, IContainerOpener} from "../../src/StampFactory.sol";
+import {SeriesDeployer} from "../../src/SeriesDeployer.sol";
 import {StampSeries} from "../../src/StampSeries.sol";
 import {StampClaim} from "../../src/StampClaim.sol";
 import {DenomKind, Instrument, Source, SourceKind} from "../../src/Types.sol";
@@ -600,9 +601,19 @@ contract SeriesTest is Test {
         series.challenge(_proofs(ROUND));
     }
 
-    function test_initParams_revertsOutsideCreate() public {
-        vm.expectRevert(StampFactory.NotCreating.selector);
-        factory.initParams();
+    function test_initParams_revertsOutsideADeployment() public {
+        SeriesDeployer d = factory.deployer(); // cache: vm.expectRevert covers one call
+        vm.expectRevert(SeriesDeployer.NotDeploying.selector);
+        d.initParams();
+    }
+
+    /// @notice Only the factory that created the deployer can use it, so nobody can place a
+    ///         series with terms of their own at an address the lens would trust.
+    function test_deployer_refusesEveryoneButItsFactory() public {
+        SeriesDeployer d = factory.deployer();
+        assertEq(d.factory(), address(factory));
+        vm.expectRevert(SeriesDeployer.OnlyFactory.selector);
+        d.deploy(bytes32(0), hex"00");
     }
 
     /// @notice A series deployed from the factory is the only thing that can read its init, so

@@ -8,6 +8,10 @@ optimizer = true
 optimizer_runs = 200
 via_ir = false
 
+# Read-only, and scoped to one directory: the test suite reads the committed fixtures in
+# tools/ (TAP-02's vectors and the term-sheet vectors) and writes nothing anywhere.
+fs_permissions = [{ access = "read", path = "./tools" }]
+
 [rpc_endpoints]
 xlayer = "https://rpc.xlayer.tech"
 

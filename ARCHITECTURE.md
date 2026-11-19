@@ -2518,6 +2518,7 @@ In order. Decided now, while it is cheap, rather than at midnight on 4 December:
 | 9 | ~~ERC-6551 brain wallets are unused by this design.~~ | — | **CLOSED by Change 2.** The container now hosts the instrument's term sheet, checked against an on-chain digest ([§2.10](#210-why-the-term-sheet-belongs-on-deweb), [§3.13](#313-deweb-is-live-free-to-activate-and-almost-unused)). |
 | 9b | A **protocol fee switch does not exist**, by design — no contract here has an owner. | Criterion 1 asks for a revenue model. | **VERIFIED and intentional.** The revenue is author-side, not landlord-side; [§15.4](#154-the-business-model-stated-plainly) says exactly how. |
 | 9c | The **quote asset is unguarded** against fee-on-transfer behaviour (F-16). | A maker could receive less than `cost`. | **ACCEPTED.** The maker names the quote asset and the protocol takes no custody of it. The lens flags non-standard quote tokens. |
+| 10a | **BLOCKING: `StampFactory` and `SeriesDeployer` exceed the EIP-170 contract size limit.** Measured with `forge build --sizes`: factory **33,034** bytes and deployer **25,562** against the 24,576 limit, and the factory's initcode is **58,928** against EIP-3860's 49,152. A contract that writes `new StampSeries{salt: ...}()` carries the series' whole creation code in its own runtime. | **Neither can be deployed to X Layer.** Nothing else in the design is affected: `StampSeries` is 15,285 with 9,291 to spare, and the full test suite passes because `anvil` does not enforce the limit and no test deploys through a size check. | **OPEN, and it blocks build-order step 8.** The fix is to stop inlining: make `Instruments`, `CircuitPin`, `PayoffCircuit`, `Observation` and `StampTerms` deployed libraries with `public` entry points so their code is linked by address rather than copied into every caller, and keep the `new` in a deployer whose only other content is the registry-free deploy call. Cloning one implementation per series was considered and rejected: the series keeps its terms in `immutable`s, which live in the implementation's code, so every clone would read the same terms and "there are no setters" would stop being true. |
 | 10 | The **challenge window is 1 hour** and the number is a judgement call. | Too short invites a badly-timed report; too long delays claims. | **ASSUMPTION.** One hour is ~3,600 X Layer blocks and comfortably longer than any observed reorg. Revisit with data. |
 
 ---
@@ -2744,6 +2745,22 @@ so.
 creation a trade rather than a mint. Notably, the corrected design *contains* the
 old one — `open` then `cancel` is exactly `mint` — so the error cost a day of
 thinking and no code.
+
+### 16.17 A passing test suite said nothing about whether the code could be deployed
+
+`StampFactory` compiled, every one of its tests passed, and it deployed cleanly to a local node.
+It is **33,034 bytes**, against EIP-170's 24,576, so it cannot be deployed to X Layer at all.
+`anvil` does not enforce the limit by default and no test asked, so 215 green tests carried no
+information about it. `forge build --sizes` answers in one line.
+
+The cause is structural rather than careless: a contract that writes
+`new StampSeries{salt: ...}()` embeds the series' entire creation code in its own runtime, and
+with the validation rules, the registry and the string helpers beside it the factory went 8 KB
+over. Splitting the `new` into `SeriesDeployer` moved the problem rather than solving it -- the
+deployer is 25,562, still over -- because the inlined libraries are a large part of both.
+
+Recorded as [§14](#14-open-items-and-known-limits) item 10a, blocking step 8. The lesson is one
+line for the build order: **measure the bytecode size before writing the tests, not after.**
 
 ### 16.15 A resting offer was a free option from the observation instant
 

@@ -9,6 +9,7 @@ import {CircuitPin, Pin} from "./CircuitPin.sol";
 import {Decode} from "./Decode.sol";
 import {IBeacon} from "./ITapeOut.sol";
 import {Instruments, ITapeOutFactory} from "./Instrument.sol";
+import {SeriesDeployer} from "./SeriesDeployer.sol";
 import {SeriesInit, StampSeries} from "./StampSeries.sol";
 import {StampTerms} from "./StampTerms.sol";
 import {Instrument} from "./Types.sol";
@@ -33,17 +34,13 @@ contract StampFactory {
     ITapeOutFactory public immutable tapeOut;
     /// @notice TapeOut's container opener, used to derive a circuit's DeWEB container address.
     IContainerOpener public immutable opener;
+    /// @notice The contract that actually deploys series, and therefore the CREATE2 deployer
+    ///         whose address `predict` uses. See the note on `SeriesDeployer`.
+    SeriesDeployer public immutable deployer;
 
     /// @notice instrumentHash => collateral => series. Append-only; nothing is ever removed.
     mapping(bytes32 => mapping(address => address)) public seriesOf;
     address[] internal _allSeries;
-
-    /// @dev Held only for the duration of `create`, and read back by the series' constructor.
-    ///      Stored ABI-encoded because the legacy pipeline cannot copy a struct containing a
-    ///      dynamic array to storage, and because one `bytes` write is simpler to reason about
-    ///      than fifteen field assignments. It is our own encoding, written one statement
-    ///      earlier, so decoding it is not untrusted input. See `ISeriesInitProvider`.
-    bytes private _pending;
 
     event SeriesCreated(
         address indexed series,
@@ -60,11 +57,13 @@ contract StampFactory {
     error SequentialNotYetSupported(uint32 nLatch);
     error CollateralNotAToken(address collateral);
     error CollateralDecimalsUnusable(uint256 decimals);
-    error NotCreating();
 
     constructor(ITapeOutFactory tapeOut_, IContainerOpener opener_) {
         tapeOut = tapeOut_;
         opener = opener_;
+        // Created here so that it records this factory as its only caller, with no
+        // initialisation step and no window in which anyone else could claim it.
+        deployer = new SeriesDeployer();
     }
 
     /// @notice Validate an instrument's terms, snapshot its circuit, and deploy its series.
@@ -76,9 +75,7 @@ contract StampFactory {
         address existing = seriesOf[init.instrumentHash][address(collateral)];
         if (existing != address(0)) revert AlreadyExists(existing);
 
-        _pending = abi.encode(init);
-        series = new StampSeries{salt: _salt(address(collateral), init.instrumentHash)}();
-        delete _pending;
+        series = deployer.deploy(_salt(address(collateral), init.instrumentHash), abi.encode(init));
 
         seriesOf[init.instrumentHash][address(collateral)] = address(series);
         _allSeries.push(address(series));
@@ -127,12 +124,6 @@ contract StampFactory {
         });
     }
 
-    /// @notice The parameters of the series currently being created. Reverts outside `create`.
-    function initParams() external view returns (SeriesInit memory) {
-        if (_pending.length == 0) revert NotCreating();
-        return abi.decode(_pending, (SeriesInit));
-    }
-
     function seriesCount() external view returns (uint256) {
         return _allSeries.length;
     }
@@ -153,7 +144,7 @@ contract StampFactory {
                     keccak256(
                         abi.encodePacked(
                             bytes1(0xff),
-                            address(this),
+                            address(deployer),
                             _salt(collateral, instrumentHash),
                             keccak256(type(StampSeries).creationCode)
                         )
