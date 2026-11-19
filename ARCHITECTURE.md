@@ -988,6 +988,36 @@ tokenised equity. (An earlier draft of this document said "zero finance", which 
 wrong — Stego is a vault, OpenGate is staking, Covenant routes tax. See
 [§16.3](#163-the-tapeout-field-has-zero-finance-wrong).)
 
+### 3.14 A Chainlink round that does not exist answers with zeros
+
+Pinned at block 76,307,305, against the live BTC/USD feed
+`0x4D6f6488a2B3a5f7b088f276887f608a1e9805c4` (`description()` = `"BTC / USD"`,
+8 decimals, `version()` 6):
+
+| Round id | Answer | USD | `updatedAt` |
+| --- | --- | --- | --- |
+| `18446744073709567755` (phase 1, round 16139) | `6376277000000` | 63,762.77 | 1,795,071,693 |
+| `18446744073709567754` | `6342075200000` | 63,420.75 | 1,795,061,067 |
+| **`18446744073709567760`** (does not exist) | **`0`** | — | **`0`** |
+
+That last row is the trap, and it is the same shape as the empty-returndata trap
+in [§3.3](#33-all-430-processors-exhaustively):
+
+```sh
+cast call 0x4D6f…05c4 "getRoundData(uint80)" 18446744073709567760 --rpc-url …
+# 0x0000…0000   160 bytes of zero. Status: SUCCESS. It does not revert.
+```
+
+So a caller that checks only for a revert reads a **price of zero** from a round
+that was never published. `Observation` refuses it on `updatedAt == 0`, and
+`test_read_refusesANonexistentRound` asserts both halves: that the feed really
+does answer, and that we really do refuse it.
+
+Note also that the gap between consecutive rounds here was **10,626 seconds**
+(about 3 hours). A design that assumed a round exists near any given instant would
+be wrong on this feed, which is why the window is a declared, two-sided tolerance
+rather than a freshness assumption.
+
 ### 3.13 DeWEB is live, free to activate, and almost unused
 
 Every address TAP-10 lists for X Layer was re-read today, and — unlike the DeWEB
@@ -1088,7 +1118,7 @@ instrument's terms and close to the first real use of the facility on this chain
 | `src/ITapeOut.sol` | 40 | — | The processor and beacon interfaces actually used. Every selector verified on chain. |
 | `src/CircuitPin.sol` | 140 | — | The registration snapshot of a circuit's whole trust chain, and the `intact()` predicate. Never reverts. |
 | `src/PayoffCircuit.sol` | 170 | — | Gas-capped, strictly-decoded `eval` / `step`, LSB-first bit unpacking, the clamp and the conservation envelope. |
-| `src/Observation.sol` | 160 | — | Turns a declared source into bits: Data Streams report verification, `AggregatorV3` read, scaling, clamping, packing. |
+| `src/Observation.sol` | 185 | — | Turns a declared source into bits: the settler names a round or report, this checks it, scales it, clamps it and packs it. Never reverts. |
 | `src/Instrument.sol` | 230 | — | The `Instrument` struct, its hash, and the well-formedness check run once at registration. |
 | `src/StampSeries.sol` | 470 | **none** | One isolated vault: open, take, cancel, redeem, observe, challenge, settle-fallback, claim. No owner, no pause, no upgrade, no privileged withdrawal. |
 | `src/StampTerms.sol` | 90 | — | The canonical terms encoding and its SHA-256 digest, computed on chain with the precompile. What a published term sheet is checked against. |
@@ -1153,9 +1183,12 @@ Four boundaries, and the design is the boundaries:
       b. require pin.intact(processor, beacon, circuitId)         <- 3 staticcalls
       c. for each declared source: Observation.read(source, report)
            - DataStreamsV3: VerifierProxy.verify(report) -> (feedId, ts, price, ...)
-             require feedId  == declared
-             require ts      in [observeAt, observeAt + window]
-           - AggregatorV3:  latestRoundData(), require answer > 0, require fresh
+             require feedId == declared
+           - AggregatorV3:  getRoundData(roundId named by the settler)
+             require updatedAt != 0      <- a nonexistent round answers with ZEROS, §3.14
+             require answer > 0          <- never cast a negative to unsigned
+         then, for either kind:
+             require |ts - observeAt| <= window        <- two-sided, §5.7
       d. x_i = clamp(scale(value_i), 0, 2^bits_i - 1)
       e. observation = pack(x_0 .. x_n, LSB-first, in declared order)
       f. require observation.length == ceil(nIn / 8)              <- §3.6
@@ -1247,7 +1280,7 @@ Well-formedness, checked **once**, at registration, and never again:
 | 7 | for each source: `1 <= bits <= 64`, `-18 <= expo <= 0`, `1 <= cap <= 2**bits - 1`, and the feed fields match the kind (a Data Streams source has a `feedId` and no `feed`; an `AggregatorV3` source has a `feed` with code and no `feedId`) | `BadSource(i)` |
 | 7a | `sources.length` in `[1, 4]` | `BadSourceCount` |
 | 8 | `observeAt > block.timestamp` | `ObserveAtInThePast` |
-| 9 | `window >= 60` and `window <= 1 days` | `BadWindow` |
+| 9 | `window >= 60` and `window <= 1 days`. It is a **half-width**: an observation is acceptable when `\|ts − observeAt\| <= window` ([§5.7](#57-observation--the-settler-names-it-this-library-checks-it)) | `BadWindow` |
 | 10 | `fallbackDelay >= window + 1 hours` | `BadFallbackDelay` |
 | 11 | `fallbackW <= ONE` | `BadFallback` |
 | 11a | `denomKind == Source` → that source's `cap >= 1`, so a zero denominator is only reachable through a genuinely zero observation | `BadDenominator` |
@@ -1596,6 +1629,67 @@ a term sheet, and whether that term sheet is canonical are all **read**, never
 required: an instrument with no published page is usable, it just cannot show one.
 Same discipline as `frozen` in
 [§5.1](#51-instrument--what-the-author-commits-to-once).
+
+### 5.7 `Observation` — the settler names it, this library checks it
+
+```solidity
+library Observation {
+    struct Reading { uint256 value; uint64 timestamp; }
+
+    enum Fault { None, BadProof, CallFailed, NoAnswer, NotPositive,
+                 OutsideWindow, BadDecimals, KindUnsupported }
+
+    function read(Source memory src, bytes memory proof, uint64 observeAt, uint32 window)
+        internal view returns (Reading memory r, Fault fault);
+
+    function pack(Source[] memory srcs, uint256[] memory values, uint32 nIn)
+        internal pure returns (bytes memory obs);
+
+    function distance(uint64 a, uint64 b) internal pure returns (uint64);
+}
+```
+
+**The settler supplies the observation and this library judges it.** For an
+`AggregatorV3` source the proof is `abi.encode(uint80 roundId)`; for Data Streams
+it will be the signed report. Either way the observation is accepted only if its
+*own* timestamp is close enough to `observeAt`, and a challenger can replace it
+with one that is strictly closer ([§5.3](#53-stampseries--settlement)). The choice
+is therefore arithmetic, and there is nothing for anybody to decide. This is
+Aarka's `settle(roundId)` / `challengeSettlement(betterRoundId)` pattern, carried
+over.
+
+**The window is two-sided**, and this is a change from an earlier draft of this
+document, which required a Data Streams report to be timestamped at or after
+`observeAt`. What is being estimated is *the price at `observeAt`*. A reading from
+ten seconds before is as good an estimate as one from ten seconds after, and
+"closest to `observeAt`" is both the honest objective and the only rule a
+challenge can enforce without judgement. A forward-only window would also strand
+a push feed outright: Chainlink equity feeds are 24/5 and publish nothing for
+whole weekends, so there may be no round after `observeAt` for days.
+
+**Nothing in this library reverts.** Every path returns a `Fault`, so `observe`
+can branch on a bad observation and let the instrument's declared fallback take
+over, rather than being blocked. `testFuzz_read_neverReverts` fuzzes arbitrary
+proof bytes against the live feed to hold that property.
+
+**Scaling can only ever divide.** `expo` is in `[-18, 0]` by registration rule 7,
+so `10 ** (decimals + expo)` is a divisor. A positive exponent would make the
+scaling a multiplication by an attacker-influenced price, and it is refused at
+registration — and refused again here with `BadDecimals`, because a second line of
+defence on the one path that handles money is worth eleven bytes.
+
+**The sign is discharged exactly once.** `answer <= 0` returns `NotPositive`
+before any cast. `test_read_refusesANonPositiveAnswer` asserts the value is `0`
+and, explicitly, *not* a near-`2^256` number — which is what a missing check
+produces and is the most common way a Chainlink integration fails
+catastrophically.
+
+**`pack` is the only place bit order matters.** LSB-first, sources in declaration
+order, output exactly `ceil(nIn / 8)` bytes with the padding bits of the last byte
+left zero, per TAP-02 §5. It reads only `bits` bits of each value, so a value
+wider than its declared width is truncated rather than bleeding into the next
+source's field, and it `require`s that the declared widths sum to `nIn` even
+though registration rule 4 already guarantees it.
 
 ---
 
@@ -2179,7 +2273,11 @@ test, the test is missing, not the invariant.
 | `test_weigh_clampsANumeratorAboveTheDenominator` **(passing)** | a circuit returning 65,535 against a denominator of 25,000 gives `w == ONE`, not a revert (I-3) |
 | `test_claim_roundsDown_always` | no path rounds up; dust accumulates in the contract |
 | `test_weigh_refusesAZeroDenominator` **(passing)** | `den == 0` returns a fault rather than reverting, so `observe` can degrade |
-| `test_negativePrice_refusesObservation` | a negative `answer` is never cast to a huge unsigned value |
+| `test_read_refusesANonPositiveAnswer` **(passing)** | a negative or zero `answer` faults, and the value is `0` rather than a near-`2^256` number |
+| `test_read_refusesANonexistentRound` **(passing)** | the ghost round answers with 160 zero bytes and does not revert; we refuse it ([§3.14](#314-a-chainlink-round-that-does-not-exist-answers-with-zeros)) |
+| `testFuzz_read_neverReverts` **(passing)** | arbitrary proof bytes against the live feed never revert, so settlement can always fall back |
+| `test_pack_isLsbFirstAndExactlyCeilNIn` **(passing)** | `6,376,277` packs to `0x554b61` and reads back as the same integer |
+| `test_rule_dataStreamsIsRefusedUntilItIsImplemented` **(passing)** | registration refuses a source kind settlement cannot yet verify |
 | `test_readNumerator_refusesAMissizedObservation` **(passing)** | 0-, 1- and 4-byte observations for `nIn = 18` are refused, although the chain accepts them (I-6) |
 | `test_noOwnerAnywhere` | enumerates every selector on every contract and asserts none is owner-gated (I-10) |
 | `test_phase_isMonotonic` | fuzzed call-order permutations cannot double-settle (I-8) |
@@ -2282,8 +2380,8 @@ that harder than anything else.
 | --- | --- | --- | --- |
 | **0** | — | *(done)* `ITapeOut`, `CircuitPin`, `PayoffCircuit`, `Instrument`, tools | **done**: 63 fork tests against mainnet, 0 warnings |
 | 1 | **19 Nov** | *(done)* Change 1 and Change 2 specified: [§2.9](#29-a-counterparty-not-a-market), [§2.10](#210-why-the-term-sheet-belongs-on-deweb), [§5.3](#53-stampseries--settlement), [§5.6](#56-stampterms--what-a-published-term-sheet-is-checked-against), [§3.13](#313-deweb-is-live-free-to-activate-and-almost-unused) | **done** |
-| 2 | 19–20 Nov | `Observation.sol`, `AggregatorV3` path only | fork test against the live BTC/USD feed `0x4D6f…05c4`; negative/zero price refused; `expo` scaling exact |
-| 3 | 21–23 Nov | `StampClaim`, `StampSeries` (open / take / cancel / mint / redeem / observe / challenge / settleFallback / claim), `StampFactory` | the whole of [§12.1](#121-unit--foundry-both-18--and-6-decimal-collateral), [§12.1b](#121b-the-offer--unit) and [§12.2](#122-adversarial) green |
+| **2** | **19 Nov** | *(done)* `Observation.sol`, `AggregatorV3` path | **done**: 19 fork tests against the live BTC/USD feed — real round scaled to cents, the all-zeros ghost round refused, negative and zero prices refused, two-sided window, LSB-first packing, and a fuzz proving it never reverts |
+| 3 | 20–23 Nov | `StampClaim`, `StampSeries` (open / take / cancel / mint / redeem / observe / challenge / settleFallback / claim), `StampFactory` | the whole of [§12.1](#121-unit--foundry-both-18--and-6-decimal-collateral), [§12.1b](#121b-the-offer--unit) and [§12.2](#122-adversarial) green |
 | 4 | 24 Nov | `StampTerms` + `tools/termsheet.py` (render, publish, verify) | `test_termsDigest_matchesTheToolOutput` green |
 | 5 | 25 Nov | `tools/compile_collar.py` + exhaustive verification | 16,777,216 / 16,777,216 inputs match the reference model |
 | 6 | 26 Nov | **Mainnet:** buy 0.1 BEM, create the Stamp processor, tape out `cmp24`, `mux24`, `min24`, then the collar as 1 REF | circuit ids on chain, and a receipt showing **0 transistors burned** for the REF-composed collar |
@@ -2323,7 +2421,7 @@ In order. Decided now, while it is cheap, rather than at midnight on 4 December:
 
 | # | Item | Why it matters | Status |
 | --- | --- | --- | --- |
-| 1 | **A live Data Streams report has not been pushed through `verify` end to end.** | It is the primary observation path. | The verifier is proven live, free, open and reachable ([§3.9](#39-chainlink-data-streams-on-x-layer-live-free-and-permissionless)). Closing it needs Data Streams API credentials to *fetch* a report; using one needs nothing. Until then the `AggregatorV3` path (live BTC/USD feed verified) is the fallback and is built first. **UNVERIFIED.** |
+| 1 | **A live Data Streams report has not been pushed through `verify` end to end**, and registration therefore **refuses** `DataStreamsV3` sources for now (`DataStreamsNotYetSupported`). | It is the intended observation path for equities. Refusing registration is deliberate: a series declaring a source settlement cannot verify would always take its fallback, which is a trap rather than a feature. The gate and the `KindUnsupported` fault are both removed by build-order step 11. | The verifier is proven live, free, open and reachable ([§3.9](#39-chainlink-data-streams-on-x-layer-live-free-and-permissionless)). Closing it needs Data Streams API credentials to *fetch* a report; using one needs nothing. Until then the `AggregatorV3` path (live BTC/USD feed verified) is the fallback and is built first. **UNVERIFIED.** |
 | 2 | The exact Data Streams **stream id for NVDA/USD on X Layer** is not in hand. | Needed for the reference instrument. | Coverage is from OKX's and Chainlink's announcements (**secondary**). Ask in the TapeOut/X Layer developer channel, or read it from Chainlink's stream directory. |
 | 3 | NVDAx has **no meaningful local DEX liquidity** (0.311 tokens in the v4 singleton) and the claim tokens will have none either. | A design that needs a venue to sell the unwanted leg does not work here. | **VERIFIED, and this is what Change 1 answers.** Creation is now a trade at a maker's price, so neither leg needs a market to exist ([§2.9](#29-a-counterparty-not-a-market)). What remains unsolved and is **accepted**: a taker who changes their mind before settlement has no venue to exit into and must hold or find a bilateral buyer. |
 | 3b | An oracle-free local-TWAP observation source is impossible on X Layer today. | It would have been the strongest version of "no oracle". | **VERIFIED and closed.** Killed by the 0.311 NVDAx measurement, not by argument. [§2.4](#24-the-oracle-is-a-property-of-the-instrument-not-of-the-protocol) states what is actually claimed instead. |
@@ -2561,6 +2659,22 @@ so.
 creation a trade rather than a mint. Notably, the corrected design *contains* the
 old one — `open` then `cancel` is exactly `mint` — so the error cost a day of
 thinking and no code.
+
+### 16.11 "A Data Streams report must be timestamped at or after `observeAt`." **Changed to a two-sided window.**
+
+The earlier rule was forward-only. Two things killed it. First, what is being
+estimated is the price *at* `observeAt`, and a reading from ten seconds before is
+as good an estimate as one from ten seconds after — so a one-sided rule is not the
+honest objective. Second, it does not survive contact with a push feed: the two
+consecutive BTC/USD rounds either side of the pinned block are **10,626 seconds
+apart**, and Chainlink equity feeds publish nothing across a weekend, so a
+forward-only window would strand settlement for days at a time.
+
+The window is now a declared half-width, `|ts − observeAt| <= window`, for both
+source kinds, and the challenge rule — *strictly closer to `observeAt`* — is what
+makes the two-sidedness safe: a settler who picks a worse-timed reading because it
+flatters them is replaced by anyone who picks a better-timed one, and the
+equilibrium is the closest reading.
 
 ### 16.10 "ERC-6551 containers are out of scope for v1." **Reversed.**
 

@@ -186,6 +186,18 @@ contract InstrumentForkTest is Test {
         harness.validate(ins, FACTORY);
     }
 
+    /// @notice Temporary, and removed by build-order step 11. `Observation` cannot verify a Data
+    ///         Streams report yet, so a series declaring one could never settle normally and
+    ///         would always take its fallback. Refusing registration beats accepting a trap.
+    function test_rule_dataStreamsIsRefusedUntilItIsImplemented() public {
+        Instrument memory ins = _valid();
+        ins.sources[0].kind = SourceKind.DataStreamsV3;
+        ins.sources[0].feedId = keccak256("NVDA/USD");
+        ins.sources[0].feed = address(0);
+        vm.expectRevert(abi.encodeWithSelector(Instruments.DataStreamsNotYetSupported.selector, 0));
+        harness.validate(ins, FACTORY);
+    }
+
     function test_rule_constantDenominatorMustFitTheOutputWidth() public {
         Instrument memory ins = _valid();
         ins.denomConst = 512; // circuit #16 has 9 output bits, so 511 is the maximum

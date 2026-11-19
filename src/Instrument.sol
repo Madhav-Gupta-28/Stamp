@@ -102,6 +102,10 @@ library Instruments {
     error FeeTooHigh(uint16 bps);
     error StateTooLarge(uint32 nLatch);
     error CircuitDoesNotEvaluate(PayoffCircuit.Fault fault);
+    /// @dev Temporary, and removed by build-order step 11. `Observation` cannot yet verify a
+    ///      Data Streams report, so a series declaring one could never settle normally and would
+    ///      always take the fallback. Refusing registration is safer than accepting a trap.
+    error DataStreamsNotYetSupported(uint256 index);
 
     /// @notice The instrument's identity. Two series with the same terms over the same collateral
     ///         are the same series, because a series IS its terms.
@@ -189,6 +193,7 @@ library Instruments {
             if (s.cap == 0 || s.cap > (uint256(1) << s.bits) - 1) revert BadSource(i);
             if (s.kind == SourceKind.DataStreamsV3) {
                 if (s.feedId == bytes32(0) || s.feed != address(0)) revert BadSource(i);
+                revert DataStreamsNotYetSupported(i);
             } else {
                 if (s.feed == address(0) || s.feed.code.length == 0 || s.feedId != bytes32(0)) revert BadSource(i);
             }
