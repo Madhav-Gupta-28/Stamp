@@ -14,3 +14,9 @@ tools/*.json
 .DS_Store
 broadcast/
 termsheet.html
+
+# Never, under any circumstances. The repo goes public for judging.
+*.key
+*hotwallet*
+keystore/
+.secrets/
