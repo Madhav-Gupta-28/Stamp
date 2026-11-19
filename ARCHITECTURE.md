@@ -1078,7 +1078,7 @@ struct Pin {
     uint32  nIn;
     uint32  nOut;
     uint32  nLatch;
-    uint32  nElements;         // circuitInfo's 4th field: the FLAT gate count, see §16.1
+    uint32  nGates;            // circuitInfo's 4th field: the FLAT gate count, see §16.1
 }
 ```
 
@@ -1744,7 +1744,7 @@ test, the test is missing, not the invariant.
 
 ### 12.3 Fork — against live X Layer mainnet, the tests a mock cannot replace
 
-**35 of these exist and pass today** — 22 in `test/fork/CircuitPin.t.sol` at pinned
+**38 of these exist and pass today** — 25 in `test/fork/CircuitPin.t.sol` at pinned
 block 76,239,082, and 13 in `test/fork/Immutability.t.sol` at 76,251,727, the block
 every measurement in [§3](#3-verified-chain-facts) is pinned to. The second file
 exists so that the chain facts this architecture rests on cannot rot quietly: if
@@ -1800,7 +1800,7 @@ assumption.
 | --- | --- | --- |
 | **0** | *(done)* `ITapeOut`, `CircuitPin`, `PayoffCircuit` + 19 fork tests | **done**, passing against mainnet |
 | **0b** | *(done)* `tools/census.py`, `tools/conform.py` | **done**: 430/430 and 37/37 |
-| **1** | *(done)* `PayoffCircuit`: `min(num, den)·ONE/den`, the exact-width assert (I-6), OpenZeppelin `mulDiv` | **done**: 35 fork tests, conservation fuzzed over every `uint64` numerator |
+| **1** | *(done)* `PayoffCircuit`: `min(num, den)·ONE/den`, the exact-width assert (I-6), OpenZeppelin `mulDiv` | **done**: 38 fork tests, conservation fuzzed over every `uint64` numerator |
 | 2 | `Instrument.sol` + `beaconFromCode` + the 14 registration rules | every rule has a reverting test |
 | 3 | `Observation.sol`: `AggregatorV3` path first (it needs no credentials) | fork test against the live BTC/USD feed |
 | 4 | `StampClaim`, `StampSeries`, `StampFactory` | the full unit + adversarial suite |

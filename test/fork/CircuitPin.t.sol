@@ -37,14 +37,38 @@ contract CircuitPinForkTest is Test {
         assertEq(p.nIn, 18);
         assertEq(p.nOut, 9);
         assertEq(p.nLatch, 0);
-        assertEq(p.nElements, 590);
+        assertEq(p.nGates, 590);
     }
 
     function test_pin_recordsRealSequentialCircuit() public view {
         Pin memory p = CircuitPin.take(PROCESSOR, BEACON, SEQ);
         assertEq(p.netlistHash, 0x87b6ca44e85864992a777628b58eb481d0493adfd9c3caf99e24ec28bbac6720, "netlistHash");
         assertEq(p.nLatch, 2, "two latches");
-        assertEq(p.nElements, 19, "17 NAND + 2 LATCH");
+        assertEq(p.nGates, 19, "17 NAND + 2 LATCH");
+    }
+
+    /// @notice The pin is five hashes, not one, because they fail independently.
+    function test_pin_recordsTheWholeTrustChain() public view {
+        Pin memory p = CircuitPin.take(PROCESSOR, BEACON, COMB);
+        assertEq(p.processorHash, address(PROCESSOR).codehash, "processor code");
+        assertEq(p.beaconHash, address(BEACON).codehash, "beacon code");
+        assertEq(p.implHash, p.implementation.codehash, "interpreter code");
+        assertTrue(p.processorHash != p.beaconHash && p.beaconHash != p.implHash, "three distinct hashes");
+    }
+
+    /// @notice A processor whose own code changed is refused even if it still answers correctly.
+    function test_intact_falseWhenProcessorCodeChanges() public {
+        Pin memory p = CircuitPin.take(PROCESSOR, BEACON, COMB);
+        assertTrue(CircuitPin.intact(p, PROCESSOR, BEACON, COMB), "sanity");
+        p.processorHash = keccak256("something else");
+        assertFalse(CircuitPin.intact(p, PROCESSOR, BEACON, COMB), "processor code hash is not checked");
+    }
+
+    /// @notice And so is an interpreter whose code changed at a fixed address.
+    function test_intact_falseWhenInterpreterCodeChanges() public {
+        Pin memory p = CircuitPin.take(PROCESSOR, BEACON, COMB);
+        p.implHash = keccak256("something else");
+        assertFalse(CircuitPin.intact(p, PROCESSOR, BEACON, COMB), "interpreter code hash is not checked");
     }
 
     function test_intact_trueWhenNothingChanged() public view {
