@@ -18,15 +18,15 @@ no bond and no curator.
 | File | What it does | Tested |
 | --- | --- | --- |
 | `src/ITapeOut.sol` | The processor and beacon interfaces. Every selector verified on chain 196. | — |
-| `src/CircuitPin.sol` | Two orthogonal integrity pins on a circuit: interpreter and netlist. | 19 fork tests |
-| `src/PayoffCircuit.sol` | Reads a settlement ratio under a gas cap with strict decoding, and the conservation envelope. | fuzzed |
+| `src/CircuitPin.sol` | Two orthogonal integrity pins on a circuit: interpreter and netlist. | 22 fork tests |
+| `src/PayoffCircuit.sol` | Reads a numerator under a gas cap with strict decoding, then the conservation envelope: `w = min(num, den)·ONE/den`. | 22 fork tests |
 | `test/fork/Immutability.t.sol` | The chain facts the design rests on, so they cannot rot quietly. | 13 fork tests |
 | `tools/census.py` | All 430 processors: code size, embedded beacon, distinct code prefixes. | 430/430 |
 | `tools/conform.py` | The TAP-02 conformance run, on X Layer, for the first time. | 37/37 |
 
 ```
 forge test --match-path "test/fork/*"
-32 passed, 0 failed          # against real X Layer mainnet state, nothing mocked
+35 passed, 0 failed          # against real X Layer mainnet state, nothing mocked
                              # except the tamper cases, which exist to prove the pins fire
 ```
 
@@ -41,8 +41,14 @@ are built and tested against real mainnet state before anything is built on top.
 
 A payoff circuit returns one number. The vault clamps it against a denominator the
 instrument declared and does the division itself, with the junior leg as the
-remainder — so conservation is arithmetic outside the circuit, not a property the
-circuit is trusted to have. The worst a malicious or simply broken netlist can do is
+remainder:
+
+```
+w = min(num, den) * 1e18 / den      <= 1e18 for every number a circuit can return
+```
+
+So conservation is arithmetic outside the circuit, not a property the circuit is
+trusted to have. The worst a malicious or simply broken netlist can do is
 misallocate between two claim classes who both chose that instrument.
 
 That is why there is no curator, bond, slashing or whitelist, and no owner on any

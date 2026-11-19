@@ -1719,12 +1719,12 @@ test, the test is missing, not the invariant.
 | --- | --- |
 | `test_mint_mintsTheMeasuredDelta` | a fee-on-transfer mock does not over-mint (I-1) |
 | `test_redeem_isOpenInEveryPhase` | before, after, and after fallback (I-4) |
-| `test_conservation_fuzz` | `senior + junior == collateral` for 256 runs over `(collateral, num, den)` (I-2) |
-| `test_weight_isClampedAtOne` | `num = type(uint64).max` gives `w == ONE`, not a revert (I-3) |
+| `testFuzz_envelope_conservesExactly` **(passing)** | `senior + junior == collateral` over `(collateral, num, den)` for every `uint64` numerator (I-2, I-3) |
+| `test_weigh_clampsANumeratorAboveTheDenominator` **(passing)** | a circuit returning 65,535 against a denominator of 25,000 gives `w == ONE`, not a revert (I-3) |
 | `test_claim_roundsDown_always` | no path rounds up; dust accumulates in the contract |
-| `test_zeroDenominator_takesFallback` | `den == 0` does not revert `observe`, it refuses it |
+| `test_weigh_refusesAZeroDenominator` **(passing)** | `den == 0` returns a fault rather than reverting, so `observe` can degrade |
 | `test_negativePrice_refusesObservation` | a negative `answer` is never cast to a huge unsigned value |
-| `test_observationWidth_mustBeExact` | a 2-byte observation for `nIn = 24` reverts (I-6) |
+| `test_readNumerator_refusesAMissizedObservation` **(passing)** | 0-, 1- and 4-byte observations for `nIn = 18` are refused, although the chain accepts them (I-6) |
 | `test_noOwnerAnywhere` | enumerates every selector on every contract and asserts none is owner-gated (I-10) |
 | `test_phase_isMonotonic` | fuzzed call-order permutations cannot double-settle (I-8) |
 | `test_challenge_requiresStrictImprovement` | an equal-distance report is rejected (I-9) |
@@ -1744,7 +1744,7 @@ test, the test is missing, not the invariant.
 
 ### 12.3 Fork — against live X Layer mainnet, the tests a mock cannot replace
 
-**32 of these exist and pass today** — 19 in `test/fork/CircuitPin.t.sol` at pinned
+**35 of these exist and pass today** — 22 in `test/fork/CircuitPin.t.sol` at pinned
 block 76,239,082, and 13 in `test/fork/Immutability.t.sol` at 76,251,727, the block
 every measurement in [§3](#3-verified-chain-facts) is pinned to. The second file
 exists so that the chain facts this architecture rests on cannot rot quietly: if
@@ -1800,7 +1800,7 @@ assumption.
 | --- | --- | --- |
 | **0** | *(done)* `ITapeOut`, `CircuitPin`, `PayoffCircuit` + 19 fork tests | **done**, passing against mainnet |
 | **0b** | *(done)* `tools/census.py`, `tools/conform.py` | **done**: 430/430 and 37/37 |
-| 1 | `PayoffCircuit`: replace the basis-point clamp with `min(num, den)·ONE/den`; add the exact-width assert (I-6) | conservation fuzz + width test pass |
+| **1** | *(done)* `PayoffCircuit`: `min(num, den)·ONE/den`, the exact-width assert (I-6), OpenZeppelin `mulDiv` | **done**: 35 fork tests, conservation fuzzed over every `uint64` numerator |
 | 2 | `Instrument.sol` + `beaconFromCode` + the 14 registration rules | every rule has a reverting test |
 | 3 | `Observation.sol`: `AggregatorV3` path first (it needs no credentials) | fork test against the live BTC/USD feed |
 | 4 | `StampClaim`, `StampSeries`, `StampFactory` | the full unit + adversarial suite |

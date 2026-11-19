@@ -4,6 +4,8 @@ pragma solidity 0.8.28;
 import {Test} from "forge-std/Test.sol";
 import {ITapeOutProcessor, IBeacon} from "../../src/ITapeOut.sol";
 import {CircuitPin, Pin} from "../../src/CircuitPin.sol";
+import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
+
 import {PayoffCircuit} from "../../src/PayoffCircuit.sol";
 
 /// @notice Every assertion here runs against real X Layer mainnet state at a pinned block.
@@ -106,9 +108,9 @@ contract CircuitPinForkTest is Test {
     function test_strictDecoding_catchesAnEmptyReturn() public {
         Pin memory p = CircuitPin.take(PROCESSOR, BEACON, COMB);
         vm.mockCall(address(BEACON), abi.encodeCall(IBeacon.implementation, ()), abi.encode(address(0xBAD)));
-        (uint256 w, PayoffCircuit.Fault fault) = PayoffCircuit.readSplit(PROCESSOR, COMB, p, hex"000000");
+        (uint256 num, PayoffCircuit.Fault fault) = PayoffCircuit.readNumerator(PROCESSOR, COMB, p, hex"000000");
         assertEq(uint256(fault), uint256(PayoffCircuit.Fault.BadEncoding), "degrades, never guesses");
-        assertEq(w, 0, "a fault never yields a usable ratio");
+        assertEq(num, 0, "a fault never yields a usable numerator");
     }
 
     /// @notice And the pin still refuses to settle, by both checks at once.
@@ -144,39 +146,54 @@ contract CircuitPinForkTest is Test {
 
     // ------------------------------------------------------------------ the reader
 
-    function test_readSplit_onRealCircuit() public view {
+    function test_readNumerator_onRealCircuit() public view {
         Pin memory p = CircuitPin.take(PROCESSOR, BEACON, COMB);
-        (uint256 w, PayoffCircuit.Fault fault) = PayoffCircuit.readSplit(PROCESSOR, COMB, p, hex"000000");
+        (uint256 num, PayoffCircuit.Fault fault) = PayoffCircuit.readNumerator(PROCESSOR, COMB, p, hex"000000");
         assertEq(uint256(fault), uint256(PayoffCircuit.Fault.None), "no fault");
-        assertLe(w, PayoffCircuit.ONE, "ratio within scale");
+        // #16 is tic-tac-toe: on an empty board it plays the centre, bit 4 of a 9-bit one-hot.
+        assertEq(num, 16, "LSB-first one-hot move");
     }
 
-    function test_readSplitSequential_onRealLatchedCircuit() public view {
+    /// @notice The chain reads a short observation leniently and answers anyway, so the reader
+    ///         has to assert the width itself. Invariant I-6.
+    function test_readNumerator_refusesAMissizedObservation() public view {
+        Pin memory p = CircuitPin.take(PROCESSOR, BEACON, COMB); // nIn = 18, so 3 bytes
+        for (uint256 i = 0; i < 3; ++i) {
+            bytes memory wrong = new bytes(i == 2 ? 4 : i);
+            (uint256 num, PayoffCircuit.Fault fault) = PayoffCircuit.readNumerator(PROCESSOR, COMB, p, wrong);
+            assertEq(uint256(fault), uint256(PayoffCircuit.Fault.BadObservation), "must refuse");
+            assertEq(num, 0);
+        }
+    }
+
+    function test_readNumeratorSequential_onRealLatchedCircuit() public view {
         Pin memory p = CircuitPin.take(PROCESSOR, BEACON, SEQ);
-        (uint256 w, bytes memory next, PayoffCircuit.Fault fault) =
-            PayoffCircuit.readSplitSequential(PROCESSOR, SEQ, p, hex"00", hex"01");
+        (uint256 num, bytes memory next, PayoffCircuit.Fault fault) =
+            PayoffCircuit.readNumeratorSequential(PROCESSOR, SEQ, p, hex"00", hex"01");
         assertEq(uint256(fault), uint256(PayoffCircuit.Fault.None), "no fault");
         assertEq(next.length, 1, "state width follows nLatch");
         assertEq(uint8(next[0]), 1, "state advanced");
-        assertLe(w, PayoffCircuit.ONE);
+        assertEq(num, 0, "no fire on the first spike");
     }
 
-    function test_readSplit_rejectsWrongStateWidth() public view {
+    function test_readNumerator_rejectsWrongStateWidth() public view {
         Pin memory p = CircuitPin.take(PROCESSOR, BEACON, SEQ);
-        (,, PayoffCircuit.Fault fault) = PayoffCircuit.readSplitSequential(PROCESSOR, SEQ, p, hex"0000", hex"01");
+        (,, PayoffCircuit.Fault fault) = PayoffCircuit.readNumeratorSequential(PROCESSOR, SEQ, p, hex"0000", hex"01");
         assertEq(uint256(fault), uint256(PayoffCircuit.Fault.BadWidth), "must refuse a mis-sized state");
     }
 
-    function test_readSplit_faultsWhenProcessorReverts() public {
+    function test_readNumerator_faultsWhenProcessorReverts() public {
         Pin memory p = CircuitPin.take(PROCESSOR, BEACON, COMB);
         vm.mockCallRevert(address(PROCESSOR), abi.encodeCall(ITapeOutProcessor.eval, (COMB, hex"000000")), "boom");
-        (uint256 w, PayoffCircuit.Fault fault) = PayoffCircuit.readSplit(PROCESSOR, COMB, p, hex"000000");
+        (uint256 num, PayoffCircuit.Fault fault) = PayoffCircuit.readNumerator(PROCESSOR, COMB, p, hex"000000");
         assertEq(uint256(fault), uint256(PayoffCircuit.Fault.CallFailed));
-        assertEq(w, 0, "a fault never yields a usable ratio");
+        assertEq(num, 0, "a fault never yields a usable numerator");
     }
 
-    function test_readSplit_rejectsOutOfRangeRatio() public {
-        // A 16-bit payoff whose netlist returns 0xFFFF = 65,535, far above full scale.
+    /// @notice A circuit returning more than its denominator cannot over-pay the senior claim:
+    ///         `min` caps the weight at full scale instead of reverting, so a broken instrument
+    ///         still settles inside the envelope rather than stranding the series.
+    function test_weigh_clampsANumeratorAboveTheDenominator() public {
         Pin memory p = CircuitPin.take(PROCESSOR, BEACON, COMB);
         p.nOut = 16;
         vm.mockCall(
@@ -184,12 +201,32 @@ contract CircuitPinForkTest is Test {
             abi.encodeCall(ITapeOutProcessor.eval, (COMB, hex"000000")),
             abi.encode(bytes(hex"ffff"))
         );
-        (uint256 w, PayoffCircuit.Fault fault) = PayoffCircuit.readSplit(PROCESSOR, COMB, p, hex"000000");
-        assertEq(uint256(fault), uint256(PayoffCircuit.Fault.OutOfRange), "envelope must reject it");
+        (uint256 num, PayoffCircuit.Fault fault) = PayoffCircuit.readNumerator(PROCESSOR, COMB, p, hex"000000");
+        assertEq(uint256(fault), uint256(PayoffCircuit.Fault.None));
+        assertEq(num, 65_535, "the circuit is free to return anything it likes");
+
+        uint256 w;
+        (w, fault) = PayoffCircuit.weigh(num, 25_000);
+        assertEq(uint256(fault), uint256(PayoffCircuit.Fault.None));
+        assertEq(w, PayoffCircuit.ONE, "clamped to full scale, never beyond it");
+    }
+
+    function test_weigh_refusesAZeroDenominator() public pure {
+        (uint256 w, PayoffCircuit.Fault fault) = PayoffCircuit.weigh(1, 0);
+        assertEq(uint256(fault), uint256(PayoffCircuit.Fault.ZeroDenominator));
         assertEq(w, 0);
     }
 
-    function test_readSplit_decodesLsbFirst() public {
+    /// @notice The collar, exactly as ARCHITECTURE.md section 6.3 works it: min(S,K)/S.
+    function test_weigh_reproducesTheCollar() public pure {
+        uint256 strike = 22_000; // $220.00 in cents
+        (uint256 w,) = PayoffCircuit.weigh(Math.min(25_000, strike), 25_000);
+        assertEq(w, 0.88e18, "S above the strike: the floor keeps K/S");
+        (w,) = PayoffCircuit.weigh(Math.min(19_000, strike), 19_000);
+        assertEq(w, PayoffCircuit.ONE, "S below the strike: the floor keeps everything");
+    }
+
+    function test_readNumerator_decodesLsbFirst() public {
         Pin memory p = CircuitPin.take(PROCESSOR, BEACON, COMB);
         p.nOut = 16;
         // 2,500 = 0x09C4, little-endian on the wire.
@@ -198,16 +235,21 @@ contract CircuitPinForkTest is Test {
             abi.encodeCall(ITapeOutProcessor.eval, (COMB, hex"000000")),
             abi.encode(bytes(hex"c409"))
         );
-        (uint256 w, PayoffCircuit.Fault fault) = PayoffCircuit.readSplit(PROCESSOR, COMB, p, hex"000000");
+        (uint256 num, PayoffCircuit.Fault fault) = PayoffCircuit.readNumerator(PROCESSOR, COMB, p, hex"000000");
         assertEq(uint256(fault), uint256(PayoffCircuit.Fault.None));
-        assertEq(w, 2500, "bit-packed LSB-first");
+        assertEq(num, 2500, "bit-packed LSB-first");
     }
 
     // ------------------------------------------------------------------ conservation
 
-    function testFuzz_split_conservesExactly(uint256 collateral, uint256 w) public pure {
+    /// @notice Conservation holds for EVERY numerator a circuit could return, not only for
+    ///         weights we chose. This is the envelope, fuzzed end to end.
+    function testFuzz_envelope_conservesExactly(uint256 collateral, uint64 num, uint256 den) public pure {
         collateral = bound(collateral, 0, type(uint128).max);
-        w = bound(w, 0, PayoffCircuit.ONE);
+        den = bound(den, 1, type(uint64).max);
+        (uint256 w, PayoffCircuit.Fault fault) = PayoffCircuit.weigh(num, den);
+        assertEq(uint256(fault), uint256(PayoffCircuit.Fault.None));
+        assertLe(w, PayoffCircuit.ONE, "the weight can never exceed full scale");
         (uint256 senior, uint256 junior) = PayoffCircuit.split(collateral, w);
         assertEq(senior + junior, collateral, "no dust created or destroyed");
         assertLe(senior, collateral);
