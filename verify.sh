@@ -92,6 +92,8 @@ verify_circuit() {
   if out=$(python3 -I tools/compile_instruments.py verify "$@" 2>&1); then
     if printf '%s' "$out" | grep -q '^\[ok\] the netlist computes'; then
       n=$(printf '%s' "$out" | grep -oE '[0-9,]+/[0-9,]+ inputs' | head -1)
+      # A circuit too wide to enumerate reports a sample instead; say which it was.
+      [ -z "$n" ] && n="$(printf '%s' "$out" | grep -oE '[0-9,]+/[0-9,]+ agree' | head -1) sampled through TAP-02's evaluator"
       ok "$* -- $n, and the committed bytes are unchanged"
     else
       bad "$* diverged"; printf '%s\n' "$out" | tail -4
