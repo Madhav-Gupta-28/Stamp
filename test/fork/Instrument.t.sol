@@ -6,7 +6,8 @@ import {Test} from "forge-std/Test.sol";
 import {ITapeOutProcessor, IBeacon} from "../../src/ITapeOut.sol";
 import {Pin} from "../../src/CircuitPin.sol";
 import {PayoffCircuit} from "../../src/PayoffCircuit.sol";
-import {DenomKind, Instrument, Instruments, ITapeOutFactory, Source, SourceKind} from "../../src/Instrument.sol";
+import {Instruments, ITapeOutFactory} from "../../src/Instrument.sol";
+import {DenomKind, Instrument, Source, SourceKind} from "../../src/Types.sol";
 
 /// @dev `Instruments` is a library, so its reverts happen at the test's own call depth and
 ///      `vm.expectRevert` cannot see them. This harness puts one external frame in the way.

@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
+import {Decode} from "./Decode.sol";
 import {ITapeOutProcessor, IBeacon} from "./ITapeOut.sol";
 import {CircuitPin, Pin} from "./CircuitPin.sol";
+import {IAggregatorV3} from "./Observation.sol";
 import {PayoffCircuit} from "./PayoffCircuit.sol";
+import {DenomKind, Instrument, Source, SourceKind} from "./Types.sol";
 
 // Mirrors TapeOut's own ABI, so the name is not ours to change.
 // forge-lint: disable-start(mixed-case-function)
@@ -14,48 +17,6 @@ interface ITapeOutFactory {
 
 interface IOwnable {
     function owner() external view returns (address);
-}
-
-/// @notice Where an observation comes from.
-enum SourceKind {
-    DataStreamsV3, // a Chainlink Data Streams report, verified by Chainlink's own proxy
-    AggregatorV3 // a Chainlink push feed, read with latestRoundData()
-}
-
-/// @notice Where the denominator of the payoff comes from.
-enum DenomKind {
-    Constant, // the author fixes the value of `num` that means "all to senior"
-    Source // one of the instrument's own observations
-}
-
-/// @notice One observation the instrument consumes.
-/// @dev `bits` of the circuit's input are filled from this source, LSB-first, in declaration
-///      order. `expo` shifts the decimal point before truncation to an integer, and `cap` clamps
-///      the result. Both are the author's declaration and neither can change afterwards.
-struct Source {
-    SourceKind kind;
-    bytes32 feedId; // DataStreamsV3: the stream id.  AggregatorV3: 0
-    address feed; // AggregatorV3: the proxy.        DataStreamsV3: 0
-    uint8 bits;
-    int8 expo; // in [-18, 0]: a division, so it can never overflow
-    uint256 cap; // <= 2**bits - 1
-}
-
-/// @notice The complete, immutable terms of one instrument.
-/// @dev The beacon is deliberately NOT a field: it is derived from the processor's own code, so
-///      an author cannot name the wrong one. See `beaconFromCode`.
-struct Instrument {
-    address processor; // a TapeOut processor; factory.isCPU(processor) must be true
-    uint256 circuitId;
-    Source[] sources; // 1 .. MAX_SOURCES, packed LSB-first in this order
-    DenomKind denomKind;
-    uint64 denomConst; // Constant: the value of `num` that means "all to senior"
-    uint8 denomSource; // Source:   index into sources
-    uint64 observeAt; // the instant the instrument observes
-    uint32 window; // a report's timestamp must land in [observeAt, observeAt + window]
-    uint32 fallbackDelay; // after observeAt + this, settleFallback() opens
-    uint256 fallbackW; // the weight used if no valid observation is ever made; <= ONE
-    uint16 authorFeeBps; // <= MAX_AUTHOR_FEE_BPS, taken on mint, paid to ownerOf(circuitId)
 }
 
 /// @notice Validation of an instrument's terms, run exactly once, at registration.
@@ -69,6 +30,9 @@ library Instruments {
     uint256 internal constant BPS = 10_000;
 
     uint256 internal constant MAX_SOURCES = 4;
+    /// @dev No real price feed reports more than 18 decimals. Enforced here so an absurd answer
+    ///      stops an instrument being created, rather than surfacing at settlement.
+    uint8 internal constant MAX_FEED_DECIMALS = 18;
     uint256 internal constant MAX_AUTHOR_FEE_BPS = 50; // 0.50%
     uint256 internal constant MAX_OUT_BITS = 64;
     uint256 internal constant MAX_LATCH_BITS = 2048;
@@ -106,6 +70,7 @@ library Instruments {
     ///      Data Streams report, so a series declaring one could never settle normally and would
     ///      always take the fallback. Refusing registration is safer than accepting a trap.
     error DataStreamsNotYetSupported(uint256 index);
+    error FeedDecimalsUnusable(uint256 index, uint256 decimals);
 
     /// @notice The instrument's identity. Two series with the same terms over the same collateral
     ///         are the same series, because a series IS its terms.
@@ -149,6 +114,16 @@ library Instruments {
         return IBeacon(beacon);
     }
 
+    /// @dev Reverts if the feed cannot answer at all, which is the right behaviour at
+    ///      registration: an unusable feed should stop an instrument being created.
+    function _feedDecimals(address feed, uint256 index) private view returns (uint256) {
+        (bool ok, bytes memory ret) = feed.staticcall(abi.encodeCall(IAggregatorV3.decimals, ()));
+        if (!ok) revert BadSource(index);
+        (bool decoded, uint8 dec) = Decode.asUint8(ret);
+        if (!decoded) revert BadSource(index);
+        return dec;
+    }
+
     /// @notice True only if the interpreter behind this beacon can never be replaced.
     /// @dev Both conditions are required. `owner() == 0` alone proves nothing about an unknown
     ///      beacon, which could have any number of other upgrade paths; the code hash is what
@@ -161,8 +136,9 @@ library Instruments {
     function interpreterIsFrozen(IBeacon beacon) internal view returns (bool) {
         if (address(beacon).codehash != AUDITED_BEACON_CODEHASH) return false;
         (bool ok, bytes memory ret) = address(beacon).staticcall(abi.encodeCall(IOwnable.owner, ()));
-        if (!ok || ret.length != 32) return false;
-        return abi.decode(ret, (address)) == address(0);
+        if (!ok) return false;
+        (bool decoded, address owner_) = Decode.asAddress(ret);
+        return decoded && owner_ == address(0);
     }
 
     /// @notice Check an instrument's terms and snapshot its circuit. Reverts on anything
@@ -196,6 +172,14 @@ library Instruments {
                 revert DataStreamsNotYetSupported(i);
             } else {
                 if (s.feed == address(0) || s.feed.code.length == 0 || s.feedId != bytes32(0)) revert BadSource(i);
+                // A feed that reports an absurd number of decimals makes the scaling in
+                // `Observation._scale` a division by an enormous power of ten, or an overflow.
+                // `decimals()` is a uint8, so 200 is a legal answer. Refuse it here, where the
+                // author finds out, rather than at settlement, where a holder does.
+                uint256 dec = _feedDecimals(s.feed, i);
+                if (dec > MAX_FEED_DECIMALS || int256(dec) + s.expo < 0) {
+                    revert FeedDecimalsUnusable(i, dec);
+                }
             }
             declared += s.bits;
         }

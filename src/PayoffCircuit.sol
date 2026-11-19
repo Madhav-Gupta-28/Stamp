@@ -3,6 +3,7 @@ pragma solidity 0.8.28;
 
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 
+import {Decode} from "./Decode.sol";
 import {ITapeOutProcessor} from "./ITapeOut.sol";
 import {Pin} from "./CircuitPin.sol";
 
@@ -94,14 +95,13 @@ library PayoffCircuit {
         );
         if (!ok) return (0, "", Fault.CallFailed);
 
-        // Expect exactly (bytes nextState, bytes outputs), and nothing else.
-        uint256 outWidth = _byteWidth(pin.nOut);
-        uint256 expected = 64 + 32 + _ceil32(stateWidth) + 32 + _ceil32(outWidth);
-        if (ret.length != expected) return (0, "", Fault.BadEncoding);
-
+        // Expect exactly (bytes nextState, bytes outputs), and nothing else. Strictly decoded:
+        // a hostile processor can return the right length with impossible offsets or a lying
+        // length word, and `abi.decode` reverts or over-allocates on those. See Decode.sol.
         bytes memory outputs;
-        (nextState, outputs) = abi.decode(ret, (bytes, bytes));
-        if (nextState.length != stateWidth || outputs.length != outWidth) return (0, "", Fault.BadWidth);
+        bool decoded;
+        (decoded, nextState, outputs) = Decode.asTwoBytes(ret, stateWidth, _byteWidth(pin.nOut));
+        if (!decoded) return (0, "", Fault.BadEncoding);
 
         return (_toUint(outputs, pin.nOut), nextState, Fault.None);
     }
@@ -136,9 +136,9 @@ library PayoffCircuit {
     {
         (bool ok, bytes memory ret) = target.staticcall{gas: DEFAULT_GAS_CAP}(callData);
         if (!ok) return ("", Fault.CallFailed);
-        if (ret.length != 64 + _ceil32(width)) return ("", Fault.BadEncoding);
-        out = abi.decode(ret, (bytes));
-        if (out.length != width) return ("", Fault.BadWidth);
+        bool decoded;
+        (decoded, out) = Decode.asBytes(ret, width);
+        if (!decoded) return ("", Fault.BadEncoding);
     }
 
     /// @dev Outputs are bit-packed LSB-first (TAP-02 section 5), so the byte string is a
@@ -154,9 +154,5 @@ library PayoffCircuit {
 
     function _byteWidth(uint32 bits) private pure returns (uint256) {
         return (uint256(bits) + 7) >> 3;
-    }
-
-    function _ceil32(uint256 n) private pure returns (uint256) {
-        return (n + 31) & ~uint256(31);
     }
 }

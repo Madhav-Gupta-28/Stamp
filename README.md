@@ -34,14 +34,18 @@ people who disagree about a price, and a chip that settles between them.
 | `src/PayoffCircuit.sol` | Reads a numerator under a gas cap with strict decoding, then the conservation envelope: `w = min(num, den)·ONE/den`. | 25 fork tests |
 | `src/Instrument.sol` | The instrument's terms, and the registration rules checked once before any money is in. | 26 fork tests |
 | `src/Observation.sol` | The settler names a round, this checks it: existence, sign, a two-sided window, scaling, clamping, LSB-first packing. Never reverts. | 19 fork tests |
+| `src/Decode.sol` | Strict, non-reverting decoding of returndata from untrusted contracts. `abi.decode` reverts on five shapes a hostile callee can produce; this reports instead. | 19 unit tests |
+| `src/Types.sol` | The data an instrument is made of. | — |
+| `test/unit/` | An audit of the libraries above: hostile returndata, envelope properties over the whole domain, the bit convention in both directions, every pin refusal. | 69 unit tests |
 | `test/fork/Immutability.t.sol` | The chain facts the design rests on, so they cannot rot quietly. | 13 fork tests |
 | `tools/census.py` | All 430 processors: code size, embedded beacon, distinct code prefixes. | 430/430 |
 | `tools/conform.py` | The TAP-02 conformance run, on X Layer, for the first time. | 37/37 |
 
 ```
-forge test --match-path "test/fork/*"
-83 passed, 0 failed          # against real X Layer mainnet state, nothing mocked
+forge test
+152 passed, 0 failed          # against real X Layer mainnet state, nothing mocked
                              # except the tamper cases, which exist to prove the pins fire
+                             # 69 of them are an audit of the libraries: see ARCHITECTURE.md 12.0
 ```
 
 No vault yet, deliberately. These are the parts the whole design rests on, so they

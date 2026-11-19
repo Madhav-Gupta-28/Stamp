@@ -57,7 +57,7 @@ contract CircuitPinForkTest is Test {
     }
 
     /// @notice A processor whose own code changed is refused even if it still answers correctly.
-    function test_intact_falseWhenProcessorCodeChanges() public {
+    function test_intact_falseWhenProcessorCodeChanges() public view {
         Pin memory p = CircuitPin.take(PROCESSOR, BEACON, COMB);
         assertTrue(CircuitPin.intact(p, PROCESSOR, BEACON, COMB), "sanity");
         p.processorHash = keccak256("something else");
@@ -65,7 +65,7 @@ contract CircuitPinForkTest is Test {
     }
 
     /// @notice And so is an interpreter whose code changed at a fixed address.
-    function test_intact_falseWhenInterpreterCodeChanges() public {
+    function test_intact_falseWhenInterpreterCodeChanges() public view {
         Pin memory p = CircuitPin.take(PROCESSOR, BEACON, COMB);
         p.implHash = keccak256("something else");
         assertFalse(CircuitPin.intact(p, PROCESSOR, BEACON, COMB), "interpreter code hash is not checked");

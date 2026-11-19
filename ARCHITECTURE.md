@@ -1115,7 +1115,9 @@ instrument's terms and close to the first real use of the facility on this chain
 
 | Component | Lines (est.) | Owner | What it is |
 | --- | --- | --- | --- |
-| `src/ITapeOut.sol` | 40 | — | The processor and beacon interfaces actually used. Every selector verified on chain. |
+| `src/Types.sol` | 60 | — | The data an instrument is made of, in their own file so `Instrument` and `Observation` do not import each other. |
+| `src/Decode.sol` | 125 | — | Strict, non-reverting decoding of returndata from untrusted contracts. See [§5.8](#58-decode--why-abidecode-is-the-wrong-tool-here). |
+| `src/ITapeOut.sol` | 45 | — | The processor and beacon interfaces actually used. Every selector verified on chain. |
 | `src/CircuitPin.sol` | 140 | — | The registration snapshot of a circuit's whole trust chain, and the `intact()` predicate. Never reverts. |
 | `src/PayoffCircuit.sol` | 170 | — | Gas-capped, strictly-decoded `eval` / `step`, LSB-first bit unpacking, the clamp and the conservation envelope. |
 | `src/Observation.sol` | 185 | — | Turns a declared source into bits: the settler names a round or report, this checks it, scales it, clamps it and packs it. Never reverts. |
@@ -1691,6 +1693,40 @@ wider than its declared width is truncated rather than bleeding into the next
 source's field, and it `require`s that the declared widths sum to `nIn` even
 though registration rule 4 already guarantees it.
 
+### 5.8 `Decode` — why `abi.decode` is the wrong tool here
+
+Every processor, beacon and price feed this protocol reads is code somebody else
+wrote, and three of them are code a **stranger** chose. `abi.decode` is the wrong
+tool for that returndata, for a reason that is easy to miss: it **reverts** rather
+than reporting, and several of the paths that read these contracts are documented
+as returning a fault precisely so a series can fall back instead of being blocked.
+
+`abi.decode` reverts — or worse, attempts an enormous allocation — on all of the
+following, every one of which a hostile callee can produce *while returning
+exactly the expected number of bytes*:
+
+| What the callee returns | What `abi.decode` does |
+| --- | --- |
+| a `bytes` whose head offset does not point at its own length word | reverts |
+| a `bytes` whose length word claims more data than arrived | panics `0x41`, memory allocation |
+| an `address` whose top 12 bytes are not zero | reverts |
+| a `uint8` whose top 248 bits are not zero | reverts |
+
+So `Decode` replaces it everywhere untrusted data is read. Each function returns
+`ok == false` instead; nothing in the library reverts, allocates in proportion to
+an unvalidated length, or reads outside the buffer it was given.
+
+**All five of those were live bugs in this codebase**, found by writing a mock that
+returns raw bytes rather than one that ABI-encodes them, and they are listed in
+[§16.12](#1612-five-ways-a-hostile-contract-could-turn-a-detected-failure-into-a-blocked-one-all-fixed).
+`vm.mockCall` cannot express a hostile return, because it encodes what you give it
+— which is why they survived the first round of tests.
+
+The accepting half of the library is tested against `abi.encode` itself rather than
+against a layout written from memory, because a hand-derived offset in
+`asTwoBytes` was wrong by exactly one word and only a mainnet test caught it
+([§16.13](#1613-the-two-bytes-offset-was-wrong-by-one-word-and-a-unit-test-would-not-have-found-it)).
+
 ---
 
 ## 6. The instrument ABI (L0)
@@ -2263,6 +2299,22 @@ test, the test is missing, not the invariant.
 
 ## 12. Test plan
 
+### 12.0 The audit suite — written before the vault, on purpose
+
+`test/unit/` is 69 tests over the five libraries that already exist, and it was
+written as an audit of them rather than as cover for new work. It is in four parts:
+
+| File | Tests | What it establishes |
+| --- | --- | --- |
+| `Decode.t.sol` | 19 | Agreement with `abi.encode` at every width the protocol meets, refusal of every malformed shape, and `testFuzz_neverReverts` over arbitrary bytes |
+| `Hostile.t.sol` | 16 | A processor, beacon and feed that return **raw** bytes rather than encoded ones. Every reader must answer rather than revert. Also the gas cap, and `beaconFromCode` at its exact length bound |
+| `Envelope.t.sol` | 12 | The conservation envelope as properties over the whole domain: `w <= ONE` for any `uint256` numerator, `senior + junior == collateral` at every weight, monotonicity, and the solvency sum of [§8.2](#82-the-solvency-proof) |
+| `Bits.t.sol` | 9 | The LSB-first convention in both directions, pack/read round-trip, padding bits masked, and two sources at a non-byte-aligned boundary |
+| `Pin.t.sol` | 13 | Every refusal in `take`, every one of the five hashes and four pinout fields in `intact`, and `intact` never reverting |
+
+Coverage of `src/` after it: **100% of lines** in `Decode`, `CircuitPin`,
+`PayoffCircuit` and `Observation`, and 96.97% in `Instrument`.
+
 ### 12.1 Unit — Foundry, both 18- and 6-decimal collateral
 
 | Test | Asserts |
@@ -2659,6 +2711,52 @@ so.
 creation a trade rather than a mint. Notably, the corrected design *contains* the
 old one — `open` then `cancel` is exactly `mint` — so the error cost a day of
 thinking and no code.
+
+### 16.12 Five ways a hostile contract could turn a detected failure into a blocked one. **All fixed.**
+
+The design says repeatedly that a broken trust chain must be *detected and fallen
+back from*, never *blocked on*: `CircuitPin.intact` "never reverts" so a settlement
+path can branch on it, and `PayoffCircuit` and `Observation` return a `Fault` for
+the same reason. Five paths did not actually honour that, and a contract a stranger
+points us at could exploit any of them:
+
+| # | Hostile return | Was | Now |
+| --- | --- | --- | --- |
+| 1 | a beacon answering `implementation()` with a dirty address word | `intact` **reverted** — the worst of the five, because `pinIntact()` is the predicate settlement and the fallback both branch on | `false` |
+| 2 | a processor answering `netlist()` with a valid length but an impossible head offset | `intact` reverted | `false` |
+| 3 | a processor answering `eval()` with a length word claiming `2^255` bytes | `readNumerator` **panicked `0x41`**, memory allocation | `Fault.BadEncoding` |
+| 4 | a processor answering `step()` with transposed offsets | `readNumeratorSequential` reverted | `Fault.BadEncoding` |
+| 5 | a feed answering `decimals()` with `200` — a legal `uint8` | `_scale` computed `10 ** 200` and **panicked on overflow** | `Fault.BadDecimals`, and refused at registration |
+
+Two smaller ones from the same sweep: `Observation.pack` validated its shape
+*after* writing bits, so a mismatched instrument produced an array out-of-bounds
+panic instead of a clean refusal; and `pack` did not check that it had one value
+per source.
+
+**Why the first round of tests missed all of them.** Every mock was built with
+`vm.mockCall`, which ABI-*encodes* whatever you hand it, so it can only produce
+well-formed returns. `test/unit/Hostile.t.sol` uses a contract that returns raw
+bytes from a `fallback`, and every one of the five failed on the first run. The
+lesson is narrow and worth keeping: **a mock that cannot be malformed cannot test a
+decoder.**
+
+### 16.13 The two-bytes offset was wrong by one word, and a unit test would not have found it
+
+While fixing the above, `Decode.asTwoBytes` was given a hand-derived ABI layout in
+which the second `bytes`'s head offset was `96 + ceil32(w0)` instead of
+`128 + ceil32(w0)` — off by exactly one word. Every hostile *rejection* test still
+passed, because a wrong decoder rejects malformed input just as happily as a right
+one. What caught it was `test_readNumeratorSequential_onRealLatchedCircuit`, which
+runs `step` against Cerebr circuit #14 on mainnet and started reporting
+`BadEncoding` for a perfectly good answer.
+
+Two things changed as a result. `Decode`'s accepting half is now tested against
+`abi.encode` itself over fuzzed widths, rather than against a layout written from
+memory; and `test_asTwoBytes_theRealStepLayout` pins the exact 192-byte shape the
+TapeOut processor returns, with the offsets written out, as a regression.
+
+The general point: **a decoder needs tests that it accepts, not only tests that it
+refuses**, and the accepting tests have to come from an independent encoder.
 
 ### 16.11 "A Data Streams report must be timestamped at or after `observeAt`." **Changed to a two-sided window.**
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
+import {Decode} from "./Decode.sol";
 import {ITapeOutProcessor, IBeacon} from "./ITapeOut.sol";
 
 /// @notice Everything about a circuit that must not change between registration and settlement.
@@ -99,27 +100,50 @@ library CircuitPin {
         view
         returns (bool)
     {
-        // Code hashes first: they are three cold account reads and no call, and they catch the
-        // cases where a call would answer with something plausible.
+        // Code hashes first: three cold account reads and no call, and they catch the cases
+        // where a call would answer with something plausible.
         if (address(processor).codehash != pin.processorHash) return false;
         if (address(beacon).codehash != pin.beaconHash) return false;
         if (pin.implementation.codehash != pin.implHash) return false;
 
-        (bool okImpl, bytes memory implRet) = address(beacon).staticcall(abi.encodeCall(IBeacon.implementation, ()));
-        if (!okImpl || implRet.length != 32) return false;
-        if (abi.decode(implRet, (address)) != pin.implementation) return false;
+        // Every decode below is strict and non-reverting. A hostile beacon or processor can
+        // return the right number of bytes with a dirty address word, an impossible offset or a
+        // lying length, and `abi.decode` reverts or over-allocates on all three -- which would
+        // turn a broken pin into a blocked settlement instead of a detected one. See Decode.sol.
+        if (!_implementationUnchanged(pin, beacon)) return false;
+        if (!_netlistUnchanged(pin, processor, circuitId)) return false;
+        return _pinoutUnchanged(pin, processor, circuitId);
+    }
 
-        (bool okNl, bytes memory nlRet) =
+    function _implementationUnchanged(Pin memory pin, IBeacon beacon) private view returns (bool) {
+        (bool ok, bytes memory ret) = address(beacon).staticcall(abi.encodeCall(IBeacon.implementation, ()));
+        if (!ok) return false;
+        (bool decoded, address impl) = Decode.asAddress(ret);
+        return decoded && impl == pin.implementation;
+    }
+
+    function _netlistUnchanged(Pin memory pin, ITapeOutProcessor processor, uint256 circuitId)
+        private
+        view
+        returns (bool)
+    {
+        (bool ok, bytes memory ret) =
             address(processor).staticcall(abi.encodeCall(ITapeOutProcessor.netlist, (circuitId)));
-        if (!okNl || nlRet.length < 64) return false;
-        if (keccak256(abi.decode(nlRet, (bytes))) != pin.netlistHash) return false;
+        if (!ok) return false;
+        (bool decoded, bytes32 h,) = Decode.asBytesHash(ret);
+        return decoded && h == pin.netlistHash;
+    }
 
-        (bool okInfo, bytes memory infoRet) =
+    function _pinoutUnchanged(Pin memory pin, ITapeOutProcessor processor, uint256 circuitId)
+        private
+        view
+        returns (bool)
+    {
+        (bool ok, bytes memory ret) =
             address(processor).staticcall(abi.encodeCall(ITapeOutProcessor.circuitInfo, (circuitId)));
-        if (!okInfo || infoRet.length != 128) return false;
-        (uint256 nIn, uint256 nOut, uint256 nLatch, uint256 nGates) =
-            abi.decode(infoRet, (uint256, uint256, uint256, uint256));
-
-        return nIn == pin.nIn && nOut == pin.nOut && nLatch == pin.nLatch && nGates == pin.nGates;
+        if (!ok) return false;
+        (bool decoded, uint256[5] memory w) = Decode.asWords(ret, 4);
+        if (!decoded) return false;
+        return w[0] == pin.nIn && w[1] == pin.nOut && w[2] == pin.nLatch && w[3] == pin.nGates;
     }
 }

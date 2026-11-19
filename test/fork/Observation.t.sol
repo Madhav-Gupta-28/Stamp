@@ -4,7 +4,7 @@ pragma solidity 0.8.28;
 import {Test} from "forge-std/Test.sol";
 
 import {Observation, IAggregatorV3} from "../../src/Observation.sol";
-import {Source, SourceKind} from "../../src/Instrument.sol";
+import {Source, SourceKind} from "../../src/Types.sol";
 
 /// @dev `Observation` is a library, so a revert inside it happens at the test's own call depth
 ///      and `vm.expectRevert` cannot see it. One external frame fixes that.
