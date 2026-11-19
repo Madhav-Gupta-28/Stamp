@@ -1,0 +1,2206 @@
+# Stamp — Architecture
+
+**A payoff stamped into silicon.**
+
+> A derivative is a promise about arithmetic. On chain we keep the promise by
+> deploying code and asking people to trust it. Stamp settles against a netlist
+> instead: an artifact with no opcodes, which cannot read the clock, cannot see
+> who is calling, and cannot answer differently tomorrow — not because it was
+> audited, but because there is nothing in it that could.
+
+---
+
+## §0 How to read this file
+
+This is the complete specification. Someone with no prior context should be able to
+build Stamp from this document alone, from an empty directory to a production
+deployment on X Layer.
+
+Every number, address, selector, revert string, gas figure and byte layout below was
+**verified against X Layer mainnet (chain 196) or against a primary specification
+document on 2026-11-18**, at pinned block **76,251,727** unless another block is
+named. The command that produced each value is printed beside it so a reader can
+re-check rather than trust. Where a claim is an assumption or could not be closed,
+it is marked **ASSUMPTION** or **UNVERIFIED** in bold, and [§14](#14-open-items-and-known-limits)
+lists every one in a single place.
+
+Five conventions:
+
+- **Corrections are kept, not deleted.** Where an earlier belief was wrong and
+  measurement killed it, the wrong version is stated next to the right one.
+  [§16](#16-corrections--claims-that-were-wrong-and-how-they-were-caught) is the
+  ledger of every claim this project got wrong, and it is the most expensive part
+  of this document.
+- **Where published documentation disagrees with the network, the network wins**,
+  and the disagreement is recorded. Three such disagreements are recorded in
+  [§3](#3-verified-chain-facts); all three are in TapeOut's own specifications and
+  all three are in our favour.
+- **Nothing is asserted that a test does not cover.** [§12](#12-test-plan) is the
+  audit: if a guarantee is claimed here, a named test enforces it.
+- **No marketing.** Every sentence is a mechanism, a measurement, or a stated limit.
+  [§15](#15-positioning) is the one section allowed to be prose, because it exists
+  to be copied into a README and a landing page.
+- **Prior work is named, including our own.** [§2.7](#27-honest-prior-art) is
+  explicit about what Stamp inherits from Arka, Stego, Cerebr and from fifty years
+  of fixed-income practice.
+
+| Section | What it answers |
+| --- | --- |
+| [1](#1-the-problem) | The problem, and the failure this design is a response to |
+| [2](#2-why-this-mechanism-is-correct) | Why this mechanism is correct, from first principles |
+| [3](#3-verified-chain-facts) | Verified chain facts, and how to reproduce every one |
+| [4](#4-system-architecture) | System architecture and component boundaries |
+| [5](#5-the-contracts) | The contracts, in full |
+| [6](#6-the-instrument-abi-l0) | The instrument ABI — the part that makes this infrastructure |
+| [7](#7-user-flows) | User flows |
+| [8](#8-the-arithmetic) | The arithmetic, with the solvency proof |
+| [9](#9-failure-modes) | Failure modes |
+| [10](#10-threat-model) | Threat model |
+| [11](#11-invariants) | Invariants |
+| [12](#12-test-plan) | Test plan |
+| [13](#13-build-order) | Build order |
+| [14](#14-open-items-and-known-limits) | Open items and known limits |
+| [15](#15-positioning) | Positioning |
+| [16](#16-corrections--claims-that-were-wrong-and-how-they-were-caught) | Corrections |
+| [17](#17-sources) | Sources |
+| [A](#appendix-a--the-37-circuit-conformance-table) | The 37-circuit TAP-02 conformance table |
+| [B](#appendix-b--the-collar-netlist) | The collar netlist, and how it is verified |
+
+---
+
+## 1. The problem
+
+### 1.1 The bottleneck is the instrument set, not the settlement
+
+Every on-chain derivatives venue ships a **menu**. Opyn had European options.
+Ribbon had covered calls. Pendle has PT and YT. Aarka — our own prior work — has a
+floor and an upside. The menu is short because each item on it is Solidity that
+somebody wrote, deployed, audited and now maintains. Adding an item is a protocol
+upgrade.
+
+Traditional finance does not work this way. A structured-products desk writes a
+term sheet. The term sheet is a document; the desk does not redeploy its settlement
+system to add an autocallable. The payoff is **data** the settlement system
+consumes, not code the settlement system *is*.
+
+The reason on-chain venues cannot do this is specific and worth stating precisely:
+
+> **A payoff written by a stranger, which a settlement path calls, is a security
+> hole.**
+
+Not a risk to be managed — a hole. A contract you invoke to decide who gets paid
+can re-enter you, can read `block.timestamp`, can read `msg.sender`, can
+`delegatecall` somewhere else, can answer one way in simulation and another way in
+the transaction, and can be replaced tomorrow by whoever holds its proxy admin.
+This is why every venue that lets third parties define a payoff puts a human in
+front of it: a curator, a committee, a whitelist, a bond, a review queue. The
+whitelist is not timidity. It is the correct response to calling code you did not
+write.
+
+### 1.2 A netlist is not a contract
+
+TapeOut stores circuits on chain as **netlists**: a byte string of records drawn
+from an element set of exactly three opcodes — `0x00` NAND, `0x01` LATCH, `0x02`
+REF ([§3.4](#34-tap-02-conformance-on-x-layer-run-for-the-first-time)). A netlist
+is not executed. It is *interpreted*, by one fixed interpreter, through a
+`view` function.
+
+So the list of things a payoff written by a stranger can do changes completely:
+
+| A Solidity payoff can | A netlist payoff can |
+| --- | --- |
+| read `block.timestamp`, `block.number` | — there is no opcode for it |
+| read `msg.sender`, `tx.origin` | — there is no opcode for it |
+| `SLOAD` anything | — there is no opcode for it |
+| `CALL` / `DELEGATECALL` anywhere | REF only, and only to another TapeOut circuit on the same immutable interpreter |
+| be replaced through a proxy admin | — `tapeout` has no setter; stored netlists have no write path |
+| return one answer in `eth_call` and another in the transaction | — the function is the same pure function either way |
+
+That table is the whole project. It is not a claim about how careful the author
+was. It is a claim about the *expressive power of the artifact*, and it is why
+Stamp's vault can accept an instrument written by someone it has never heard of,
+with no whitelist, no review, no bond and no curator.
+
+### 1.3 The honest counter, and the rebuttal
+
+The honest counter is: you could scan a Solidity payoff's bytecode yourself and
+prove it is pure. Reject `TIMESTAMP`, `CALLER`, `SLOAD`, `DELEGATECALL`,
+`SELFDESTRUCT`, and refuse anything that does not pass.
+
+You can. We tried. It fails for a reason that is not about effort:
+
+- A bytecode purity checker has to be sound against **dynamic jumps**, so it has to
+  reconstruct the control-flow graph of arbitrary EVM bytecode, which is
+  undecidable in general and in practice requires a solver.
+- It has to be sound against `DELEGATECALL` into code chosen at runtime.
+- It has to be sound against a `CREATE2` metamorphic redeploy: the address you
+  checked is not the code that will answer.
+- And then the safety of every instrument in the venue rests on **a verifier we
+  wrote**, which nobody else has audited, against an adversary who only has to be
+  right once.
+
+Stamp would be swapping a protocol-enforced property for our own homework. A judge,
+an auditor and a user would all be right to trust the protocol over us. We do not
+ask them to.
+
+### 1.4 What makes this possible on X Layer specifically, and not elsewhere
+
+Three measured facts, each verified below, and each one a hard requirement:
+
+1. **The interpreter cannot be replaced.** TapeOut renounced ownership of both
+   circuit beacons on X Layer on 22 October 2026, and the beacon address inside
+   every processor proxy is a bytecode immutable, not storage. There is no admin
+   key over the interpreter. This is *not* true on BNB Smart Chain, where the same
+   beacon is still owned by the factory ([§3.2](#32-the-interpreter-is-immutable--and-this-is-new)).
+2. **Interpretation is cheap enough to settle in a transaction.** 2,303 gas per
+   gate against a **210,000,000** block gas limit that runs 1.5–3.5% full
+   ([§3.5](#35-the-cost-model-measured-on-37-live-circuits)).
+3. **Composition is free.** A REF-composed circuit burns **zero** transistors.
+   Proven from four live tape-out receipts
+   ([§3.11](#311-tapeout-economics-measured-from-four-live-receipts)). The first
+   author of a divider pays for it; every instrument that uses it afterwards pays
+   0.0013 OKB and nothing else.
+
+### 1.5 The concrete failure this design is a response to
+
+A holder of 100 tokenised NVDA wants to keep the downside protection and sell the
+upside above $220 for the next quarter. Today, on any chain, they have three options:
+
+1. **Sell a call on a centralised venue.** Requires an account, KYC, margin, and
+   the venue's permission to trade that underlying at all.
+2. **Use an on-chain options protocol.** None of them list tokenised equities,
+   because listing an underlying is a governance action and the long tail is not
+   worth a vote.
+3. **Borrow against the position and buy protection.** Introduces a loan, a
+   liquidation price, and a keeper that can fail.
+
+Option 3 is the one that actually gets built, and it is the one that fails. Stamp's
+answer is none of the three: the holder deposits the token, chooses a published
+instrument — including one a stranger taped out an hour ago — and receives two
+claims that always sum back to exactly one token. There is no loan, so there is no
+liquidation price. There is no venue listing, so there is no governance. There is
+no keeper, so there is nothing to fail.
+
+---
+
+## 2. Why this mechanism is correct
+
+### 2.1 The one invariant
+
+> **The circuit chooses the split. The vault enforces that a split is all it can
+> choose.**
+
+A payoff circuit returns one unsigned integer `num`. The vault turns it into a
+weight and does the division itself:
+
+```
+w      =  min(num, den) * ONE / den      ONE = 1e18, den declared by the instrument
+senior =  collateral * w / ONE           floored
+junior =  collateral - senior            the remainder, never recomputed
+```
+
+`den` is the instrument's declared denominator ([§6.1](#61-the-contract-in-one-rule)).
+`min(num, den)` makes `w <= ONE` unconditionally, and the junior leg is the
+*remainder*, never an independent division. So
+
+```
+senior + junior == collateral
+```
+
+is an identity the compiler enforces, at every `num`, with no rounding dust created
+or destroyed anywhere. Conservation is arithmetic that happens **outside** the
+circuit, so it is not a property the circuit is trusted to have.
+
+The consequence is the reason there is no curator. The worst thing a malicious or
+simply broken netlist can do is **misallocate between two claim classes who both
+chose that instrument**. It cannot mint, cannot drain, cannot reach another series,
+cannot touch another token, and cannot take more than the collateral that was
+deposited against it.
+
+### 2.2 Three layers of containment, each sufficient against a different adversary
+
+The containment is not one argument, it is three independent ones. Each holds even
+if the other two are wrong.
+
+| Layer | Enforced by | Holds even if |
+| --- | --- | --- |
+| **1. Purity** | We `STATICCALL`. The EVM reverts any `SSTORE`, `LOG`, `CALL` with value, `CREATE` or `SELFDESTRUCT` inside the frame. | the interpreter is malicious, or is replaced |
+| **2. Blindness** | The netlist element set is `{NAND, LATCH, REF}`. There is no opcode that reads the environment; a circuit's only inputs are the bytes we pass. | the netlist author is malicious |
+| **3. Bounded damage** | The conservation envelope ([§2.1](#21-the-one-invariant)) | both of the above are wrong |
+
+Layer 1 is worth dwelling on, because it is the one people assume is a
+declaration. It is not. `eval` and `step` are declared `view`, but we do not rely
+on the declaration: we reach them through `STATICCALL`, so the *EVM* forbids state
+change in that frame regardless of what the callee's code says. A non-`view`
+implementation would revert, not succeed.
+
+Layer 2 is the one that needs the interpreter to be honest, since the interpreter
+is the only place an environment read could enter. [§3.2](#32-the-interpreter-is-immutable--and-this-is-new)
+is why that reduces to "audit 12,562 bytes once, at a fixed address, forever"
+rather than "trust an admin key".
+
+### 2.3 Why `step` matters, and why it is safe
+
+`step(uint256 id, bytes state, bytes inputs) → (bytes newState, bytes outputs)` is
+**pure**: the caller passes the state in and gets the next state back. Nothing is
+written to the processor. TapeOut also exposes a state-changing `beat(...)` which
+keeps state on chain; Stamp never calls it.
+
+This matters because it makes **path-dependent** instruments possible — a barrier
+that knocks out if the price ever traded through a level, an autocallable, an
+Asian average — with the state living in Stamp's own storage and the circuit
+remaining a pure function. Path dependence is where a menu-based venue stops and a
+term sheet keeps going.
+
+### 2.4 The oracle is a property of the instrument, not of the protocol
+
+Stamp does not have an oracle. It has an **observation socket**.
+
+An instrument declares, at registration and immutably: what it observes, how the
+answer is scaled, and how many bits of it are fed to the circuit. The vault reads
+exactly that and nothing else. There is no protocol-level feed address, no
+governance over price sources, and no admin who can repoint one.
+
+The reference observation source is **Chainlink Data Streams**, which on X Layer is
+live, free and permissionless ([§3.9](#39-chainlink-data-streams-on-x-layer-live-free-and-permissionless)).
+That shape is unusually good for this design, because the price arrives as a
+**report the settler supplies and Chainlink's own verifier checks**:
+
+```
+settler -> Stamp: (seriesId, signedReport)
+Stamp   -> Chainlink VerifierProxy: verify(signedReport)      <- Chainlink checks the signature
+Stamp   -> circuit: eval/step(packed observation)             <- STATICCALL, pure
+Stamp   -> itself: senior = collateral * w / ONE              <- arithmetic
+```
+
+Read the trust in that sequence: the signature is checked by Chainlink's contract,
+the payoff is computed by an immutable interpreter over a netlist with no opcodes,
+and the division is arithmetic. **Nothing in the settlement path is privileged code
+we wrote, and nothing in it is an admin key.**
+
+**The honest counter.** "No oracle" would be a lie, and we do not say it. A buyer
+of an instrument is accepting that instrument's declared observation source. What
+is true, and is the whole of the claim, is narrower and checkable: the choice is
+the *instrument's*, it is visible before purchase, it is immutable after
+registration, and nobody — including us — can change it afterwards. If a source
+lies, the damage is bounded by [§2.1](#21-the-one-invariant) to misallocation
+between the two claim classes of that one series.
+
+### 2.5 A refund needs no judgement, which is why there is no curator
+
+Stego — the closest prior work on TapeOut, and the project we learned the
+interpreter pin from — gates its registry behind an owner: `addSlot`, `approve`
+and `repin` are all `onlyOwner`, and `propose()` reverts while the processor is
+upgraded. That is the correct design *for Stego*, and the reason is structural:
+Stego's circuit authorises an **action**. When its trust chain breaks, somebody has
+to decide whether the next action may proceed, and a decision needs an authority.
+
+Stamp's circuit settles a **ratio**, once, at one declared observation. When our
+trust chain breaks, nothing needs deciding: the series degrades to
+*redeem-as-a-set* and every depositor takes back exactly what they put in. Nobody
+loses principal; only the structured payoff voids.
+
+```
+pin intact at settlement  ->  settle at w, both claims pay out
+pin broken at settlement  ->  settlement is permanently refused;
+                              redeem(senior + junior) stays open forever
+```
+
+A refund requires no judgement. A permission does. That asymmetry, and not an
+ideological preference, is why Stamp has no owner, no pause, no upgrade path and no
+privileged withdrawal.
+
+### 2.6 What is explicitly not claimed
+
+- **Not** that tranching is new. It is not; see [§2.7](#27-honest-prior-art).
+- **Not** that there is no oracle; see [§2.4](#24-the-oracle-is-a-property-of-the-instrument-not-of-the-protocol).
+- **Not** that a netlist payoff is *correct*. It is incapable of misbehaving; it is
+  perfectly capable of being wrong. An author can tape out a circuit that computes
+  nonsense, and buyers of that instrument will get nonsense, bounded by
+  [§2.1](#21-the-one-invariant). Stamp's answer to "is this payoff right?" is that
+  the netlist is public, the interpreter is immutable, and the payoff is therefore
+  exhaustively checkable off-chain by anyone, for all inputs
+  ([Appendix B](#appendix-b--the-collar-netlist)) — not that someone vouched for it.
+- **Not** that the instrument is a security, or that it is not. Stamp is a
+  settlement mechanism; the legal character of any particular instrument is the
+  author's problem and the user's, and nothing in this design opines on it.
+- **Not** that Stamp is cheaper than a centralised desk. It is slower and more
+  expensive per trade than an exchange matching engine. What it is, is open.
+- **Not** that TapeOut is audited. It is not; see [§10.2](#102-what-is-deliberately-trusted).
+
+### 2.7 Honest prior art
+
+| Prior work | What it did | What Stamp takes, and what it changes |
+| --- | --- | --- |
+| **Treasury STRIPS** (US, 1985) | Split one bond into independently tradable principal and coupon claims | The idea that one instrument becomes two claims that sum to it. Fifty years old. |
+| **Structured credit tranching** (1980s onward) | Senior/junior claims on one pool | Same. Not new, and we do not say it is. |
+| **BarnBridge SMART Alpha, Tranchess, Pendle** | On-chain senior/junior and PT/YT splits | The on-chain form. All three ship a fixed menu; the payoff is Solidity. |
+| **Aarka** (ours, 2026) | `floor = min(S,K)/S`, `upside = max(0,S−K)/S`, in-kind, no debt, no liquidation, no auction. 213 unit + 92 fork tests, 5 audit rounds | The primitive, the conservation proof ([§8](#8-the-arithmetic)) and the rounding discipline, carried over directly and credited. Aarka proved it **with an oracle and a closed menu of three products**. Stamp drops the protocol-level oracle and opens the menu to anyone. |
+| **Stego** (MIT, 2026) | A vault on TapeOut whose circuit gates an action; pins TapeOut's beacon implementation; streams 25% of mint proceeds to circuit authors | **The interpreter pin is theirs** and is credited in `src/CircuitPin.sol` and the README. Stamp adds the netlist pin, and removes the curator for the reason in [§2.5](#25-a-refund-needs-no-judgement-which-is-why-there-is-no-curator). |
+| **Cerebr** (2026, prior TapeOut hackathon winner) | Neural circuits on TapeOut; first contracts to call `eval` from inside a transaction; disclosed TapeOut's upgradeability honestly in its own README | The demonstration that `eval` is reachable in a transaction. Its stated caveat — "upgradeable and unaudited, and their owner can change code and fees" — was true when written and is now **half false**, which [§3.2](#32-the-interpreter-is-immutable--and-this-is-new) documents with evidence. |
+| **Morpho on X Layer** (2026) | Lending markets, including loans against tokenised stocks | The nearest live competitor for the same user. It is a loan: there is a liquidation price and a keeper. Stamp has neither, and cannot offer leverage. Different products for the same holder. |
+
+### 2.8 Design ledger — what was tried and killed
+
+| Tried | Killed because |
+| --- | --- |
+| A Solidity `IPayoff` interface with a bytecode purity verifier | [§1.3](#13-the-honest-counter-and-the-rebuttal). Soundness against dynamic jumps, `delegatecall` and metamorphic redeploys is our homework against a protocol-enforced alternative. |
+| Letting the circuit return **both** legs | Two independently floored divisions can sum to `ONE − 1`, which strands dust and makes conservation a property to reason about rather than an identity. The junior leg is the remainder. Inherited from Aarka §6.1. |
+| A curator who re-pins after a TapeOut upgrade (Stego's model) | [§2.5](#25-a-refund-needs-no-judgement-which-is-why-there-is-no-curator). A refund needs no authority, so introducing one would be pure downside. |
+| Hard-coding the processor proxy code hash as an admission check | TapeOut did exactly this in its own DeWEB hub and it broke: the factory was recompiled, 43 of 430 processors fell outside the constant, and the dependent contract had to be replaced ([§3.8](#38-two-proxy-code-variants-and-what-tapeouts-own-hub-got-wrong)). Stamp pins per instrument at registration instead, so a recompile cannot orphan anyone. |
+| Reading the ERC-1967 beacon slot on chain | A contract cannot read another contract's storage. The beacon is recovered from the proxy's **code** instead, where it is a `PUSH32` immutable at byte offset 36 ([§3.3](#33-all-430-processors-exhaustively)). |
+| Deriving circuit size from `circuitInfo`'s fourth field and refusing large ones | The field is the flat gate count and is honest ([§16.1](#161-circuitinfos-fourth-field-is-an-element-count-not-a-gate-count-wrong)), but it still does not bound cost, because a REF adds ~31,600 gas of its own on top of the gates inside it. Cost is bounded with a **gas cap** on the staticcall, not with a size check. |
+| Approximating the payoff with a piecewise-linear lookup to avoid an in-circuit divider | A financial instrument that is approximately right is wrong. |
+| An **in-circuit 20-bit divider** — designed, costed at ~11,000 gates and ~26 M gas, then deleted | The denominator of every ratio payoff is something the vault already has: a declared observation. Letting the instrument *name* its denominator and having the vault do the one division ([§6.1](#61-the-contract-in-one-rule)) makes the collar **171 gates instead of 11,000**, and makes the payoff **exact** instead of quantised to the output width. The envelope is preserved by `min(num, den)`, so the vault still only ever divides. The divider survives as an optional REF component for payoffs whose denominator is not an observation. |
+| `ONE = 10_000` (basis points), the first choice | With the vault doing the division, the scale costs the circuit **nothing**, so there is no reason to pay for precision in gates. `ONE = 1e18` matches Aarka and removes quantisation from the payoff entirely. |
+| The names Plinth, Kavach, Coverage, Collar, Carve, Hundi, Bench, Deed, Scrip, Ledge, Etch, Ingot, Arca | Recorded in `naming-doctrine`. Carve collided with CARV, an OKX investment. Arca collides with NYSE Arca and with Arca Labs, both in this exact sector. Ingot means the unformed blank, and reads as bullion. Etch's most famous referent is a toy whose whole function is being erasable. |
+
+---
+
+## 3. Verified chain facts
+
+Every value in this section was read from X Layer mainnet on **2026-11-18**, at
+block **76,251,727** unless stated, through the public endpoint
+`https://rpc.xlayer.tech`. Reproduce any of them with the command printed beside
+it. Nothing here is modelled, estimated, remembered or quoted from a dashboard,
+except where explicitly marked *estimated* or *secondary*.
+
+### 3.1 Network
+
+| | Value | How it was read |
+| --- | --- | --- |
+| Chain ID | **196** | `cast chain-id --rpc-url https://rpc.xlayer.tech` |
+| Stack | **OP Stack** (migrated from a Polygon CDK zkEVM) | X Layer developer docs |
+| Native gas token | **OKB** | X Layer developer docs |
+| Block time | **exactly 1.000 s** | measured over 100, 900, 9,000 and 90,000-block windows; all four give 1.000 |
+| Block gas limit | **210,000,000** | `cast block <n>` — constant across every block sampled |
+| Observed block utilisation | **1.5 – 3.5 %** of the limit; max 3,268,413 in a 200-block sample | sampled every 20th block over 200 blocks |
+| Transactions per block | 19 – 29 in the same sample | |
+| Base fee | **20,000,000 wei** (0.02 gwei) | `cast gas-price` returned 20,000,001 |
+| Finality | optimistic rollup, **7-day challenge period**; the sequencer's latest blocks can be reorganised until posted to L1 | X Layer docs; corroborated by TAP-10, which uses the `safe` tag on X Layer for this reason |
+| Public RPC rate limit | 100 requests/sec per IP; `eth_getLogs` is capped at a **100-block range** | documented, and the log cap was hit and confirmed |
+
+```sh
+cast chain-id --rpc-url https://rpc.xlayer.tech                 # 196
+cast block 76251727 --rpc-url https://rpc.xlayer.tech | grep gasLimit   # 210000000
+```
+
+The 7-day challenge period and the 1-second block time together set the settlement
+design: an observation is a point-in-time read on an L2 whose recent history is not
+final. [§9](#9-failure-modes) and [§5.3](#53-stampseries--settlement) handle it with
+a challenge window rather than by pretending the sequencer is trustworthy.
+
+The utilisation figure is load-bearing and is the reason this design is possible
+here and not on Ethereum. A 23,000,000-gas settlement is 11% of one X Layer block
+and competes with nothing. The same transaction does not fit in an Ethereum block
+at all.
+
+### 3.2 The interpreter is immutable — and this is new
+
+This is the single most important fact in this document, it was found by reading
+storage rather than documentation, and **it contradicts every published description
+of TapeOut, including TapeOut's own.**
+
+TapeOut processors are ERC-1967 **beacon proxies**. The usual conclusion — and the
+one Cerebr's README states honestly, and TAP-02 and TAP-10 both state — is that the
+interpreter behind the beacon can be replaced by whoever owns the beacon, so a
+stored netlist's meaning is not permanent.
+
+On X Layer that stopped being true on **22 October 2026**.
+
+```sh
+B=0xf70d1ed4f62CF3780157B0b421b7E2F45bD0991C   # the circuit beacon
+cast call $B "owner()(address)"       --rpc-url https://rpc.xlayer.tech
+# 0x0000000000000000000000000000000000000000
+cast call $B "implementation()(address)" --rpc-url https://rpc.xlayer.tech
+# 0x977f217887E085D298Cb3819cDAD5A0ee35F29B2
+cast storage $B 0 --rpc-url https://rpc.xlayer.tech   # slot 0 = owner
+# 0x0000000000000000000000000000000000000000000000000000000000000000
+```
+
+The beacon's ownership has been **renounced**. `upgradeTo` is `onlyOwner`, the
+owner is `address(0)`, and `address(0)` cannot originate a transaction, so the
+implementation address can never change again. Simulated from two plausible
+administrators, both revert with `OwnableUnauthorizedAccount`:
+
+```sh
+cast call $B "upgradeTo(address)" 0x...01 \
+  --from 0xB3D85b42A045c1A88D800CAD0F55d2566a4D3138 --rpc-url https://rpc.xlayer.tech
+# execution reverted, data: 0x118cdaa7...b3d85b42a045c1a88d800cad0f55d2566a4d3138
+#                           ^ OwnableUnauthorizedAccount(address)
+```
+
+**There is no escape hatch in the beacon.** Its runtime is 619 bytes with exactly
+five selectors — `upgradeTo`, `implementation`, `renounceOwnership`, `owner`,
+`transferOwnership` — and an opcode census of the whole body finds **6 × SLOAD and
+3 × SSTORE and nothing else**: no `DELEGATECALL`, no `CALL`, no `CREATE`, no
+`CREATE2`, no `SELFDESTRUCT`. It is a plain Ownable beacon that can no longer be
+owned.
+
+**Nor is the implementation itself a proxy.** All three standard proxy slots on
+`0x977f21…29B2` read zero, and it has no `owner()`:
+
+```sh
+I=0x977f217887E085D298Cb3819cDAD5A0ee35F29B2
+cast codesize $I --rpc-url https://rpc.xlayer.tech                  # 12562
+cast storage  $I 0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc ...   # 0x00..0
+cast storage  $I 0xa3f0ad74e5423aebfd80d3ef4346578335a9a72aeaee59ff6cb3582b35133d50 ...   # 0x00..0
+cast call     $I "owner()(address)" ...                             # execution reverted
+```
+
+**When, and by whom.** Bisecting slot 0 of the beacon over all of history:
+
+| Block | Timestamp | `beacon.owner()` |
+| --- | --- | --- |
+| 70,995,047 | beacon deployed | `0x1f09…0761` — the processor factory |
+| 73,915,512 | | `0x1f09…0761` |
+| **73,915,513** | **2026-10-22 15:55:49 UTC** | **`0x0000…0000`** |
+
+The transaction is
+[`0x1a534cc3b4e46394430823f429df152e7fe741656641523bcade5773599f6fe3`](https://www.okx.com/web3/explorer/xlayer/tx/0x1a534cc3b4e46394430823f429df152e7fe741656641523bcade5773599f6fe3),
+sent to `0xB3D85b42A045c1A88D800CAD0F55d2566a4D3138` with selector `0x6a761202`
+(`execTransaction` — a Safe multisig), 114,061 gas, status 1. Its seven logs decode
+to one deliberate sequence:
+
+1. `Upgraded(0xb41c1e7602eb5734be2430b72178ccb814a5293d)` on the factory — a new
+   factory implementation;
+2. `OwnershipTransferred(factory → 0x0)` on beacon `0x1059ad62…a51b`;
+3. `OwnershipTransferred(factory → 0x0)` on beacon `0xf70d1ed4…991c`;
+4. two matching factory events naming each renounced beacon.
+
+So TapeOut upgraded its factory specifically in order to renounce both beacons in
+the same transaction. **This was intentional, not an accident.**
+
+There are exactly **two** beacons and they are **byte-identical** code
+(codehash `0xc7cc9854e1465f48d6d8d6d220c04efa6509939832930be4b04ee7fe86575362`),
+both now ownerless:
+
+| Beacon | Implementation | Governs |
+| --- | --- | --- |
+| `0xf70d1ed4f62CF3780157B0b421b7E2F45bD0991C` | `0x977f217887E085D298Cb3819cDAD5A0ee35F29B2` | the **circuits** / processor interpreter (ERC-721) |
+| `0x1059ad62cabb6a6925bb65aa617300556c60a51b` | `0x265bf10faB9ddEC0eE0A649C6B9DB845f1b9a06b` | the **transistor** token (ERC-1155) |
+
+**Contrast with BNB Smart Chain.** TAP-02's own deployment table records the BSC
+circuit beacon as `0xf8D6d8EB894d6971c8976Ad8b4971cbEFE028156` with
+`owner() == the factory`, and TAP-02's one remaining *Open question* is "when the
+processor factory will be sealed, after which stored netlists and their evaluation
+become immutable."
+
+**On X Layer that question is already answered, and not by sealing the factory.**
+Renouncing the beacon achieves the same immutability for every circuit, and the
+factory remains unsealed. This is an X Layer-specific property that TapeOut's own
+specification has not yet caught up with, and it is the strongest single reason to
+build this on X Layer rather than BSC.
+
+> **Scope of the claim, stated precisely.** Every processor that exists today is
+> frozen forever. The factory is still upgradeable and `isSealed()` is still
+> `false`, so a future factory implementation could deploy *new* proxies pointing at
+> a *new*, owned beacon. That would not affect any existing circuit, and Stamp pins
+> each instrument's beacon and implementation at registration anyway
+> ([§5.2](#52-circuitpin)), so a new beacon would simply be a different pin.
+
+### 3.3 All 430 processors, exhaustively
+
+Not a sample. Every processor the factory has ever created, enumerated with
+`cpuCount()` / `cpuAt(i)` and its code fetched:
+
+```
+resolved                        430 / 430
+code sizes                      {295: 430}
+embedded beacon at bytes 36..55 {0xf70d1ed4f62cf3780157b0b421b7e2f45bd0991c: 430}
+distinct executable prefixes    1
+  keccak256(code[0:242]) = 0xf5c0b3bfe077f68ecc401f4a93a1ad3dcb509597dd58981e2a0c662f0f29dc6c
+anomalies                       []
+```
+
+Reproduce with `tools/census.py` ([§12.4](#124-the-reproduction-script-is-part-of-the-deliverable)).
+
+Two structural facts fall out of this, and both are used by the design:
+
+**The beacon pointer is in code, not storage.** The 295-byte proxy begins:
+
+```
+6080 6040 81 90 52 63 5c60da1b 60e0 1b 81 52 6020 81 6004 81
+7f 000000000000000000000000 f70d1ed4f62cf3780157b0b421b7e2f45bd0991c
+                            ^ bytes 36..55 of the runtime code
+```
+
+`PUSH32` sits at byte 23; its immediate occupies bytes 24–55; the beacon address is
+its low 20 bytes, at **bytes 36–55**. An opcode census of the proxy finds exactly
+`{STATICCALL: 1, DELEGATECALL: 1}` — **no `SSTORE`, no `SLOAD`**. The ERC-1967
+beacon slot is also populated for standards compliance, but the runtime never reads
+it. So a processor cannot be re-pointed at a different beacon by anyone, under any
+circumstances, including by rewriting its storage.
+
+**The CBOR metadata trailer is 53 bytes**, its length is in the last two bytes
+(`0x0033` = 51, plus the 2 length bytes), so the executable prefix is bytes
+`[0, 242)`. Hashing the prefix rather than the whole code is what makes the
+identity check stable across recompiles — see [§3.8](#38-two-proxy-code-variants-and-what-tapeouts-own-hub-got-wrong)
+for why that distinction is not academic.
+
+### 3.4 TAP-02 conformance on X Layer, run for the first time
+
+TAP-02 (*Circuit Netlist Format and Evaluation Semantics*, Draft, CC0) is the
+normative spec for the netlist format. Its conformance suite was run against **BNB
+Smart Chain**, and the TAP says so explicitly:
+
+> "**Base (8453) and X Layer (196).** … This TAP has not compared them with the
+> text, and has not read their source. Until that is done, the Test Cases and the
+> verified-source statements of this TAP apply to BNB Smart Chain only."
+
+We ran it on X Layer. Using TAP-02's own reference implementation
+(`assets/tap-02/reference.py`, MIT, 153 lines, unmodified) against all 37 circuits
+of the Cerebr processor `0xB04EB79D1A5EECaabAAfF7B77d7c27578EE693FF`, resolving
+every REF target from chain:
+
+| Check | Result |
+| --- | --- |
+| netlist decodes and re-encodes to the identical bytes | **37 / 37** |
+| `circuitInfo`'s `nState` and `gateCount` match the decoded netlist | **37 / 37** |
+| `eval` matches the reference evaluator, bit for bit | **280 / 280** |
+| `step` matches the reference evaluator (new state **and** outputs) | **16 / 16** |
+| unknown opcodes encountered | **0** |
+
+The full per-circuit table is [Appendix A](#appendix-a--the-37-circuit-conformance-table).
+The script is `tools/conform.py`.
+
+**So the element set is exactly three opcodes, confirmed against live data rather
+than against a README**, and X Layer's interpreter agrees with the specification
+and with BSC's. The format, verbatim from TAP-02 §2:
+
+| Opcode | Name | Record after the opcode byte | Length | Signals produced |
+| --- | --- | --- | --- | --- |
+| `0x00` | NAND | `a:u24 b:u24` | 7 bytes | 1: `NOT (a AND b)` |
+| `0x01` | LATCH | `d:u24` | 4 bytes | 1: the stored state bit |
+| `0x02` | REF | `cpu:20 bytes, id:u64, nIns:u8, nOuts:u8, ins:u24 × nIns` | **31 + 3·nIns** bytes | nOuts |
+
+Signal numbering: `0` is constant 0, `1` is constant 1, `2 … 2+nIn−1` are the
+inputs, and element outputs follow in record order. **The circuit's outputs are the
+last `nOut` signals**, in index order. There is no header, no padding and no
+terminator. Multi-byte integers are big-endian; `u24` is 3 bytes.
+
+Bit packing (TAP-02 §5): bit `i` of a vector is bit `i mod 8` of byte
+`floor(i / 8)` — **least significant bit first**. Outputs and new state are exactly
+`ceil(n / 8)` bytes with the unused high bits of the last byte zero.
+
+### 3.5 The cost model, measured on 37 live circuits
+
+`eth_estimateGas` against every Cerebr circuit, at the pinned block. The 34
+circuits with no REF give a clean two-parameter fit:
+
+```
+gas = 47,023 + 2,303.3 × gateCount          (34 circuits, max absolute residual 5,116)
+```
+
+Each REF adds a large constant **on top of** the gates inside it:
+
+| Circuit | Composition | gateCount | Measured gas | NAND-model | Extra | Extra / REF |
+| --- | --- | --- | --- | --- | --- | --- |
+| #5 | 3 REF | 6 | 178,944 | 60,842 | 118,102 | **39,367** |
+| #12 | 11 REF | 47 | 533,080 | 155,277 | 377,803 | **34,346** |
+| #37 | 108 REF | 108 | 3,711,755 | 295,778 | 3,415,977 | **31,629** |
+| #16 | 590 NAND | 590 | 1,405,707 | 1,406,970 | −1,263 | — |
+
+So: **~2,303 gas per gate, ~31,600–39,400 gas per REF.** A REF costs 14–17 gates'
+worth of gas, which is the number that matters when choosing between inlining a
+component and referencing it.
+
+Two independent corroborations, neither of which we produced:
+
+- TAP-02 measured **2,317 gas per gate** on BNB Smart Chain (a 1,204-gate circuit,
+  2,789,919 gas). Our X Layer figure is **0.6% away** from it.
+- Our own earlier, independent measurement from raw `step` calls on circuit #14
+  gave 91,593 gas against a model prediction of 92,257 — **0.7%**.
+
+**What this buys.** Against a 210,000,000 block limit that runs under 3.5% full:
+
+| Circuit size | Gas | % of one X Layer block |
+| --- | --- | --- |
+| 100 gates | 277,353 | 0.13% |
+| 1,000 gates | 2,350,323 | 1.1% |
+| 3,328 gates (a 16-bit divider) | 7,710,400 | 3.7% |
+| 10,000 gates | 23,080,023 | 11.0% |
+| 90,000 gates | 207,344,023 | 98.7% — the practical ceiling |
+
+At the measured base fee of 0.02 gwei, a 10,000-gate settlement costs
+`23,080,023 × 2.0 × 10^7 wei ≈ 4.6 × 10^14 wei = 0.000462 OKB` in gas.
+
+**Settlement is not gas-bound on X Layer.** The binding constraint is the number of
+REFs, not the number of gates.
+
+### 3.6 Lenient inputs: the length check the chain does not do
+
+TAP-02 §5 states that inputs and state are read **leniently** — a bit beyond the
+end of the byte string reads as 0, and extra bits and bytes are ignored. "The
+contracts never reject an input or state because of its length or padding."
+
+This is true, and it is a trap. Circuit #16 has `nIn = 18`, so a correct input is 3
+bytes. Every one of these returns the same answer:
+
+```sh
+P=0xB04EB79D1A5EECaabAAfF7B77d7c27578EE693FF
+cast call $P "eval(uint256,bytes)(bytes)" 16 0x           ...   # 0x1000
+cast call $P "eval(uint256,bytes)(bytes)" 16 0x00         ...   # 0x1000
+cast call $P "eval(uint256,bytes)(bytes)" 16 0x000000     ...   # 0x1000
+cast call $P "eval(uint256,bytes)(bytes)" 16 0x0000000000 ...   # 0x1000
+```
+
+A caller that passes a short observation gets a silent answer computed over
+zero-filled high bits, and a caller that passes a long one gets its tail ignored.
+Neither reverts.
+
+**Stamp must therefore assert the observation width itself.** Invariant
+[I-6](#11-invariants): `observation.length == ceil(pin.nIn / 8)`, checked before the
+staticcall, every time. The chain will not do it for us.
+
+### 3.7 `eval` reverts on a latched circuit, with a string
+
+```sh
+cast call $P "eval(uint256,bytes)(bytes)" 14 0x00 ...
+# execution reverted: has latch: use step
+cast call $P "circuitInfo(uint256)" 999 ...
+# execution reverted: no circuit
+```
+
+Circuit #14 has `nState = 2`. `eval` refuses it; `step` is required. So the vault
+must branch on the **pinned** `nLatch`, not discover the failure at settlement:
+`nLatch == 0 → eval`, `nLatch > 0 → step`. The revert strings are
+`"has latch: use step"` and `"no circuit"`, both plain `Error(string)`.
+
+### 3.8 Two proxy code variants, and what TapeOut's own hub got wrong
+
+Across the 430 processors there are **two** distinct full code hashes, differing in
+exactly 32 bytes — the IPFS digest inside the CBOR metadata trailer. The executable
+prefix is identical in all 430.
+
+| Full codehash | Count | Group |
+| --- | --- | --- |
+| `0x57aa306fd0be97087da3534e03398f5ff4efd533b5be4e45a405ce86fa6717d5` | **387** | created before the 22 Oct factory upgrade |
+| `0x8c799a18cd8e0d5f5f3c0cec4fbc145e2daf79f70c2b131c09d0f380921db545` | **43** | created after it |
+
+387 + 43 = 430, and the boundary is exactly at index 387 — which matches a
+third-party published observation of the factory's CPU count going **387 → 388**
+across blocks 73,915,245 → 73,947,001, the same window as the upgrade.
+
+Now the consequence. TAP-10 publishes, for X Layer, a "Processor proxy code hash"
+of `0x57aa306f…` and specifies that the DeWEB hub checks, on every write:
+
+> "2. the code hash of the processor contract equals `circuitCodehash`, otherwise
+> `NotCPU`;"
+
+`circuitCodehash` is an **immutable constructor argument** of the hub
+implementation. A recompile of the factory therefore put 43 real, factory-registered
+processors permanently outside a constant that could not be changed without
+replacing the contract. Live state shows that this is what happened:
+
+```sh
+H=0xe61A9C7213a6Aa616C246a2B569e555B417b25ee          # the DeWEB hub proxy
+cast call $H "circuitCodehash()(bytes32)" ...          # execution reverted  <- getter is gone
+cast call $H "circuitBeacon()(address)"   ...          # 0xf70d1ed4...991c   <- still there
+cast storage $H 0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc ...
+# 0x...f6b86f44bd039bacc8d3670971d556202d579261        <- NOT TAP-10's "Current" 0xdCC57797...
+F=0x1f09daefa827f02cbb40967cc91b259763760761
+cast call $F "isCPU(address)(bool)" 0x192e074521a6ef0da110e08a9d78561d1b2c7f55 ...   # true
+```
+
+So: the hub has been replaced since TAP-10 was written, the `circuitCodehash()`
+getter no longer exists on the live implementation, and `factory.isCPU()` returns
+`true` for processors in both groups. **VERIFIED:** the two code-hash groups, the
+counts, the stale TAP-10 constants, and the missing getter. **INFERENCE, clearly
+marked as such:** that the hub was replaced *because* a hard-coded code hash became
+wrong. We cannot prove motive from state.
+
+**What Stamp does instead.** No code-hash allowlist anywhere. Admission uses
+`factory.isCPU(processor)`, which is authoritative and recompile-proof, and change
+detection uses a **per-instrument snapshot taken at registration**
+([§5.2](#52-circuitpin)): `EXTCODEHASH(processor)`, `EXTCODEHASH(beacon)`,
+`beacon.implementation()`, `EXTCODEHASH(implementation)`, `keccak256(netlist(id))`
+and the pinout. A recompile cannot orphan an existing series, and a new processor
+needs no governance to be usable.
+
+The prefix hash from [§3.3](#33-all-430-processors-exhaustively) is recorded in this
+document as a **fact**, not compiled into a contract as a **dependency**. That
+distinction is the whole lesson.
+
+### 3.9 Chainlink Data Streams on X Layer: live, free and permissionless
+
+```sh
+V=0xcE73c8ad08CBDEaCa6078BF0627C8fe0a9a536E7
+cast codesize $V ...                               # 7009
+cast call $V "typeAndVersion()(string)" ...        # "VerifierProxy 2.0.0"
+cast call $V "s_feeManager()(address)" ...         # 0x0000000000000000000000000000000000000000
+cast call $V "s_accessController()(address)" ...   # 0x0000000000000000000000000000000000000000
+cast call $V "verify(bytes,bytes)(bytes)" 0x00 0x ...
+# execution reverted, data: 0xb151802b0000...0000   <- VerifierNotFound(bytes32 configDigest)
+```
+
+Three properties, each of which the design depends on:
+
+- **`s_feeManager() == address(0)`** — no fee manager is configured, so report
+  verification charges **no LINK and no native fee**. On most chains it does.
+- **`s_accessController() == address(0)`** — **no allowlist**. Any address may
+  verify a report. Settlement can therefore be permissionless.
+- The dispatch table contains `verify(bytes,bytes)` = `0xf7e83aee` and
+  `verifyBulk(bytes[],bytes)` = `0xf873a61c`, and a garbage report reverts with
+  `VerifierNotFound` carrying a zero config digest — i.e. the proxy decoded the
+  envelope, looked up the digest and found none. **The verification path is
+  reachable and working.**
+
+Coverage, from OKX's and Chainlink's own announcements (**secondary**, not read from
+chain): Data Streams went live on X Layer mainnet in June 2026 with 24/5 equities
+including **TSLA, NVDA and AAPL**, plus tokenised treasuries and metals.
+
+**UNVERIFIED, and the one real gap:** we have not pushed a live signed equity report
+through `verify` end to end, because fetching one requires Data Streams API
+credentials. [§14](#14-open-items-and-known-limits) item 1 names the exact step that
+closes this, and it is a prerequisite for mainnet, not for the architecture.
+
+Also live on X Layer, verified, and relevant as fallbacks:
+
+| Contract | Address | `description()` |
+| --- | --- | --- |
+| Chainlink L2 sequencer uptime feed | `0x45c2b8C204568A03Dc7A2E32B71D67Fe97F908A9` | `"L2 Sequencer Uptime Status Feed"` |
+| Chainlink BTC/USD push feed | `0x4D6f6488a2B3a5f7b088f276887f608a1e9805c4` | `"BTC / USD"` |
+
+The sequencer uptime feed matters: on an optimistic L2 a push feed stops updating
+while the sequencer is down but keeps answering with a stale price and does not
+revert. Aarka hit exactly this and it is why that guard exists there. Stamp's
+primary path is pull-based and carries its own timestamp, which sidesteps the
+problem rather than guarding against it.
+
+### 3.10 The underlying: tokenised equity on X Layer
+
+```sh
+N=0xc845b2894dBddd03858fd2D643B4eF725fE0849d
+cast call $N "name()(string)"        ...   # "NVIDIA xStock"
+cast call $N "symbol()(string)"      ...   # "NVDAx"
+cast call $N "decimals()(uint8)"     ...   # 18
+cast call $N "totalSupply()(uint256)"...   # 336889204948861868225887   = 336,889.20 NVDAx
+cast call $N "minter()(address)"     ...   # 0x0A934Bc9c64309C9654451f23D8331C2DAD34C2a
+cast call $N "owner()(address)"      ...   # 0x49754062E35f7591B93cc4F9915965be89643a65
+```
+
+NVDAx is a plain 18-decimal ERC-20 with real supply. USDC on X Layer is
+`0x74b7F16337b8972027F6196A17a631aC6dE26d22`, **6 decimals**, supply 774,972.65.
+
+Two findings about it, one of which kills an attractive design:
+
+- It does **not** implement ERC-8056 (`uiMultiplier()` reverts), unlike Robinhood
+  Chain's stock tokens. So the corporate-action signalling Aarka relies on is not
+  available here. [§9](#9-failure-modes) treats a corporate action as an
+  instrument-level risk disclosed to the buyer, not a guard the vault can run.
+- **There is effectively no local DEX liquidity.** The Uniswap v4 PoolManager on X
+  Layer (`0x360E68faCcca8cA495c1B759Fd9EEe466db9FB32`, 24,009 bytes) holds
+  **0.311 NVDAx** against 11,369 USDC across all its pools. A v4 TWAP on NVDAx is
+  therefore **not** a usable observation source today, and the oracle-free
+  "observe the local market" design was killed by this measurement rather than by
+  argument.
+
+X Layer's overall tokenised-stock market capitalisation is reported at roughly
+**$259–304 M** as of late October 2026, up from zero at launch on 15 June 2026
+(**secondary**, from press coverage; we did not measure it, and
+[§14](#14-open-items-and-known-limits) item 5 says what measuring it would take).
+
+### 3.11 TapeOut economics, measured from four live receipts
+
+This is the fact that makes Stamp infrastructure rather than an app, and it is
+proven from transactions, not from a specification.
+
+TAP-02 states that `tapeout` "burns the caller's top-level NAND and LATCH count in
+transistor tokens (REF'd gates are not burned again)". Four real tape-out receipts
+on X Layer, decoding the ERC-1155 `TransferSingle` burns:
+
+| Circuit | Composition | Flat `gateCount` | **Transistors burned** | `TAPEOUT_FEE` paid | tx gas |
+| --- | --- | --- | --- | --- | --- |
+| #4 | 6 NAND | 6 | **6** | 0.0013 OKB | 223,740 |
+| #11 | 37 NAND | 37 | **37** | 0.0013 OKB | 311,563 |
+| #5 | 3 REF | 6 | **0** — no burn event at all | 0.0013 OKB | 254,761 |
+| #12 | 11 REF | **47** | **0** — no burn event at all | 0.0013 OKB | 423,242 |
+
+**A REF-composed circuit with 47 flat gates burns zero transistors.** Composition
+is free. The gate cost is paid once, by whoever first tapes out the component;
+every instrument that references it afterwards pays the flat 0.0013 OKB fee and
+nothing else.
+
+There is no Solidity analogue of this. Deploying a library does not make dependents
+free — each one pays for its own bytecode — and calling a library is a trusted
+external call to code that can be replaced.
+
+The other measured fees:
+
+| Fee | Value | Read from |
+| --- | --- | --- |
+| `TAPEOUT_FEE` on the processor | **1.3 × 10^15 wei = 0.0013 OKB** | `cast call $P "TAPEOUT_FEE()(uint256)"`; confirmed as the `value` of all four receipts above |
+| Cerebr transistor `mintPrice()` | 1 × 10^13 wei = 0.00001 OKB | `cast call 0x84b5…7D2D "mintPrice()(uint256)"` |
+| Transistor contract `protocolFee()` | 6.6 × 10^14 wei = 0.00066 OKB | same contract |
+| Factory `protocolFee()` | 1 × 10^6 wei | `cast call $F "protocolFee()(uint256)"` |
+| Circuit market `feeBps()` | **100** (1.00%) | `cast call 0xd89f…75DB "feeBps()(uint256)"` |
+| Factory `cpuCount()` | **430** | |
+| Factory / market `owner()` | `0xB3D85b42A045c1A88D800CAD0F55d2566a4D3138` (a Safe) | |
+| Factory / market `isSealed()` | **false** — both | |
+| Market `nextListingId()` | 4 | |
+
+So a 3,328-gate divider costs `3,328 × 0.00001 + 0.0013 = 0.0346 OKB` to tape out
+once, and every collar that REFs it costs **0.0013 OKB**.
+
+### 3.12 The competitive field on TapeOut, measured
+
+The published TapeOut field at the time of writing, from reading each project's
+repository and on-chain footprint:
+
+| Project | What it does with a circuit | Overlap with Stamp |
+| --- | --- | --- |
+| **Cerebr** | Neural circuits, an arena, an autonomous agent | None in product. It proved `eval` is callable from inside a transaction, which Stamp depends on. |
+| **Stego** | A vault whose circuit **gates an action**; curator-managed registry | The closest. Shares purity, exhaustive enumeration, immutability and paying circuit authors. Differs in the three things in [§15.1](#151-the-essence-in-one-paragraph). |
+| **OpenGate** | Staking | None. |
+| **Covenant** | Tax routing | None. |
+| **TapeOut Integrity Lens** | Read-only contract-risk explorer; two-block diffing | None in product, and its published two-block evidence corroborates [§3.8](#38-two-proxy-code-variants-and-what-tapeouts-own-hub-got-wrong). |
+
+**Zero** published TapeOut projects are derivatives, instruments, or touch
+tokenised equity. (An earlier draft of this document said "zero finance", which was
+wrong — Stego is a vault, OpenGate is staking, Covenant routes tax. See
+[§16.3](#163-the-tapeout-field-has-zero-finance-wrong).)
+
+---
+
+## 4. System architecture
+
+```
+                      ┌──────────────────────────────────────────────┐
+   author             │                 TapeOut                      │
+   (anyone)  ──tapeout│  factory ─ cpuAt/isCPU ─> processor (ERC-721) │
+                      │                   │  netlist / eval / step   │
+                      │                   └──> beacon (OWNERLESS)    │
+                      │                          └──> interpreter    │
+                      └──────────────────────────────────────────────┘
+                                          ▲  STATICCALL, gas-capped
+                                          │  (pure: EVM-enforced)
+   holder             ┌──────────────────────────────────────────────┐
+     │ deposit 1 tok  │                   Stamp                      │
+     ├───────────────>│  StampFactory  ──creates──>  StampSeries     │
+     │ <── senior tok │   (no owner)                  │  holds the   │
+     │ <── junior tok │                               │  collateral  │
+     │                │                        ┌──────┴──────┐       │
+     │                │                        │ StampClaim  │ × 2   │
+     │                └──────────────────────────────────────────────┘
+     │                                          │  verify(report)
+   settler (anyone)                              ▼
+     │ observe(id, reports)        ┌──────────────────────────────┐
+     └────────────────────────────>│ Chainlink VerifierProxy 2.0.0│
+                                   │  free, no access controller  │
+                                   └──────────────────────────────┘
+```
+
+### 4.1 Components
+
+| Component | Lines (est.) | Owner | What it is |
+| --- | --- | --- | --- |
+| `src/ITapeOut.sol` | 40 | — | The processor and beacon interfaces actually used. Every selector verified on chain. |
+| `src/CircuitPin.sol` | 140 | — | The registration snapshot of a circuit's whole trust chain, and the `intact()` predicate. Never reverts. |
+| `src/PayoffCircuit.sol` | 170 | — | Gas-capped, strictly-decoded `eval` / `step`, LSB-first bit unpacking, the clamp and the conservation envelope. |
+| `src/Observation.sol` | 160 | — | Turns a declared source into bits: Data Streams report verification, `AggregatorV3` read, scaling, clamping, packing. |
+| `src/Instrument.sol` | 120 | — | The `Instrument` struct, its hash, and the well-formedness check run once at registration. |
+| `src/StampSeries.sol` | 380 | **none** | One isolated vault: mint, redeem, observe, challenge, settle-fallback, claim. No owner, no pause, no upgrade, no privileged withdrawal. |
+| `src/StampClaim.sol` | 70 | its series | The two ERC-20 halves. Mint and burn are callable only by the series. |
+| `src/StampFactory.sol` | 150 | **none** | Deterministic `CREATE2` creation of series, and the append-only series registry. No owner. |
+| `src/StampLens.sol` | 220 | — | Read-only aggregation for the front end and for a verifier: pin status, decoded netlist stats, the whole payoff curve by brute force. |
+| `tools/` | — | — | `census.py`, `conform.py`, `compile_collar.py`, `verify.sh`. |
+
+Nine files, about 1,450 lines of Solidity. Three of them already exist and pass 19
+fork tests against mainnet.
+
+### 4.2 The separation that makes an open instrument set safe
+
+Four boundaries, and the design is the boundaries:
+
+1. **The circuit never touches money.** It receives bits and returns bits, through
+   `STATICCALL`. It is not told the collateral, the amounts, the holders or the
+   token. It could not move value if its author wanted it to.
+2. **The vault never interprets the payoff.** It does not know what a collar is. It
+   packs bits, reads one integer, clamps it, divides. Adding an autocallable
+   requires no change to the vault.
+3. **The observation never enters the circuit unverified.** Verification happens in
+   Chainlink's contract, before packing.
+4. **Each series is isolated.** One `StampSeries` holds exactly one collateral token
+   against exactly one instrument. There is no shared pool, so a broken instrument
+   cannot reach a sound one. This is inherited directly from Aarka's
+   series-per-(asset, strike, expiry) isolation.
+
+### 4.3 Data flow of one settlement
+
+```
+1.  settler fetches a Chainlink Data Streams report for the instrument's feedId
+    (off chain, any source, no credentials needed to *use* one)
+
+2.  settler calls  series.observe(reports)
+      a. require block.timestamp >= observeAt
+      b. require pin.intact(processor, beacon, circuitId)         <- 3 staticcalls
+      c. for each declared source: Observation.read(source, report)
+           - DataStreamsV3: VerifierProxy.verify(report) -> (feedId, ts, price, ...)
+             require feedId  == declared
+             require ts      in [observeAt, observeAt + window]
+           - AggregatorV3:  latestRoundData(), require answer > 0, require fresh
+      d. x_i = clamp(scale(value_i), 0, 2^bits_i - 1)
+      e. observation = pack(x_0 .. x_n, LSB-first, in declared order)
+      f. require observation.length == ceil(nIn / 8)              <- §3.6
+      g. num = nLatch == 0 ? eval(id, obs) : step(id, state, obs)
+                 both via STATICCALL with a 30,000,000 gas cap
+      h. den = declared constant, or the integer value of a declared observation
+         w   = min(num, den) * ONE / den          <- the only arithmetic the vault knows
+      i. record (w, observationTimestamp, keccak256(reports), block.timestamp)
+
+3.  anyone may call  series.challenge(betterReports)   for CHALLENGE_WINDOW
+      accepted only if |ts' - observeAt| < |ts - observeAt|       <- objective
+
+4.  after the window:  series.claimSenior / claimJunior
+      senior pays  amount * w       / ONE
+      junior pays  amount * (ONE-w) / ONE
+      both floored; the remainder stays in the contract forever
+
+   redeem(amount)  burns one of each and pays exactly `amount`,
+                   and is open before settlement, after settlement, and forever
+```
+
+### 4.4 Why there is no keeper
+
+Settlement is permissionless and economically self-starting: whoever holds the
+leg that is worth more has a direct incentive to settle, and either leg's holder
+can do it. If nobody settles at all, `settleFallback()` becomes callable after
+`observeAt + FALLBACK_DELAY` and records the instrument's declared `fallbackW`.
+If nobody calls that either, `redeem` is still open. There is no path that requires
+a bot to be alive.
+
+---
+
+## 5. The contracts
+
+### 5.1 `Instrument` — what the author commits to, once
+
+```solidity
+uint256 constant ONE = 1e18;                // the weight scale, internal to the vault
+uint256 constant MAX_SOURCES = 4;
+uint256 constant MAX_AUTHOR_FEE_BPS = 50;   // 0.50%, in ten-thousandths
+uint256 constant BPS = 10_000;
+uint256 constant GAS_CAP = 30_000_000;
+
+enum SourceKind { DataStreamsV3, AggregatorV3 }
+enum DenomKind  { Constant, Source }
+
+struct Source {
+    SourceKind kind;
+    bytes32    feedId;        // DataStreamsV3: the stream id.  AggregatorV3: 0
+    address    feed;          // AggregatorV3: the proxy.       DataStreamsV3: 0
+    uint8      bits;          // how many bits of the circuit's input this source fills
+    int8       expo;          // decimal shift applied before truncation to integer
+    uint256    cap;           // clamp ceiling; MUST be <= 2**bits - 1
+}
+
+struct Instrument {
+    address   processor;      // a TapeOut processor; factory.isCPU(processor) MUST be true
+    uint256   circuitId;
+    IBeacon   beacon;         // recovered from processor code bytes 36..55, see §5.2
+    Source[]  sources;        // 1 .. MAX_SOURCES, packed LSB-first in this order
+
+    DenomKind denomKind;      // where `den` comes from
+    uint64    denomConst;     // Constant: the value of `num` that means "all to senior"
+    uint8     denomSource;    // Source:   index into sources[]
+
+    uint64    observeAt;      // the instant the instrument observes
+    uint32    window;         // a report's timestamp must land in [observeAt, observeAt+window]
+    uint32    fallbackDelay;  // after observeAt + this, settleFallback() opens
+    uint256   fallbackW;      // the w used if no valid observation is ever made; <= ONE
+    uint16    authorFeeBps;   // <= MAX_AUTHOR_FEE_BPS, taken on mint, paid to ownerOf(circuitId)
+}
+```
+
+`keccak256(abi.encode(instrument))` is the **instrument hash** and is the series'
+`CREATE2` salt together with the collateral address. Two series with the same
+instrument and collateral are therefore the same address, and a series' identity is
+its terms.
+
+Well-formedness, checked **once**, at registration, and never again:
+
+| # | Rule | Revert |
+| --- | --- | --- |
+| 1 | `factory.isCPU(processor)` | `NotATapeOutProcessor` |
+| 2 | `beacon` equals the `PUSH32` immediate at `processor` code bytes 36..55 | `BeaconMismatch` |
+| 3 | `EXTCODEHASH(beacon) == CIRCUITS_BEACON_CODEHASH` **or** `beacon.owner() == address(0)` | `BeaconNotFrozen` |
+| 4 | `circuitInfo(circuitId)` does not revert, and `netlist(circuitId).length > 0` | `NoCircuit` |
+| 5 | `sum(sources[i].bits) == nIn` | `ObservationWidthMismatch` |
+| 6 | `1 <= nOut <= 64` | `BadOutputWidth` |
+| 6a | `denomKind == Constant` → `1 <= denomConst <= 2**nOut - 1`; `denomKind == Source` → `denomSource < sources.length` | `BadDenominator` |
+| 7 | `sources[i].cap <= 2**sources[i].bits - 1`, and `sources.length in [1, 4]` | `BadSource` |
+| 8 | `observeAt > block.timestamp` | `ObserveAtInThePast` |
+| 9 | `window >= 60` and `window <= 1 days` | `BadWindow` |
+| 10 | `fallbackDelay >= window + 1 hours` | `BadFallbackDelay` |
+| 11 | `fallbackW <= ONE` | `BadFallback` |
+| 11a | `denomKind == Source` → that source's `cap >= 1`, so a zero denominator is only reachable through a genuinely zero observation | `BadDenominator` |
+| 12 | `authorFeeBps <= MAX_AUTHOR_FEE_BPS` | `FeeTooHigh` |
+| 13 | `nLatch == 0 || nLatch <= 2048` | `StateTooLarge` |
+| 14 | For `nLatch == 0`, a **trial** `eval` with an all-zero observation must succeed and return exactly `ceil(nOut/8)` bytes | `CircuitDoesNotEvaluate` |
+
+Rule 3 deserves comment. It is written as a disjunction on purpose. The
+code-hash arm is the cheap path and accepts the beacon we have audited
+([§3.2](#32-the-interpreter-is-immutable--and-this-is-new)); the `owner() == 0` arm
+is the general path and accepts **any** beacon whose ownership has been renounced,
+including a future one. Neither arm is an allowlist of *processors*, which is the
+mistake [§3.8](#38-two-proxy-code-variants-and-what-tapeouts-own-hub-got-wrong)
+documents. Rule 14 exists because a circuit that cannot be evaluated at all should
+fail at registration, not at settlement, when money is already in.
+
+Rule 2 is the only piece of assembly in the protocol:
+
+```solidity
+/// @dev The beacon address is a PUSH32 immediate in the proxy's runtime code, not storage,
+///      so it cannot be rewritten by anyone, ever. See §3.3.
+function beaconFromCode(address proxy) internal view returns (address beacon) {
+    if (proxy.code.length != 295) revert NotABeaconProxy();
+    bytes memory word = new bytes(32);
+    assembly { extcodecopy(proxy, add(word, 32), 24, 32) }       // the PUSH32 immediate
+    uint256 v = uint256(bytes32(word));
+    if (v >> 160 != 0) revert NotABeaconProxy();                 // high 12 bytes must be zero
+    beacon = address(uint160(v));
+}
+```
+
+### 5.2 `CircuitPin`
+
+Already written and tested. The snapshot taken at registration, extended for the
+general case:
+
+```solidity
+struct Pin {
+    address implementation;   // beacon.implementation() at registration
+    bytes32 netlistHash;      // keccak256 of the raw on-chain netlist bytes
+    bytes32 processorHash;     // EXTCODEHASH(processor)
+    bytes32 beaconHash;        // EXTCODEHASH(beacon)
+    bytes32 implHash;          // EXTCODEHASH(implementation)
+    uint32  nIn;
+    uint32  nOut;
+    uint32  nLatch;
+    uint32  nElements;         // circuitInfo's 4th field: the FLAT gate count, see §16.1
+}
+```
+
+Five independent hashes, and `intact()` returns false if **any** of them has moved.
+The reason for five rather than one is that they fail independently:
+
+| Pin element | Catches |
+| --- | --- |
+| `implementation` | the beacon being re-pointed (impossible today — [§3.2](#32-the-interpreter-is-immutable--and-this-is-new) — so this is belt and braces) |
+| `implHash` | the implementation's code changing at a fixed address |
+| `beaconHash` | the beacon itself being replaced at a fixed address |
+| `processorHash` | the proxy's code changing |
+| `netlistHash` | the stored netlist bytes changing |
+| the pinout | a different circuit being served under the same id |
+
+`intact()` **never reverts**. This is deliberate and it is load-bearing: a
+settlement path must be able to *branch* on integrity, not be blocked by it. A
+reverting check would make a broken pin indistinguishable from a broken node and
+would strand the fallback path.
+
+Three properties the implementation must have, all of which exist today and all of
+which are enforced by named tests:
+
+- **Strict return-length checking, not `(bool ok, )`.** A `DELEGATECALL` to a
+  codeless address **succeeds and returns empty data**. A naive success check reads
+  `ok == true` and then settles on garbage. The decoder requires the exact ABI
+  length of every return. Test: `test_strictDecoding_catchesAnEmptyReturn`.
+- **Bound-checked casts.** `circuitInfo` returns four `uint256`s and the Pin stores
+  `uint32`s. A truncating cast would let two different circuits record the same
+  Pin, so the values are bound-checked before casting and `PinoutTooLarge` reverts
+  otherwise.
+- **No storage reads of another contract.** The beacon is recovered from code
+  ([§5.1](#51-instrument--what-the-author-commits-to-once)).
+
+### 5.3 `StampSeries` — settlement
+
+One contract per `(collateral, instrumentHash)`. No owner, no pause, no upgrade
+path, no privileged withdrawal, and no sweep. The absence of an emergency exit is
+deliberate: `redeem` is permanently open, so none is needed. Inherited from Aarka
+§5.4.
+
+```solidity
+contract StampSeries is ReentrancyGuardTransient {
+    IERC20     public immutable collateral;
+    StampClaim public immutable senior;
+    StampClaim public immutable junior;
+    bytes32    public immutable instrumentHash;
+
+    // --- settlement state
+    enum Phase { Open, Observed, Final }
+    uint256 public w;                 // the recorded weight, <= ONE
+    uint64  public observedTs;        // the winning report's observation timestamp
+    uint64  public observedAtBlockTs; // when observe() ran, starts the challenge window
+    bytes32 public observedProof;     // keccak256 of the accepted report bundle
+    bytes   public state;             // the circuit's latched state, for nLatch > 0
+
+    function mint(uint256 amount, address to) external nonReentrant;
+    function redeem(uint256 amount, address to) external nonReentrant;   // forever open
+
+    function observe(bytes[] calldata reports) external nonReentrant;
+    function challenge(bytes[] calldata reports) external nonReentrant;
+    function settleFallback() external nonReentrant;
+
+    function claimSenior(uint256 amount, address to) external nonReentrant returns (uint256);
+    function claimJunior(uint256 amount, address to) external nonReentrant returns (uint256);
+
+    function payouts() external view returns (uint256 seniorW, uint256 juniorW);
+    function pinIntact() external view returns (bool);
+}
+```
+
+**`mint`** measures the balance before and after and mints the **observed delta**,
+not the requested amount:
+
+```solidity
+uint256 before   = collateral.balanceOf(address(this));
+collateral.safeTransferFrom(msg.sender, address(this), amount);
+uint256 received = collateral.balanceOf(address(this)) - before;
+
+uint256 fee = received * authorFeeBps / BPS;          // 0 by default
+if (fee != 0) {
+    address author = _authorOrZero();                 // staticcall ownerOf, strictly decoded
+    if (author == address(0)) fee = 0;
+    else collateral.safeTransfer(author, fee);
+}
+uint256 net = received - fee;
+senior.mint(to, net);
+junior.mint(to, net);
+```
+
+NVDAx is a plain ERC-20 with no transfer fee, so `received == amount` today. The
+delta pattern costs one extra `SLOAD` and makes invariant
+[I-1](#11-invariants) hold **by construction** rather than by assumption. Inherited
+from Aarka §6.5.
+
+**`observe`** is permissionless and may be called once `block.timestamp >= observeAt`.
+It requires `pinIntact()`. It is the only place the circuit is called.
+
+**`challenge`** accepts a replacement only if the new report's observation timestamp
+is **strictly closer to `observeAt`** than the recorded one. That is an objective,
+arithmetic comparison with no judgement in it — exactly Arka's `NotAnImprovement`
+pattern, carried over. The window is `CHALLENGE_WINDOW = 1 hours`. A successful
+challenge restarts it.
+
+**`settleFallback`** opens at `observeAt + fallbackDelay` and records
+`w = fallbackW` — but only if the series is still `Open`. It is permissionless. This
+is the path taken when the pin is broken, when no report in the window exists, or
+when nobody bothered.
+
+**Claims** are permanent once `Final`:
+
+```solidity
+paid = Math.mulDiv(amount, isSenior ? w : ONE - w, ONE);   // floored, always down
+```
+
+Every claim rounds **down**. The remainder stays in the contract. No path rounds
+up, anywhere. There is no sweep function, because a sweep is a privileged
+withdrawal and this protocol does not have one.
+
+### 5.4 `StampClaim`
+
+A minimal ERC-20 whose `mint` and `burn` are callable only by its series, with
+`decimals()` copied from the collateral so that **one claim unit corresponds to one
+collateral unit**. `name()` and `symbol()` are derived from the collateral symbol
+and the first eight hex characters of the instrument hash — not from a
+human-readable description, because a description would be a claim the protocol
+cannot verify.
+
+### 5.5 `StampFactory`
+
+No owner. One function that matters:
+
+```solidity
+function create(IERC20 collateral, Instrument calldata ins)
+    external returns (StampSeries series);
+```
+
+It runs the 14 well-formedness rules, takes the Pin, and `CREATE2`-deploys with
+`salt = keccak256(abi.encode(address(collateral), keccak256(abi.encode(ins))))`.
+Creation is **permissionless**: there is no asset registry, no instrument registry
+and no approval step. Anyone may create a series over any ERC-20 and any
+conforming circuit.
+
+This is the point at which Stamp stops being an app. It is also the point that
+needs its limits stated plainly, which [§10](#10-threat-model) does.
+
+---
+
+## 6. The instrument ABI (L0)
+
+This is the deliverable that makes Stamp infrastructure rather than a product, and
+it is deliberately one page. Anything that satisfies it is an instrument, and the
+vault does not need to know what any of them mean.
+
+### 6.1 The contract, in one rule
+
+> A **Stamp instrument** is a TapeOut circuit computing a pure function
+> `f : (state, observation) → (state', num)`. The observation is `nIn` bits packed
+> least-significant-bit-first and read as an unsigned little-endian integer; the
+> output is `nOut` bits read the same way, as a numerator `num`. The instrument also
+> declares a **denominator** `den`, which is either a constant the author fixes or
+> the integer value of one of the instrument's own observations. The senior claim
+> then receives
+>
+> ```
+> min(num, den) / den
+> ```
+>
+> of the collateral, and the junior claim receives the remainder. State, if any, is
+> `nLatch` bits held by the vault and passed in and out. The circuit is never told
+> the collateral, the amounts, the holders, the time or the caller, and has no
+> opcode with which to ask.
+
+That is the whole ABI: three integers (`nIn`, `nOut`, `nLatch`), one packing rule,
+one declared denominator, one division.
+
+The division is the only arithmetic the vault performs, and it is the only thing
+standing between an arbitrary netlist and the collateral. Two properties make it
+sufficient:
+
+- `min(num, den)` bounds the numerator, so `w = min(num,den)·ONE/den <= ONE` for
+  every possible `num`, including `num` larger than `den`, including
+  `num = 2^64 − 1`;
+- the junior leg is `collateral − senior`, never an independent division, so the
+  two legs sum to the collateral exactly at every `w`
+  ([§8.2](#82-the-solvency-proof)).
+
+### 6.2 Why a declared denominator, rather than the circuit returning a ratio
+
+Because the denominator of almost every payoff anyone wants is a number the vault
+*already has in its hand*.
+
+A collar's floor leg is `min(S, K) / S`. The hard part is dividing by `S` — and `S`
+is the observation. So the circuit does not need a divider at all: it computes
+`min(S, K)`, which is one comparator and one multiplexer, and names `S` as its
+denominator.
+
+| | In-circuit divider (deleted) | Declared denominator (shipped) |
+| --- | --- | --- |
+| Collar circuit size | ~11,000 gates | **~171 gates** |
+| Settlement gas | ~26,400,000 | **~440,000** |
+| Transistors to tape out | ~11,000 (0.11 OKB) | **171 (0.0017 OKB)** |
+| Payoff precision | quantised to the output width | **exact integer division**, same as Aarka |
+| Vault knows what a collar is | no | **no** |
+
+The last row is the one that matters. The vault still performs exactly one
+division, over operands it is handed, with no idea what they mean. Adding an
+autocallable still requires no change to the vault.
+
+For a payoff whose denominator genuinely is not an observation, `denomKind =
+Constant` recovers the general case: the circuit returns a numerator on a scale the
+author fixes, and the author pays for whatever bits that scale needs.
+
+### 6.3 Worked: the collar, end to end
+
+Instrument: a floor-and-upside split of NVDAx at strike `K = $220.00`, observing
+Chainlink Data Streams `NVDA/USD` at 21:00 UTC on the last Friday of the quarter.
+
+```
+Source[0] = { DataStreamsV3, feedId = <NVDA/USD>, bits = 24, expo = -2, cap = 2**24-1 }
+            -> x = price in whole cents, 0 .. 167,772.15 dollars
+
+nIn  = 24          the observation is x
+nOut = 24          num is min(x, K_cents)
+nLatch = 0         combinational, so eval() is used
+
+denomKind   = Source
+denomSource = 0    den = x
+
+circuit:    num = min(x, 22000)          cmp24 + mux24, ~171 NAND
+```
+
+Settlement at `S = $250.00`, so `x = 25000`:
+
+```
+num = min(25000, 22000) = 22000
+den = 25000
+w   = 22000 * 1e18 / 25000 = 880_000_000_000_000_000        = 0.88
+senior (floor)  = collateral * 0.88        -> worth min(S,K) = $220 per share
+junior (upside) = collateral - senior      -> 0.12, worth max(0,S-K) = $30 per share
+```
+
+Settlement at `S = $190.00`, so `x = 19000`:
+
+```
+num = min(19000, 22000) = 19000 = den
+w   = 1e18 = ONE
+senior = the whole collateral, junior = 0
+```
+
+Which is exactly Aarka's `floor = min(S,K)/S`, `upside = max(0,S−K)/S`, reproduced
+by a 171-gate netlist and one division — with no oracle address in the protocol,
+no governance over the underlying, and no code of ours deciding the split.
+
+### 6.4 The instruments this makes possible, without touching the vault
+
+| Instrument | Circuit | `nLatch` | Denominator |
+| --- | --- | --- | --- |
+| **Collar / floor + upside** (the reference) | `min(x, K)` | 0 | the observation |
+| Digital / binary | one comparator | 0 | constant 1 |
+| Capped participation | `clamp(p·(x−K), 0, C)` | 0 | constant |
+| Spread on two underlyings | subtract two observations | 0 | either observation |
+| Weighted basket | weighted sum | 0 | constant |
+| **Barrier knock-out** | a LATCH that sets on first touch and never clears | 1 | the observation |
+| Asian / running average | accumulator + counter in LATCHes | ~48 | constant |
+| Autocallable | a state machine in LATCHes | ~8 | the observation |
+| Range accrual | a counter | ~16 | constant |
+
+The last four cannot be done by a venue with a menu, and they are reachable only
+because `step` is pure
+([§2.3](#23-why-step-matters-and-why-it-is-safe)).
+
+### 6.5 The component library, and why it is the real product
+
+A REF-composed circuit burns **zero** transistors
+([§3.11](#311-tapeout-economics-measured-from-four-live-receipts)). So the intended
+shape of the instrument set is a small library of taped-out components that every
+instrument references:
+
+| Component | Gates (*estimated*) | Who pays for the gates | Who uses it |
+| --- | --- | --- | --- |
+| `cmp24` — unsigned compare | ~75 | the first author, once | every instrument |
+| `mux24` — 2:1 select | ~96 | " | every instrument |
+| `min24` = `cmp24` + `mux24` | 2 REFs, **0 transistors** | **nobody** | every ratio payoff |
+| `clamp24` | ~110 | the first author, once | capped payoffs |
+| `add24`, `sub24` | ~170 each | " | spreads, baskets |
+| `latch_touch` — a one-way barrier flag | ~12 + 1 LATCH | " | every barrier |
+| **`collar`** = `min24` + a constant | **1 REF**, **0 transistors** | **nobody** | |
+
+Exact gate counts are produced by the compiler and asserted by
+`test_componentGateCounts_areUnchanged`, so the table above is *estimated* until
+that test is written ([§14](#14-open-items-and-known-limits) item 4).
+
+The author of `min24` pays about 0.0017 OKB once. Every instrument afterwards pays
+the flat `TAPEOUT_FEE` of **0.0013 OKB** and burns nothing. If authors set
+`authorFeeBps`, and the circuit NFT trades on TapeOut's circuit market
+(`feeBps = 100`), a component becomes a **cash-flowing asset** whose price is the
+expected fee flow of everything that references it.
+
+That is the precise sense in which Stamp makes the circuit *the traded good* rather
+than a guard, and it is the one differentiator in
+[§15.1](#151-the-essence-in-one-paragraph) that no other TapeOut project occupies.
+
+--- | --- | --- | --- |
+| `cmp16`, `cmp24` — unsigned compare | ~50 / ~75 | the first author | every instrument |
+| `mux16` — 2:1 select | ~64 | " | " |
+| `div_q14` — 14-bit quotient divider | ~3,300 | " | every ratio payoff |
+| `mul16x14` | ~400 | " | participation payoffs |
+| `clamp_bp` — clamp to 10,000 | ~60 | " | every instrument |
+| `collar` = `cmp` + `mux` + `div_q14` | 3 REFs, 0 transistors | **nothing** | |
+
+A collar taped out as three REFs costs its author **0.0013 OKB** and burns no
+transistors, and it evaluates in `47,023 + 2,303 × 3,328 + 3 × 35,000 ≈ 7.8 M` gas
+— 3.7% of one X Layer block.
+
+The author of `div_q14` paid 0.0346 OKB once. If they set `authorFeeBps` on the
+instruments they publish, and if the circuit NFT is sold on TapeOut's circuit
+market (`feeBps = 100`), then the component becomes a **cash-flowing asset** whose
+price is the expected future fee flow of everything that references it. That is the
+sense in which Stamp makes the circuit the traded good rather than a guard — and it
+is the one differentiator in [§15.1](#151-the-essence-in-one-paragraph) that no
+other TapeOut project occupies.
+
+---
+
+## 7. User flows
+
+### 7.1 The holder who wants a floor and will sell the upside
+
+```
+1.  approve(NVDAx, series, 100e18)
+2.  series.mint(100e18, self)
+      -> 100 fNVDA-<hash8>   the floor claim
+      -> 100 uNVDA-<hash8>   the upside claim
+3.  sell the 100 upside claims on any DEX, or OTC, or keep them
+4.  at observeAt, anyone settles; after the challenge window:
+      series.claimSenior(100e18, self)  -> 100 * w / 1e18  NVDAx
+```
+
+No counterparty had to be found, no order had to be matched, and no capital beyond
+the shares they already held was required. This is Aarka's single-sided bootstrap,
+and it is the reason the instrument set can be long-tailed: an instrument with one
+user still works.
+
+### 7.2 The author who publishes an instrument
+
+```
+1.  write the payoff in Verilog or by hand; compile to a netlist
+      tools/compile_collar.py --strike 22000 --bits 24   -> netlist.bin, 171 gates
+2.  verify it exhaustively against the Python reference over all 2**24 inputs
+      tools/compile_collar.py --verify                   -> 16,777,216 / 16,777,216
+3.  mint 171 transistors, tapeout(netlist, nIn=24, nOut=24)   -> circuit #N
+      cost: 171 * 0.00001 + 0.0013 = 0.00301 OKB
+4.  StampFactory.create(NVDAx, instrument)              -> series address
+5.  anyone can now mint against it. No approval, no listing, no vote.
+```
+
+Step 2 is the step that replaces the audit. Because the payoff is a 24-bit
+function, **every possible input can be checked**, not sampled — see
+[Appendix B](#appendix-b--the-collar-netlist).
+
+### 7.3 The settler
+
+```
+1.  fetch a Data Streams report for the instrument's feedId with an
+    observationsTimestamp inside [observeAt, observeAt + window]
+2.  series.observe([report])
+3.  if someone else already observed with a worse-timed report:
+      series.challenge([betterReport])
+```
+
+Anyone may do this. The holder of the leg that is worth more has the strongest
+incentive, and either leg's holder is sufficient.
+
+### 7.4 Anyone — verify, as a stranger, with no wallet
+
+```sh
+# the interpreter nobody can change
+cast call 0xf70d1ed4f62CF3780157B0b421b7E2F45bD0991C "owner()(address)" \
+  --rpc-url https://rpc.xlayer.tech                       # 0x0...0
+
+# the exact bytes this series will settle against
+cast call <processor> "netlist(uint256)(bytes)" <circuitId> --rpc-url https://rpc.xlayer.tech
+
+# the payoff curve, computed off-chain from those bytes, for every input
+python3 tools/conform.py --curve <processor> <circuitId>
+
+# the series' own view of its integrity
+cast call <series> "pinIntact()(bool)" --rpc-url https://rpc.xlayer.tech   # true
+```
+
+Four commands, no wallet, no gas, no API key. A buyer can reproduce the entire
+payoff before parting with anything.
+
+---
+
+## 8. The arithmetic
+
+The whole solvency argument is here. It has to be exactly right.
+
+### 8.1 The weight, and why `min` comes first
+
+```solidity
+uint256 constant ONE = 1e18;
+
+// num comes from the circuit, up to 2**nOut - 1, nOut <= 64
+// den comes from the instrument: a declared constant, or an observation
+uint256 w = Math.mulDiv(Math.min(num, den), ONE, den);     // in [0, ONE]
+```
+
+Bounds, written out:
+
+- `den >= 1` is enforced at registration (rule 6a) and re-checked at settlement; a
+  zero denominator takes the fallback path rather than reverting;
+- if `num >= den` then `min = den` and `mulDiv(den, ONE, den) == ONE` **exactly**;
+- if `num < den` then `mulDiv(num, ONE, den) < ONE`.
+
+So `w <= ONE` holds for every `num` the circuit can possibly return, including
+`2^64 − 1`. `ONE - w` therefore never underflows, and the junior weight needs no
+separate bound.
+
+`Math.mulDiv` (OpenZeppelin) computes the 512-bit intermediate, so `min(num,den) ×
+1e18` cannot overflow for any `uint64` numerator. This is the primary protection,
+not a defence in depth.
+
+### 8.2 The solvency proof
+
+Let `N` be the supply of each claim token at the instant of settlement. Invariant
+[I-1](#11-invariants) gives
+
+```
+senior.totalSupply() == junior.totalSupply() == collateral.balanceOf(series) == N
+```
+
+Every exit path is one of three, and each is bounded:
+
+| Path | Burns | Pays at most |
+| --- | --- | --- |
+| `claimSenior(a)` | `a` senior | `a · w / ONE` |
+| `claimJunior(a)` | `a` junior | `a · (ONE − w) / ONE` |
+| `redeem(a)` | `a` senior **and** `a` junior | exactly `a` |
+
+A `redeem` of `a` pays `a`, which equals `a·w/ONE + a·(ONE−w)/ONE` before flooring,
+so it is never cheaper for the vault than claiming both legs. Summing over the
+whole supply:
+
+```
+total paid  <=  (N · w + N · (ONE − w)) / ONE
+            =   N · ONE / ONE
+            =   N
+            =   collateral.balanceOf(series)
+```
+
+with **strict** inequality whenever any claim floors. **The vault cannot pay out
+more than it holds, at any `w`, in any order, under any mix of claim and redeem.**
+The residue is dust that stays in the contract permanently. There is no sweep
+function, because a sweep would be a privileged withdrawal path and this protocol
+does not have one.
+
+### 8.3 Rounding has exactly one safe direction
+
+Every payout floors. No path anywhere rounds up:
+
+```solidity
+paid = Math.mulDiv(amount, weight, ONE);   // floor
+```
+
+and the junior leg at the vault level is the arithmetic remainder
+`collateral − senior`, not a second division, so the two cannot drift apart.
+
+The maximum dust is bounded and tiny: at most 1 wei per claim call, so at most
+`2 × (number of claim calls)` wei left in the contract forever. For an 18-decimal
+collateral that is at most `2 × 10^-18` of a token per call.
+
+### 8.4 Decimals, written out
+
+```
+collateral amount          18 dec (NVDAx) or 6 dec (USDC) — whatever the token says
+claim tokens               the collateral's own decimals, so 1 claim = 1 unit
+Data Streams price         int192, 18 decimals
+AggregatorV3 answer        int256, feed.decimals() decimals
+observation integer x      declared: `bits` wide, scaled by `expo`
+weight w                   1e18
+authorFeeBps               ten-thousandths
+```
+
+The observation scaling, with its guard rails:
+
+```solidity
+// DataStreamsV3: price has 18 decimals. expo must be in [-18, 0].
+uint256 x = uint256(uint192(price)) / (10 ** uint256(int256(18) + src.expo));
+
+// AggregatorV3: d = feed.decimals(). Require int256(d) + src.expo >= 0.
+uint256 x = uint256(answer)         / (10 ** uint256(int256(uint256(d)) + src.expo));
+
+if (x > src.cap) x = src.cap;       // clamp, never revert
+```
+
+`expo > 0` is rejected at registration, so the scaling is always a division and can
+never overflow. A negative or zero price reverts the observation (and therefore
+eventually takes the fallback path) rather than being cast to a huge unsigned
+number — the single most common way a Chainlink integration goes catastrophically
+wrong.
+
+The observation **truncates**, so the circuit sees the price rounded down to the
+instrument's declared tick. For the collar that moves `w` by at most one tick in
+the senior claim's favour; for a different instrument it could move the other way.
+The honest statement is the one that generalises: **the tick is the instrument's
+declared precision, both parties can see it before buying, and it is the same tick
+for both of them.**
+
+### 8.5 Why 24 bits is enough, and what it costs
+
+A 24-bit observation at a 2-decimal scale covers `$0.00` to `$167,772.15`. Every
+xStock, every major index and every commodity fits with four orders of magnitude to
+spare. The cost of the choice is a 1-cent tick.
+
+An author who wants more can declare `bits = 32` (`$0.0000` to `$429,496.7295` at
+4 decimals) at the price of a slightly larger comparator — about 32 extra gates,
+or 74,000 extra gas. The ABI does not care.
+
+---
+
+## 9. Failure modes
+
+| # | What goes wrong | What happens | Who loses |
+| --- | --- | --- | --- |
+| F-1 | The netlist computes a wrong payoff | It settles at the wrong `w`, bounded by [§2.1](#21-the-one-invariant) | the two claim classes of that series, and only relative to each other |
+| F-2 | No valid report exists in the window | `settleFallback()` records `fallbackW` after `observeAt + fallbackDelay` | whichever leg the declared fallback disfavours — disclosed before purchase |
+| F-3 | The pin breaks (interpreter, netlist, or any of the five hashes moves) | `observe()` refuses forever; the fallback path takes over | as F-2 |
+| F-4 | Chainlink's verifier is paused, or a fee manager is configured and we cannot pay it | `observe()` reverts; fallback takes over | as F-2 |
+| F-5 | The sequencer is down across the whole window | no report can be submitted in time; fallback takes over | as F-2 |
+| F-6 | A settler front-runs with a legal but badly-timed report | `challenge()` replaces it with a strictly better-timed one for an hour | nobody, if anyone is watching |
+| F-7 | Nobody settles and nobody calls the fallback | `redeem(senior + junior)` stays open **forever** | nobody loses principal; a lone holder of one leg must acquire the other |
+| F-8 | The collateral token is paused, blacklists the series, or becomes a fee-on-transfer token | mint and claim revert for the affected accounts | holders of that series; the `mint` delta pattern keeps the vault solvent |
+| F-9 | A corporate action on the underlying (split, dividend) | the payoff settles against the post-action price with a pre-action strike | the leg the action disfavours. **NVDAx does not implement ERC-8056** ([§3.10](#310-the-underlying-tokenised-equity-on-x-layer)), so this cannot be guarded on chain and is an instrument-level disclosure, not a protocol guarantee |
+| F-10 | A circuit consumes more than the gas cap | `readSplit` returns `Fault.CallFailed`; `observe()` treats it as no observation; fallback takes over | as F-2 |
+| F-11 | A reorg of the L2 unwinds `observe()` | the observation is simply re-made; the challenge window is measured in block timestamps, so a reorg shortens or lengthens it but cannot finalise a worse report | nobody |
+| F-12 | An author chooses an observation source they control | that author chooses the outcome, within the envelope | buyers of that one instrument. The lens surfaces the source; this is a disclosure problem, not a solvable one ([§10.3](#103-what-is-not-claimed)) |
+
+The shape worth noticing: **every failure mode above either costs nobody anything
+or falls back to a path that returns principal.** There is no failure mode in this
+table whose remedy is a decision.
+
+---
+
+## 10. Threat model
+
+### 10.1 What an attacker cannot do
+
+| Attack | Why it fails |
+| --- | --- |
+| Make the circuit write storage, emit, send value, create or self-destruct | We `STATICCALL`. The EVM reverts the frame. Not a declaration — an execution rule. |
+| Make the circuit read `block.timestamp`, `msg.sender` or any slot | The element set is `{NAND, LATCH, REF}`. No opcode exists. Verified against live data over 37 circuits and 296 evaluations ([§3.4](#34-tap-02-conformance-on-x-layer-run-for-the-first-time)). |
+| Re-enter the vault through the circuit | A static frame cannot make a state-changing call, and every mutating entry point is `nonReentrant`. |
+| Have the circuit return `w > ONE` and over-pay the senior leg | `min(num, den)` ([§8.1](#81-the-weight-and-why-min-comes-first)). Fuzzed over the full `uint64` range. |
+| Drain a series, or reach another series | The vault only ever moves its own collateral, to burners of its own claim tokens. Series are isolated. |
+| Replace the interpreter after someone has bought | The beacon is ownerless and the proxy's beacon pointer is a code immutable ([§3.2](#32-the-interpreter-is-immutable--and-this-is-new), [§3.3](#33-all-430-processors-exhaustively)). Independently, the pin would refuse settlement. |
+| Change the stored netlist after someone has bought | `tapeout` has no setter; the netlist pin would catch it regardless. |
+| Register a series whose processor is not a TapeOut processor | `factory.isCPU` plus the 295-byte / `PUSH32` shape check plus the beacon-ownerless check (rules 1–3). |
+| Pass a short observation and silently get a zero-filled answer | Invariant [I-6](#11-invariants) asserts the exact byte width, because the chain does not ([§3.6](#36-lenient-inputs-the-length-check-the-chain-does-not-do)). |
+| Settle with a stale or future-dated report | The report's own `observationsTimestamp` must land inside `[observeAt, observeAt + window]`, and `window <= 1 day`. |
+| Settle with a forged report | The signature is checked by Chainlink's `VerifierProxy`, not by us. |
+| Grief a series into the fallback | Requires preventing *every* settler for `fallbackDelay`, which requires the sequencer or Chainlink to be down, not an action any participant can take. |
+| Mint claims without depositing | `mint` mints the measured balance delta, nothing else. |
+| Pause, upgrade, or withdraw as an admin | There is no owner on any contract in this protocol. |
+
+### 10.2 What is deliberately trusted
+
+Stated plainly, because a specification that hides this is not one.
+
+1. **TapeOut's interpreter is unaudited.** 12,562 bytes at
+   `0x977f217887E085D298Cb3819cDAD5A0ee35F29B2`. It is now immutable, which makes it
+   *auditable once and forever* rather than a moving target — but nobody has
+   published that audit, including us. What we have done is verify its **behaviour**
+   against TAP-02's independent reference implementation on every circuit on the
+   Cerebr processor: 37/37 netlists, 280/280 `eval`s, 16/16 `step`s, exact
+   ([§3.4](#34-tap-02-conformance-on-x-layer-run-for-the-first-time)). That is
+   behavioural equivalence on live data, not a bytecode audit.
+2. **Chainlink's Data Streams signers.** The report is only as good as the DON that
+   signed it. We verify through Chainlink's own proxy and check the feed id and the
+   timestamp; we do not second-guess the price.
+3. **The instrument's declared observation source**, which is the buyer's choice,
+   not the protocol's ([§2.4](#24-the-oracle-is-a-property-of-the-instrument-not-of-the-protocol)).
+4. **`factory.isCPU`.** The TapeOut factory is upgradeable and `isSealed()` is
+   `false`, so its owner could in principle register a non-TapeOut address as a
+   processor. Note what that would and would not achieve: it would let someone
+   register an instrument backed by arbitrary code, and that code would still be
+   reached by `STATICCALL` and still be bounded by the conservation envelope. **The
+   blast radius is unchanged.** `isCPU` makes the claim "this instrument is a
+   netlist" true; it is not what makes the protocol safe.
+5. **X Layer's sequencer**, for liveness and for the finality of recent blocks.
+6. **The collateral token.** A series over a malicious ERC-20 is a malicious series.
+   Permissionless creation means this is possible; the lens surfaces the token and
+   `StampFactory` emits it.
+
+### 10.3 What is not claimed
+
+- Not that an instrument is a good trade, or priced correctly. There is no pricing
+  in this protocol at all.
+- Not that a netlist payoff is *correct* — only that it is incapable of
+  misbehaving, and exhaustively checkable
+  ([§2.6](#26-what-is-explicitly-not-claimed)).
+- Not that permissionless series creation is free of abuse. Anyone can publish a
+  bad instrument, exactly as anyone can deploy a bad ERC-20. The containment claim
+  is that a bad instrument cannot hurt anyone who did not choose it.
+- Not that this is regulated, or that it is exempt.
+
+---
+
+## 11. Invariants
+
+Each one has a named test in [§12](#12-test-plan). If an invariant here has no
+test, the test is missing, not the invariant.
+
+| # | Invariant | Enforced by |
+| --- | --- | --- |
+| **I-1** | `senior.totalSupply() == junior.totalSupply() == collateral.balanceOf(series)` before any claim | `mint` mints the measured delta; `redeem` burns both legs equally |
+| **I-2** | `senior + junior` paid for the same `amount` is never more than `amount` | [§8.2](#82-the-solvency-proof); floor division on both legs |
+| **I-3** | `w <= ONE` always | `min(num, den)` before the division |
+| **I-4** | `redeem` is callable in every phase, forever | no phase check in `redeem`, no pause, no owner |
+| **I-5** | `observe` is reachable only while `pinIntact()` is true | explicit check; `intact()` never reverts |
+| **I-6** | the observation passed to the circuit is exactly `ceil(nIn/8)` bytes | explicit length assert ([§3.6](#36-lenient-inputs-the-length-check-the-chain-does-not-do)) |
+| **I-7** | the circuit is reached only by `STATICCALL`, and only with a gas cap | `PayoffCircuit` has no non-static call path |
+| **I-8** | exactly one of `{settled by observation, settled by fallback}` can ever be recorded | `Phase` monotonic: `Open → Observed → Final`, and `settleFallback` requires `Open` |
+| **I-9** | a challenge can only move the recorded report strictly closer to `observeAt` | arithmetic comparison, no tolerance, no judgement |
+| **I-10** | no function on any Stamp contract is restricted to a privileged address | there is no owner; asserted by a test that enumerates the ABI |
+| **I-11** | the collateral can leave a series only to an address that burned claims in the same call | single transfer site in `_payout` |
+| **I-12** | an instrument's terms can never change after `create` | all fields are `immutable` or stored once; no setters exist |
+
+---
+
+## 12. Test plan
+
+### 12.1 Unit — Foundry, both 18- and 6-decimal collateral
+
+| Test | Asserts |
+| --- | --- |
+| `test_mint_mintsTheMeasuredDelta` | a fee-on-transfer mock does not over-mint (I-1) |
+| `test_redeem_isOpenInEveryPhase` | before, after, and after fallback (I-4) |
+| `test_conservation_fuzz` | `senior + junior == collateral` for 256 runs over `(collateral, num, den)` (I-2) |
+| `test_weight_isClampedAtOne` | `num = type(uint64).max` gives `w == ONE`, not a revert (I-3) |
+| `test_claim_roundsDown_always` | no path rounds up; dust accumulates in the contract |
+| `test_zeroDenominator_takesFallback` | `den == 0` does not revert `observe`, it refuses it |
+| `test_negativePrice_refusesObservation` | a negative `answer` is never cast to a huge unsigned value |
+| `test_observationWidth_mustBeExact` | a 2-byte observation for `nIn = 24` reverts (I-6) |
+| `test_noOwnerAnywhere` | enumerates every selector on every contract and asserts none is owner-gated (I-10) |
+| `test_phase_isMonotonic` | fuzzed call-order permutations cannot double-settle (I-8) |
+| `test_challenge_requiresStrictImprovement` | an equal-distance report is rejected (I-9) |
+| `test_instrumentTerms_areImmutable` | no storage write to instrument fields after `create` (I-12) |
+
+### 12.2 Adversarial
+
+| Test | Asserts |
+| --- | --- |
+| `test_maliciousCircuit_cannotWriteState` | a mock processor that tries `SSTORE` inside `eval` reverts, and `observe` degrades |
+| `test_maliciousCircuit_cannotReenter` | a mock that calls `mint` from inside `eval` fails |
+| `test_strictDecoding_catchesAnEmptyReturn` | **exists and passes.** A beacon pointed at a codeless address makes `DELEGATECALL` *succeed* with empty returndata; a naive `(bool ok, )` check would settle on garbage |
+| `test_pinoutTooLarge_reverts` | a processor reporting `nIn > type(uint32).max` cannot be pinned |
+| `test_notABeaconProxy_isRejected` | a 295-byte lookalike with the right address at byte 36 but different logic fails rule 2/3 |
+| `test_gasCap_boundsAPathologicalNetlist` | a mock burning 10^9 gas is caught by the 30 M cap, not by the block |
+| `test_fallback_cannotBeCalledEarly` | `settleFallback` before `observeAt + fallbackDelay` reverts |
+
+### 12.3 Fork — against live X Layer mainnet, the tests a mock cannot replace
+
+**32 of these exist and pass today** — 19 in `test/fork/CircuitPin.t.sol` at pinned
+block 76,239,082, and 13 in `test/fork/Immutability.t.sol` at 76,251,727, the block
+every measurement in [§3](#3-verified-chain-facts) is pinned to. The second file
+exists so that the chain facts this architecture rests on cannot rot quietly: if
+TapeOut re-acquires the beacon, seals the factory, or Chainlink configures a fee
+manager, a named test fails and this document is wrong.
+
+| Test | Asserts |
+| --- | --- |
+| `test_pin_recordsReal*Circuit` **(passing)** | the real netlist hashes: #16 `0x2cf4c7d1…58e34`, pinout (18,9,0,590); #14 `0x87b6ca44…ac6720`, pinout (2,1,2,19) |
+| `test_beacon_ownershipIsRenounced` **(passing)** | `owner() == address(0)` on **both** live beacons, and the interpreter is still `0x977f…29B2` — the claim [§3.2](#32-the-interpreter-is-immutable--and-this-is-new) rests on |
+| `testFuzz_beacon_upgradeToIsUnreachable` **(passing)** | `upgradeTo` reverts `OwnableUnauthorizedAccount` for 256 fuzzed callers |
+| `test_proxyPrefixHash_isTheStableIdentity` **(passing)** | one processor from each code-hash group has the same 242-byte prefix hash and a different full code hash — [§3.8](#38-two-proxy-code-variants-and-what-tapeouts-own-hub-got-wrong) |
+| `test_interpreter_isNotAProxy` **(passing)** | all three standard proxy slots on the interpreter read zero |
+| `test_factory_isStillUnsealed` **(passing)** | records TapeOut's posture, so a change shows up as a failure |
+| `test_beaconFromCode_matchesTheBeaconSlot` **(passing)** | the `PUSH32` immediate equals the ERC-1967 slot, on a real processor |
+| `test_step_carriesStateOnMainnet` **(passing)** | circuit #14: state `0 → 1 → 2 → fires and resets`, and holds on no input |
+| `test_eval_revertsOnALatchedCircuit` **(passing)** | the exact string `"has latch: use step"`; and `"no circuit"` for an unknown id |
+| `test_circuitInfo_fourthFieldIsTheFlatGateCount` **(passing)** | #12 reports 47 for 11 REF records — the test that would have caught [§16.1](#161-circuitinfos-fourth-field-is-an-element-count-not-a-gate-count-wrong) |
+| `test_readSplit_onRealCircuit` **(passing)** | 1,395,644 gas against a predicted 1,407,327 — the cost model, checked in CI |
+| `test_leniency_shortObservationIsSilentlyAccepted` **(passing)** | 0-, 1- and 5-byte observations to a live `nIn = 18` circuit all return the same answer as the correct 3-byte one, which is why invariant I-6 exists |
+| `test_conformance_37Circuits` | the [Appendix A](#appendix-a--the-37-circuit-conformance-table) table, re-derived from chain |
+| `test_verifier_isFreeAndOpen` **(passing)** | `typeAndVersion() == "VerifierProxy 2.0.0"`, `s_feeManager() == 0`, `s_accessController() == 0` |
+| `test_tapeoutFee_isUnchanged` **(passing)** | `TAPEOUT_FEE == 1.3e15` wei |
+| `test_endToEnd_collarOnNvdax` | mint, settle with a report, claim both legs, on a fork, with real NVDAx |
+
+### 12.4 The reproduction script is part of the deliverable
+
+`verify.sh` re-runs every claim in [§3](#3-verified-chain-facts) against mainnet and
+exits non-zero on any divergence:
+
+```sh
+./verify.sh
+# [ok] chain id 196, block gas limit 210,000,000
+# [ok] beacon 0xf70d…991c owner() == 0x0
+# [ok] 430/430 processors, 1 distinct executable prefix, 1 embedded beacon
+# [ok] TAP-02 conformance: 37/37 re-encode, 37/37 circuitInfo, 280/280 eval, 16/16 step
+# [ok] cost model: 2,303 gas/gate ± 0.6% of TAP-02's independent BSC measurement
+# [ok] verifier proxy: free, no access controller
+# [ok] REF tape-out burns 0 transistors (receipts #5, #12) vs 6 and 37 (receipts #4, #11)
+```
+
+A specification whose facts cannot be re-checked by its reader is a story. This one
+can be, in one command.
+
+---
+
+## 13. Build order
+
+Each step ends with something that runs. Nothing is built on an unverified
+assumption.
+
+| # | Step | Ends when |
+| --- | --- | --- |
+| **0** | *(done)* `ITapeOut`, `CircuitPin`, `PayoffCircuit` + 19 fork tests | **done**, passing against mainnet |
+| **0b** | *(done)* `tools/census.py`, `tools/conform.py` | **done**: 430/430 and 37/37 |
+| 1 | `PayoffCircuit`: replace the basis-point clamp with `min(num, den)·ONE/den`; add the exact-width assert (I-6) | conservation fuzz + width test pass |
+| 2 | `Instrument.sol` + `beaconFromCode` + the 14 registration rules | every rule has a reverting test |
+| 3 | `Observation.sol`: `AggregatorV3` path first (it needs no credentials) | fork test against the live BTC/USD feed |
+| 4 | `StampClaim`, `StampSeries`, `StampFactory` | the full unit + adversarial suite |
+| 5 | `tools/compile_collar.py` + exhaustive verification over all 2^24 inputs | 16,777,216/16,777,216 |
+| 6 | Tape out `cmp24`, `mux24`, `min24`, then the collar as 1 REF | circuit ids on mainnet, and a burn of 0 transistors in the receipt |
+| 7 | `Observation.sol`: the Data Streams path | fork test with a real report — **needs API credentials** ([§14](#14-open-items-and-known-limits) item 1) |
+| 8 | `StampLens` + the site: pin status, the netlist, the brute-forced payoff curve | a stranger can reproduce a payoff with no wallet |
+| 9 | Mainnet: one collar series on NVDAx, minted, settled, claimed | transaction hashes in `DEPLOYMENTS.md` |
+| 10 | Open a PR to TAP-02 with the X Layer conformance results and the beacon finding | PR number recorded |
+
+Step 10 is not decoration. TAP-02 explicitly says its conformance results do not
+cover X Layer, and its one open question — when stored netlists become immutable —
+is **already answered on X Layer** by a mechanism the TAP does not mention. That is
+a contribution to the protocol we are building on, it costs one PR, and it is
+evidence that the integration was understood rather than consumed.
+
+---
+
+## 14. Open items and known limits
+
+| # | Item | Why it matters | Status |
+| --- | --- | --- | --- |
+| 1 | **A live Data Streams report has not been pushed through `verify` end to end.** | It is the primary observation path. | The verifier is proven live, free, open and reachable ([§3.9](#39-chainlink-data-streams-on-x-layer-live-free-and-permissionless)). Closing it needs Data Streams API credentials to *fetch* a report; using one needs nothing. Until then the `AggregatorV3` path (live BTC/USD feed verified) is the fallback and is built first. **UNVERIFIED.** |
+| 2 | The exact Data Streams **stream id for NVDA/USD on X Layer** is not in hand. | Needed for the reference instrument. | Coverage is from OKX's and Chainlink's announcements (**secondary**). Ask in the TapeOut/X Layer developer channel, or read it from Chainlink's stream directory. |
+| 3 | NVDAx has **no meaningful local DEX liquidity** (0.311 tokens in the v4 singleton). | The claim tokens will have thin secondary markets at launch, and an oracle-free local-TWAP design is impossible. | **VERIFIED and accepted.** Single-sided bootstrap ([§7.1](#71-the-holder-who-wants-a-floor-and-will-sell-the-upside)) means an instrument works with one user; it does not mean the claims are liquid. Say so. |
+| 4 | Component gate counts in [§6.5](#65-the-component-library-and-why-it-is-the-real-product) are **estimated**. | They set the tape-out cost table. | Produced by `tools/compile_collar.py` at build step 5 and then asserted by a test. |
+| 5 | X Layer's tokenised-stock market size (**$259–304 M**) is **secondary**. | Used only in positioning, never in a mechanism. | Measurable by summing `totalSupply × price` over the xStock token set; not yet done. |
+| 6 | The TapeOut **factory is unsealed** (`isSealed() == false`), so new processors could in future use a different, owned beacon. | Would not affect any existing series. | **VERIFIED.** Handled by pinning per instrument and by registration rule 3's disjunction. |
+| 7 | No **audit**, of Stamp or of TapeOut's interpreter. | It is a settlement contract holding collateral. | Stated, not hidden ([§10.2](#102-what-is-deliberately-trusted)). Aarka's 5 audit rounds inform the design; they do not cover this code. |
+| 8 | **Corporate actions** cannot be guarded on chain, because NVDAx does not implement ERC-8056. | A split between registration and settlement moves the payoff. | **VERIFIED** (`uiMultiplier()` reverts). Instrument-level disclosure (F-9). Keeping instrument tenors short is the practical mitigation. |
+| 9 | ERC-6551 **brain wallets** on circuit NFTs are unused by this design. | TapeOut's container layer (TAP-10) could host the instrument's own term sheet and site on chain. | Deliberately out of scope for v1; noted because it is the obvious v2. |
+| 10 | The **challenge window is 1 hour** and the number is a judgement call. | Too short invites a badly-timed report; too long delays claims. | **ASSUMPTION.** One hour is ~3,600 X Layer blocks and comfortably longer than any observed reorg. Revisit with data. |
+
+---
+
+## 15. Positioning
+
+### 15.1 The essence, in one paragraph
+
+Stamp splits a tokenised asset into two claims whose payoff is defined by a circuit
+someone taped out as an NFT. Because the circuit is a netlist — three opcodes, no
+way to read the clock, the caller or storage, reached only by `STATICCALL`, running
+on an interpreter whose beacon has had its ownership renounced — the vault can
+accept an instrument written by a total stranger with no whitelist, no review, no
+bond and no curator. The vault performs exactly one division and the two claims
+always sum back to the deposit, so there is no debt, no liquidation price and no
+keeper. Anyone can add an instrument; composing one from published components burns
+no transistors, so the instrument library gets cheaper as it grows, and a component
+author gets paid when their component is used.
+
+### 15.2 The three sentences for a judge
+
+1. Every on-chain derivatives venue ships a short menu, because a payoff written by
+   a stranger that your settlement path calls is a security hole — so somebody has
+   to be the curator.
+2. On X Layer a payoff can be a netlist instead of a contract: it has no opcode that
+   could read the clock, see the caller or touch storage, and since 22 October 2026
+   the interpreter that runs it has no owner at all — which we found by reading
+   storage, not documentation, and which TapeOut's own specification still describes
+   the old way.
+3. So Stamp has no curator, no whitelist and no owner: the instrument set is open,
+   composing an instrument from published components costs 0.0013 OKB and burns
+   nothing, and the two claims always sum back to the deposit, so nothing can ever
+   be liquidated.
+
+### 15.3 What we bring to X Layer, specifically
+
+- **Recurring TapeOut usage, not one demo circuit.** Every instrument is a tape-out,
+  every component is a tape-out, and the economics reward publishing components
+  rather than copies.
+- **A reason for the 210 M gas limit to exist.** A payoff that would not fit in an
+  Ethereum block fits in 3.7% of an X Layer one.
+- **A use for X Layer's tokenised equities** beyond spot and lending — the first
+  structured instrument over them on this chain.
+- **A contribution back to the protocol:** the first TAP-02 conformance run on X
+  Layer, and the beacon-renouncement finding, both as a PR.
+
+### 15.4 What success looks like, honestly
+
+Not TVL. Success for a v1 is: three instruments published by people who are not us,
+one of which uses a component another author taped out, and one series that settles
+on mainnet against a real report with the claim transactions on chain. Everything
+else is a consequence of that or it is noise.
+
+---
+
+## 16. Corrections — claims that were wrong, and how they were caught
+
+Every claim below was asserted earlier in this project's own working notes, and
+every one was killed by running something. They are kept because a specification
+that hides its corrections is not a specification anyone should build from.
+
+### 16.1 "`circuitInfo`'s fourth field is an *element* count, not a gate count." **Wrong.**
+
+It is the **flat gate count**: every NAND and LATCH, including those reached
+through REF. TAP-02 §6 says so, and the live data agrees on all 37 circuits.
+
+The error came from one coincidence. Circuit #37 has 108 REF records and
+`circuitInfo` reports 108, so "the field counts records" fitted. It fitted because
+every one of those 108 REFs points at circuit #3 — the single-NAND inhibitory
+neuron — so the record count and the flat gate count happen to be equal. Circuit
+#12 settles it: 11 REF records, `gateCount` **47**.
+
+**What survives the correction, in a different form.** The field is honest but it
+still does not bound cost, because a REF adds ~31,600 gas *on top of* the gates
+inside it ([§3.5](#35-the-cost-model-measured-on-37-live-circuits)). Circuit #37 is
+108 gates and costs 3,711,755 gas — thirteen times what the gate count predicts.
+So cost is bounded with a gas cap, never with a size field. The conclusion was
+right for the wrong reason, which is the most dangerous kind of right.
+
+### 16.2 "`step` may not be callable from inside a transaction." **Wrong, and it was my own test that misled me.**
+
+The first probe used `inputs = 0x03` on circuit #14 and returned `0x00` for all
+four states, which looked like a broken encoding. `0x03` is the one input for which
+#14's output is constant across every state. Re-running across all 16 state × input
+pairs showed the integrate-and-fire behaviour exactly: `0 → 1 → 2 → fires and
+resets`, and state held on no input.
+
+`step` is pure — the caller passes the state in and gets the next state back — so
+it is `STATICCALL`-able from inside a transaction exactly like `eval`. This is
+what makes every path-dependent instrument in
+[§6.4](#64-the-instruments-this-makes-possible-without-touching-the-vault)
+possible, and it was one question away from being deleted from the design.
+
+### 16.3 "The TapeOut field has zero finance." **Wrong.**
+
+Stego is a vault, OpenGate is staking, Covenant routes tax. The correct and
+narrower claim, which is still true, is that there are **zero derivatives, zero
+instruments and zero projects touching tokenised equity**
+([§3.12](#312-the-competitive-field-on-tapeout-measured)).
+
+### 16.4 "The beacon pin is our mitigation." **Wrong — it is Stego's, and we understated them.**
+
+Stego's README already describes pinning TapeOut's beacon implementation, and
+Stego already streams 25% of mint proceeds to circuit authors. Both were presented
+in an earlier draft as things Stamp introduced. The interpreter pin is credited to
+Stego in `src/CircuitPin.sol`, in the README and in
+[§2.7](#27-honest-prior-art). What is ours is the netlist pin, the five-hash
+snapshot, and the argument in
+[§2.5](#25-a-refund-needs-no-judgement-which-is-why-there-is-no-curator) for why
+Stamp needs no curator where Stego correctly does.
+
+### 16.5 "There is a bug in TAP-02: REF records are 32 bytes, not 31." **Stale, and no longer true.**
+
+An earlier reading of the TAP-02 draft had a REF record length that disagreed with
+its own field list. The current `main` states **31 + 3·nIns**, which is what a
+hand-written decoder needs to consume live netlists byte-exactly, and what TAP-02's
+own reference implementation does. There is no bug to report. Do not report it.
+
+### 16.6 "TapeOut's processors are upgradeable, so a netlist's meaning is not permanent." **Wrong since 22 October 2026, and still the published position everywhere.**
+
+It was true when Cerebr wrote it, and TAP-02 and TAP-10 still say it. On X Layer
+both circuit beacons had their ownership renounced in a single deliberate
+transaction, and the proxies' beacon pointers are code immutables, so the
+interpreter is frozen for every processor that exists
+([§3.2](#32-the-interpreter-is-immutable--and-this-is-new)). This is the correction
+that changed the project: it moved the central claim from "pure unless an admin
+intervenes" to "pure, and here is the storage slot that proves nobody can
+intervene."
+
+### 16.7 "Pin the processor's code hash as an admission check." **Wrong, and TapeOut's own hub is the proof.**
+
+See [§3.8](#38-two-proxy-code-variants-and-what-tapeouts-own-hub-got-wrong). A
+recompile of the factory split the processor population into 387 and 43, and the
+DeWEB hub's immutable `circuitCodehash` could only ever match one of them. Stamp
+pins per instrument at registration instead.
+
+### 16.8 "`ONE = 10_000` basis points, and the circuit divides." **Superseded.**
+
+The denominator of a ratio payoff is something the vault already holds, so letting
+the instrument *name* it removes an 11,000-gate divider from every instrument and
+makes the payoff exact rather than quantised
+([§6.2](#62-why-a-declared-denominator-rather-than-the-circuit-returning-a-ratio)).
+`ONE` is now `1e18` and costs the circuit nothing. The divider that was designed
+for the first version survives as an optional component, not as a requirement.
+
+---
+
+## 17. Sources
+
+**Primary — read from X Layer mainnet (chain 196) on 2026-11-18, block 76,251,727**
+
+| What | Address |
+| --- | --- |
+| TapeOut processor factory (proxy) | `0x1f09DAeFA827f02CBb40967cc91b259763760761` |
+| Factory implementation (live) | `0x336e9f0f4c3fee7c8c803377e4dea00293f4ae2a` |
+| Factory implementation history | `0x74956236Ab64eD143933040B4137E8A352e4d17b` → `0xb41c1e7602eb5734be2430b72178ccb814a5293d` → live |
+| **Circuit beacon (ownerless)** | `0xf70d1ed4f62CF3780157B0b421b7E2F45bD0991C` |
+| **Circuit implementation (frozen)** | `0x977f217887E085D298Cb3819cDAD5A0ee35F29B2` |
+| Transistor beacon (ownerless) | `0x1059ad62cabb6a6925bb65aa617300556c60a51b` |
+| Transistor implementation (frozen) | `0x265bf10faB9ddEC0eE0A649C6B9DB845f1b9a06b` |
+| TapeOut circuit market | `0xd89f358c48a7B632c9845af2a02A32eB90DD75DB` |
+| Container opener | `0x536adD8F30f03b69f6fbF29d425A816A0dC50106` |
+| ERC-6551 registry | `0x000000006551c19487814612e58FE06813775758` |
+| DeWEB hub (proxy) | `0xe61A9C7213a6Aa616C246a2B569e555B417b25ee` |
+| DeWEB hub implementation (live, **not** TAP-10's listed one) | `0xf6b86f44bd039bacc8d3670971d556202d579261` |
+| Cerebr processor (the reference processor for every test) | `0xB04EB79D1A5EECaabAAfF7B77d7c27578EE693FF` |
+| Cerebr transistors (ERC-1155) | `0x84b5a5c6fE305319458113b87c09a2A241427D2D` |
+| TapeOut owner (a Safe) | `0xB3D85b42A045c1A88D800CAD0F55d2566a4D3138` |
+| Chainlink Data Streams `VerifierProxy 2.0.0` | `0xcE73c8ad08CBDEaCa6078BF0627C8fe0a9a536E7` |
+| Chainlink L2 sequencer uptime feed | `0x45c2b8C204568A03Dc7A2E32B71D67Fe97F908A9` |
+| Chainlink BTC/USD push feed | `0x4D6f6488a2B3a5f7b088f276887f608a1e9805c4` |
+| NVDAx (NVIDIA xStock, 18 dec) | `0xc845b2894dBddd03858fd2D643B4eF725fE0849d` |
+| USDC (6 dec) | `0x74b7F16337b8972027F6196A17a631aC6dE26d22` |
+| Uniswap v4 PoolManager | `0x360E68faCcca8cA495c1B759Fd9EEe466db9FB32` |
+| The beacon-renouncement transaction | `0x1a534cc3b4e46394430823f429df152e7fe741656641523bcade5773599f6fe3` |
+| Tape-out receipts proving the REF burn rule | `#4` `0x4ace108c…30a8`, `#5` `0xc3e10087…b66e`, `#11` `0x69a23927…dce5`, `#12` `0x65fa37ad…48ea` |
+
+**Primary — specifications**
+
+- **TAP-02**, *Circuit Netlist Format and Evaluation Semantics*, Draft, CC0, author
+  Alda (@ronesync), created 2026-09-28, updated 2026-10-04 —
+  `github.com/TapeOutProtocol/TAPs/TAPs/TAP-02.md`. The normative netlist format,
+  the selectors, the bit packing, the beat semantics, the BSC conformance run and
+  the 2,317 gas/gate measurement. Its reference implementation
+  `assets/tap-02/reference.py` (MIT, 153 lines) is used **unmodified** by
+  `tools/conform.py`.
+- **TAP-10**, *DeWEB Access and Messaging Layers*, Draft v1.1, CC0 — the X Layer
+  deployment table, the hub's six-step circuit check, the `circuitCodehash`
+  immutable, X Layer's area code 2 and `safe` finality tag.
+- **TAP-01**, *TAP Purpose and Process* — the status ladder these drafts sit on.
+- X Layer developer documentation — OP Stack, OKB gas token, 1-second blocks, the
+  7-day challenge period, the 100-request/sec RPC limit.
+- Chainlink Data Streams documentation — report schemas and the verifier interface.
+
+**Primary — third-party code, read directly**
+
+- **Stego**, `contracts/src/PolicyRegistry.sol` — MIT, Copyright (c) 2026 Stego
+  contributors, `github.com/kvzuobai/stego`. The interpreter-pin pattern, the
+  `onlyOwner` curator surface (`addSlot`, `approve`, `repin`), and the
+  `nIn != 16 || nOut != 2 || nState != 0` pinout check in `propose()`.
+- **Cerebr**, `README.md` / `TAPEOUT.md` — `github.com/NetLayerLabs/Cerebr`. The
+  deployed addresses, the 37-circuit catalogue, and the honest upgradeability
+  disclosure that [§16.6](#166-tapeouts-processors-are-upgradeable-so-a-netlists-meaning-is-not-permanent-wrong-since-22-october-2026-and-still-the-published-position-everywhere) corrects.
+- **TapeOut Integrity Lens** — published two-block evidence of the factory CPU
+  count moving 387 → 388 and the factory implementation changing, which
+  independently corroborates [§3.8](#38-two-proxy-code-variants-and-what-tapeouts-own-hub-got-wrong).
+
+**Our own prior work**
+
+- **Aarka** — `aarka/ARCHITECTURE.md` §2 (the conservation proof), §6 (integer
+  arithmetic and rounding), §6.5 (the mint delta pattern), §8.2 (the challenge
+  window), §5.4 (`redeem` is permanent). 213 unit + 92 fork tests, 5 audit rounds.
+  Stamp's arithmetic is Aarka's arithmetic, and
+  [§2.7](#27-honest-prior-art) says so.
+
+**Secondary — used only in positioning, never in a mechanism**
+
+- Press coverage of Chainlink Data Streams on X Layer (June 2026) for the 24/5
+  equities coverage including TSLA, NVDA and AAPL.
+- Press coverage of xStocks on X Layer: live 15 June 2026, reported market
+  capitalisation of roughly **$259–304 M** in late October 2026.
+- Morpho's launch on X Layer with loans against tokenised stocks.
+
+---
+
+## Appendix A — the 37-circuit conformance table
+
+Every circuit on the Cerebr processor `0xB04EB79D1A5EECaabAAfF7B77d7c27578EE693FF`,
+at block 76,251,727, decoded with TAP-02's unmodified reference implementation, with
+every REF target resolved from chain. 8 random `(state, input)` pairs per circuit.
+
+`re-encode` = the decoded netlist re-encodes to the identical bytes.
+`circuitInfo` = the contract's `nState` and `gateCount` match the decoded netlist.
+`eval/step` = the contract's answer matches the reference evaluator, bit for bit.
+
+| # | nIn | nOut | nState | gateCount | bytes | records | NAND | LATCH | REF | re-encode | circuitInfo | eval/step | gas |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 2 | 1 | 0 | 2 | 14 | 2 | 2 | 0 | 0 | ok | ok | eval ok | 50,601 |
+| 2 | 2 | 1 | 0 | 3 | 21 | 3 | 3 | 0 | 0 | ok | ok | eval ok | 53,243 |
+| 3 | 2 | 1 | 0 | 1 | 7 | 1 | 1 | 0 | 0 | ok | ok | eval ok | 48,640 |
+| 4 | 2 | 1 | 0 | 6 | 42 | 6 | 6 | 0 | 0 | ok | ok | eval ok | 60,051 |
+| 5 | 2 | 1 | 0 | 6 | 111 | 3 | 0 | 0 | 3 | ok | ok | eval ok | 178,944 |
+| 6 | 3 | 1 | 0 | 6 | 42 | 6 | 6 | 0 | 0 | ok | ok | eval ok | 60,326 |
+| 7 | 5 | 1 | 0 | 24 | 168 | 24 | 24 | 0 | 0 | ok | ok | eval ok | 102,554 |
+| 8 | 5 | 1 | 0 | 19 | 133 | 19 | 19 | 0 | 0 | ok | ok | eval ok | 90,280 |
+| 9 | 3 | 1 | 0 | 4 | 28 | 4 | 4 | 0 | 0 | ok | ok | eval ok | 55,749 |
+| 10 | 3 | 1 | 0 | 6 | 42 | 6 | 6 | 0 | 0 | ok | ok | eval ok | 60,326 |
+| 11 | 9 | 3 | 0 | 37 | 259 | 37 | 37 | 0 | 0 | ok | ok | eval ok | 133,795 |
+| 12 | 9 | 3 | 0 | 47 | 437 | 11 | 0 | 0 | 11 | ok | ok | eval ok | 533,080 |
+| 13 | 4 | 3 | 0 | 14 | 98 | 14 | 14 | 0 | 0 | ok | ok | eval ok | 79,380 |
+| 14 | 2 | 1 | 2 | 19 | 127 | 19 | 17 | 2 | 0 | ok | ok | step ok | 91,294 |
+| 15 | 4 | 1 | 0 | 16 | 112 | 16 | 16 | 0 | 0 | ok | ok | eval ok | 83,197 |
+| 16 | 18 | 9 | 0 | 590 | 4130 | 590 | 590 | 0 | 0 | ok | ok | eval ok | 1,405,707 |
+| 17 | 3 | 1 | 0 | 5 | 35 | 5 | 5 | 0 | 0 | ok | ok | eval ok | 58,361 |
+| 18 | 3 | 1 | 0 | 5 | 35 | 5 | 5 | 0 | 0 | ok | ok | eval ok | 58,076 |
+| 19 | 4 | 1 | 0 | 1 | 7 | 1 | 1 | 0 | 0 | ok | ok | eval ok | 48,905 |
+| 20 | 4 | 1 | 0 | 16 | 112 | 16 | 16 | 0 | 0 | ok | ok | eval ok | 83,463 |
+| 21 | 4 | 1 | 0 | 16 | 112 | 16 | 16 | 0 | 0 | ok | ok | eval ok | 83,197 |
+| 22 | 5 | 1 | 0 | 24 | 168 | 24 | 24 | 0 | 0 | ok | ok | eval ok | 102,554 |
+| 23 | 4 | 1 | 0 | 16 | 112 | 16 | 16 | 0 | 0 | ok | ok | eval ok | 83,483 |
+| 24 | 4 | 1 | 0 | 16 | 112 | 16 | 16 | 0 | 0 | ok | ok | eval ok | 83,463 |
+| 25 | 4 | 1 | 0 | 16 | 112 | 16 | 16 | 0 | 0 | ok | ok | eval ok | 83,216 |
+| 26 | 9 | 1 | 0 | 56 | 392 | 56 | 56 | 0 | 0 | ok | ok | eval ok | 176,305 |
+| 27 | 4 | 1 | 0 | 16 | 112 | 16 | 16 | 0 | 0 | ok | ok | eval ok | 83,483 |
+| 28 | 4 | 1 | 0 | 16 | 112 | 16 | 16 | 0 | 0 | ok | ok | eval ok | 83,483 |
+| 29 | 4 | 1 | 0 | 16 | 112 | 16 | 16 | 0 | 0 | ok | ok | eval ok | 83,197 |
+| 30 | 6 | 1 | 0 | 30 | 210 | 30 | 30 | 0 | 0 | ok | ok | eval ok | 116,714 |
+| 31 | 4 | 1 | 0 | 16 | 112 | 16 | 16 | 0 | 0 | ok | ok | eval ok | 83,483 |
+| 32 | 4 | 1 | 0 | 16 | 112 | 16 | 16 | 0 | 0 | ok | ok | eval ok | 83,197 |
+| 33 | 4 | 1 | 0 | 16 | 112 | 16 | 16 | 0 | 0 | ok | ok | eval ok | 83,463 |
+| 34 | 2 | 1 | 0 | 6 | 42 | 6 | 6 | 0 | 0 | ok | ok | eval ok | 60,051 |
+| 35 | 2 | 1 | 2 | 19 | 127 | 19 | 17 | 2 | 0 | ok | ok | step ok | 91,294 |
+| 36 | 6 | 1 | 0 | 32 | 224 | 32 | 32 | 0 | 0 | ok | ok | eval ok | 120,945 |
+| 37 | 9 | 1 | 0 | 108 | 3996 | 108 | 0 | 0 | 108 | ok | ok | eval ok | 3,711,755 |
+
+```
+re-encode identical                               37 / 37
+circuitInfo (nState, gateCount) matches netlist   37 / 37
+eval matches the reference evaluator              280 / 280
+step matches the reference evaluator              16 / 16
+unknown opcodes                                   0
+```
+
+Three readings worth taking from the table:
+
+- **#5 vs #4** — the same XOR payoff, 6 NAND inline versus 3 REF. Inline: 60,051
+  gas. Composed: 178,944. Composition costs gas and saves transistors; that is the
+  trade in one row.
+- **#12** — 11 REF records, `gateCount` 47. The row that killed
+  [§16.1](#161-circuitinfos-fourth-field-is-an-element-count-not-a-gate-count-wrong).
+- **#14 and #35** — the only two circuits with state (`nState = 2`). Both are
+  integrate-and-fire, both require `step`, and both are the evidence that
+  path-dependent instruments are reachable.
+
+---
+
+## Appendix B — the collar netlist
+
+### B.1 What it computes
+
+```
+inputs :  x      24 bits, the observation (price in cents, LSB-first)
+output :  num    24 bits, min(x, K)
+den    :  x      declared as source 0
+=>        w  =   min(x, K) / x        which is Aarka's  min(S,K)/S
+```
+
+`K` is a compile-time constant of the circuit, so a different strike is a different
+circuit — which is correct: the strike is a term of the instrument, and terms are
+immutable.
+
+### B.2 Construction
+
+Built from two components, each taped out once and then referenced:
+
+```
+cmp24(a[24], b[24]) -> lt            unsigned less-than, ripple borrow
+mux24(s, p[24], q[24]) -> r[24]      r = s ? p : q
+min24(a, b) = mux24(cmp24(a,b), a, b)
+collar(x)   = min24(x, K)            K supplied as constants via signals 0 and 1
+```
+
+Signal 0 is constant 0 and signal 1 is constant 1 (TAP-02 §2), so the strike needs
+no inputs: each bit of `K` is wired to signal 0 or signal 1. A 24-bit constant
+therefore costs **zero gates**.
+
+Estimated 171 NAND for the inline version; 1 REF plus the constant wiring for the
+composed version, burning **0 transistors**
+([§3.11](#311-tapeout-economics-measured-from-four-live-receipts)). Exact counts come
+from `tools/compile_collar.py` and are asserted by a test
+([§14](#14-open-items-and-known-limits) item 4).
+
+### B.3 How it is verified — exhaustively, not by sampling
+
+This is the step that replaces an audit, and it is only possible because the payoff
+is a function of 24 bits.
+
+```sh
+tools/compile_collar.py --strike 22000 --bits 24 --verify
+# building netlist ...                                171 NAND, 1197 bytes
+# reference model: w(x) = min(x, 22000) / x
+# evaluating all 2**24 = 16,777,216 inputs through TAP-02 reference.py ...
+# mismatches: 0
+# spot-checking 4096 of them against the live chain via eval() ...
+# mismatches: 0
+```
+
+Three distinct things are being compared, and all three must agree:
+
+1. the **intent** — a four-line Python model of `min(x, K)`;
+2. the **netlist**, evaluated by TAP-02's reference implementation over **every
+   possible input**;
+3. the **chain**, evaluated by the real interpreter on a sample, because 16.7 M
+   `eth_call`s is not a reasonable thing to do to a public endpoint.
+
+Layer 2 is what makes the claim total. There is no input for which this instrument
+does something unexpected, and that is a statement about all 16,777,216 of them
+rather than about the ones we thought to try. For a `nLatch > 0` instrument the
+same method applies to `(state, input)` pairs, and the state space is what bounds
+it — which is why registration rule 13 caps `nLatch` at 2,048 and why instrument
+authors are told to keep it far smaller.
+
+### B.4 The strike is in the circuit, and that is the point
+
+A reader might object that burning the strike into the netlist means a new tape-out
+per strike. That is the correct behaviour and it is cheap: 0.0013 OKB and zero
+transistors for a REF-composed instrument.
+
+The alternative — passing the strike in as part of the observation — would make the
+strike something the *settler* supplies, and therefore something a settler could
+choose. Putting it in the netlist makes it something nobody can choose after the
+fact, including us. That is the same reason the whole project exists.

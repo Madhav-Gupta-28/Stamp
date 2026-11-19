@@ -1,0 +1,88 @@
+# Stamp
+
+**A payoff stamped into silicon.**
+
+Tokenised-asset instruments on X Layer whose payoff function is a taped-out circuit
+rather than a contract. A netlist has no opcode that could read the clock, see the
+caller or touch storage, and the interpreter that runs it has no owner — so the
+vault can accept an instrument written by a stranger with no whitelist, no review,
+no bond and no curator.
+
+> **[ARCHITECTURE.md](./ARCHITECTURE.md) is the specification.** It is complete
+> enough to build this project from an empty directory, every number in it was read
+> from X Layer mainnet at a pinned block, and §16 lists every claim this project got
+> wrong and how it was caught. Read that, not this.
+
+## What exists
+
+| File | What it does | Tested |
+| --- | --- | --- |
+| `src/ITapeOut.sol` | The processor and beacon interfaces. Every selector verified on chain 196. | — |
+| `src/CircuitPin.sol` | Two orthogonal integrity pins on a circuit: interpreter and netlist. | 19 fork tests |
+| `src/PayoffCircuit.sol` | Reads a settlement ratio under a gas cap with strict decoding, and the conservation envelope. | fuzzed |
+| `test/fork/Immutability.t.sol` | The chain facts the design rests on, so they cannot rot quietly. | 13 fork tests |
+| `tools/census.py` | All 430 processors: code size, embedded beacon, distinct code prefixes. | 430/430 |
+| `tools/conform.py` | The TAP-02 conformance run, on X Layer, for the first time. | 37/37 |
+
+```
+forge test --match-path "test/fork/*"
+32 passed, 0 failed          # against real X Layer mainnet state, nothing mocked
+                             # except the tamper cases, which exist to prove the pins fire
+```
+
+No vault yet, deliberately. These are the parts the whole design rests on, so they
+are built and tested against real mainnet state before anything is built on top.
+[§13](./ARCHITECTURE.md#13-build-order) is the order the rest goes in.
+
+## The security model, in one line
+
+> **The circuit chooses the split. The vault enforces that a split is all it can
+> choose.**
+
+A payoff circuit returns one number. The vault clamps it against a denominator the
+instrument declared and does the division itself, with the junior leg as the
+remainder — so conservation is arithmetic outside the circuit, not a property the
+circuit is trusted to have. The worst a malicious or simply broken netlist can do is
+misallocate between two claim classes who both chose that instrument.
+
+That is why there is no curator, bond, slashing or whitelist, and no owner on any
+contract here.
+
+## The headline finding
+
+TapeOut's processors are beacon proxies, and every published description of them —
+including TapeOut's own TAP-02 and TAP-10, and Cerebr's README — says the
+interpreter behind the beacon can be replaced.
+
+**On X Layer that stopped being true on 22 October 2026.** Both circuit beacons had
+their ownership renounced in one deliberate transaction, and the beacon address
+inside every processor proxy is a bytecode immutable rather than a storage slot. So
+the interpreter is frozen for all 430 processors, nobody can change it, and TAP-02's
+one remaining open question — when stored netlists become immutable — is already
+answered here, by a mechanism the specification does not mention.
+
+```sh
+cast call 0xf70d1ed4f62CF3780157B0b421b7E2F45bD0991C "owner()(address)" \
+  --rpc-url https://rpc.xlayer.tech
+# 0x0000000000000000000000000000000000000000
+```
+
+Full evidence, including the transaction and the bisected block,
+in [§3.2](./ARCHITECTURE.md#32-the-interpreter-is-immutable--and-this-is-new).
+
+## Attribution
+
+The interpreter pin is the pattern used by **Stego** — MIT, Copyright (c) 2026 Stego
+contributors, [github.com/kvzuobai/stego](https://github.com/kvzuobai/stego),
+`contracts/src/PolicyRegistry.sol`. Our implementation is independent and adds the
+netlist pin, but the idea of pinning TapeOut's beacon came from reading theirs, and
+it belongs to them.
+
+`tools/tap02/reference.py` and `tools/tap02/vectors.json` are TapeOut's own TAP-02
+reference implementation and test vectors, MIT and CC0, kept **byte-identical** to
+upstream so that a disagreement means the chain and the specification disagree
+rather than that our decoder is wrong.
+
+The payoff primitive, the conservation proof and the rounding discipline come from
+**Arka**, our own prior work, and are credited in
+[§2.7](./ARCHITECTURE.md#27-honest-prior-art).
