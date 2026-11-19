@@ -1,12 +1,24 @@
 # Stamp
 
-**A payoff stamped into silicon.**
+**Sell the half of your position you don't want, under terms neither side can change.**
 
-Tokenised-asset instruments on X Layer whose payoff function is a taped-out circuit
-rather than a contract. A netlist has no opcode that could read the clock, see the
-caller or touch storage, and the interpreter that runs it has no owner — so the
-vault can accept an instrument written by a stranger with no whitelist, no review,
-no bond and no curator.
+You hold a tokenised stock. You want to keep the downside protection and sell the
+upside above a strike. Stamp lets you post exactly that offer, at a price you set,
+and anyone can take it — and settles it against a payoff that is a **taped-out
+circuit**, not a contract. A netlist has no opcode that could read the clock, see
+the caller or touch storage, and the interpreter that runs it has no owner. So
+neither side can change the terms afterwards, and the vault can accept an
+instrument written by a stranger with no whitelist, no review, no bond and no
+curator.
+
+There is no pool, no market maker and no liquidity assumption. There are two
+people who disagree about a price, and a chip that settles between them.
+
+> *"So I deposit one token and get two, and then go sell one?"* No — that is a
+> split-token vault, and it needs a market this chain does not have (**0.311
+> NVDAx** across every Uniswap v4 pool, measured). Stamp creates the two legs
+> **as a trade**: a maker names a price, a taker pays it, and both sides hold the
+> leg they chose. See [§2.9](./ARCHITECTURE.md#29-a-counterparty-not-a-market).
 
 > **[ARCHITECTURE.md](./ARCHITECTURE.md) is the specification.** It is complete
 > enough to build this project from an empty directory, every number in it was read

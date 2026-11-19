@@ -1,12 +1,16 @@
 # Stamp — Architecture
 
-**A payoff stamped into silicon.**
+**Sell the half of your position you don't want, under terms neither side can change.**
 
-> A derivative is a promise about arithmetic. On chain we keep the promise by
-> deploying code and asking people to trust it. Stamp settles against a netlist
-> instead: an artifact with no opcodes, which cannot read the clock, cannot see
-> who is calling, and cannot answer differently tomorrow — not because it was
-> audited, but because there is nothing in it that could.
+> You hold a tokenised stock. You want to keep the downside protection and sell
+> the upside above a strike. Stamp lets you offer exactly that, at a price you
+> set, to anyone — and settles it against a payoff that is a taped-out circuit:
+> an artifact with no opcodes, which cannot read the clock, cannot see who is
+> calling, and cannot answer differently tomorrow. Not because it was audited,
+> but because there is nothing in it that could.
+>
+> There is no pool, no market maker and no liquidity assumption. There are two
+> people who disagree about a price, and a chip that settles between them.
 
 ---
 
@@ -58,13 +62,14 @@ Five conventions:
 | [10](#10-threat-model) | Threat model |
 | [11](#11-invariants) | Invariants |
 | [12](#12-test-plan) | Test plan |
-| [13](#13-build-order) | Build order |
+| [13](#13-build-order--the-18-day-map) | Build order, as an 18-day map with a cut list |
 | [14](#14-open-items-and-known-limits) | Open items and known limits |
-| [15](#15-positioning) | Positioning |
+| [15](#15-positioning) | Positioning, the business model, and the scorecard |
 | [16](#16-corrections--claims-that-were-wrong-and-how-they-were-caught) | Corrections |
 | [17](#17-sources) | Sources |
 | [A](#appendix-a--the-37-circuit-conformance-table) | The 37-circuit TAP-02 conformance table |
 | [B](#appendix-b--the-collar-netlist) | The collar netlist, and how it is verified |
+| [C](#appendix-c--the-field-measured) | The competitive field, enumerated on chain and on GitHub |
 
 ---
 
@@ -164,7 +169,8 @@ Three measured facts, each verified below, and each one a hard requirement:
 ### 1.5 The concrete failure this design is a response to
 
 A holder of 100 tokenised NVDA wants to keep the downside protection and sell the
-upside above $220 for the next quarter. Today, on any chain, they have three options:
+upside above $220 for the next quarter. Today, on any chain, they have three
+options:
 
 1. **Sell a call on a centralised venue.** Requires an account, KYC, margin, and
    the venue's permission to trade that underlying at all.
@@ -174,14 +180,37 @@ upside above $220 for the next quarter. Today, on any chain, they have three opt
 3. **Borrow against the position and buy protection.** Introduces a loan, a
    liquidation price, and a keeper that can fail.
 
-Option 3 is the one that actually gets built, and it is the one that fails. Stamp's
-answer is none of the three: the holder deposits the token, chooses a published
-instrument — including one a stranger taped out an hour ago — and receives two
-claims that always sum back to exactly one token. There is no loan, so there is no
-liquidation price. There is no venue listing, so there is no governance. There is
-no keeper, so there is nothing to fail.
+Option 3 is the one that actually gets built, and it is the one that fails.
 
----
+Stamp's answer is none of the three. The holder posts an **offer**: 100 units of
+the upside leg of a published instrument, at 5 USDC each. Anyone can take it, in
+part or in whole. When someone does, the holder has 500 USDC and a floor, the
+taker has the upside, and the terms of the trade are a netlist that neither of
+them can alter afterwards. There is no loan, so there is no liquidation price.
+There is no venue listing, so there is no governance. There is no keeper, so
+there is nothing to fail.
+
+### 1.6 What this is not, said at the start
+
+A design in this shape invites one specific and fair suspicion, so it is worth
+disposing of before the mechanism: *"you deposit one token and get two, and then
+you have to go and sell one somewhere."*
+
+That describes a split-token vault, which is 2020-era DeFi and is not what this
+is. The distinction is [§2.9](#29-a-counterparty-not-a-market), and it is
+load-bearing rather than cosmetic:
+
+- **A split-token vault needs a market.** It mints both legs to the depositor and
+  assumes a venue exists where the unwanted leg can be sold. On X Layer no such
+  venue exists — Uniswap v4's singleton holds **0.311 NVDAx** across every pool
+  ([§3.10](#310-the-underlying-tokenised-equity-on-x-layer)) — so a design that
+  depends on one is a design that does not work here.
+- **Stamp needs a counterparty.** The two legs are created *as a trade*, at a
+  price the maker names, and the two sides hold them by construction. No pool, no
+  market maker, no auction, no liquidity.
+
+The product is a term sheet, not a farm. Nothing in it offers a yield, and
+[§2.6](#26-what-is-explicitly-not-claimed) says so in the protocol's own words.
 
 ## 2. Why this mechanism is correct
 
@@ -355,6 +384,103 @@ privileged withdrawal.
 | Rule 3 as a hard **requirement** that the interpreter be provably frozen | It rejected instruments that are safe. The Pin already detects any interpreter change and the series falls back to returning principal, so "frozen" buys a stronger *claim*, not safety. And gating admission on a code hash is the §3.8 mistake. It is now a recorded flag, and the conjunction of both conditions rather than the disjunction. |
 | `ONE = 10_000` (basis points), the first choice | With the vault doing the division, the scale costs the circuit **nothing**, so there is no reason to pay for precision in gates. `ONE = 1e18` matches Aarka and removes quantisation from the payoff entirely. |
 | The names Plinth, Kavach, Coverage, Collar, Carve, Hundi, Bench, Deed, Scrip, Ledge, Etch, Ingot, Arca | Recorded in `naming-doctrine`. Carve collided with CARV, an OKX investment. Arca collides with NYSE Arca and with Arca Labs, both in this exact sector. Ingot means the unformed blank, and reads as bullion. Etch's most famous referent is a toy whose whole function is being erasable. |
+
+### 2.9 A counterparty, not a market
+
+This is the decision that changed the design, and it came from a measurement that
+contradicted an earlier draft of this document.
+
+**The measurement.** On X Layer, NVDAx has real supply (363,255 tokens on
+2026-11-19, growing 7.8% in a day) and real movement (~10,000 transfers a day,
+with a $2.1M wrapper vault behind it). But across *every pool in Uniswap v4's
+singleton* there are **0.311 NVDAx**. The liquidity on this chain is in the stock
+itself, not in anything derived from it, and eighteen days is not long enough to
+create a market in a new claim token.
+
+**What that kills.** The first version of this design minted both legs to the
+depositor and left them to sell the one they did not want. That is only a product
+if a venue exists. Here it is a product with one working half, and
+"single-sided bootstrap" — true, and inherited from Aarka — papers over it:
+being able to *mint* with one user is not being able to *sell* with one user.
+
+**What replaces it.** Creation becomes the trade:
+
+```
+maker:  open(100e18, ask = 5 USDC per leg, quote = USDC)
+            100 senior legs  -> the maker
+            100 junior legs  -> escrowed in the series, offered at 5 USDC each
+taker:  take(maker, 40)
+            40 × 5 = 200 USDC  -> the maker, directly
+            40 junior legs      -> the taker
+maker:  cancel(60)             -> the unsold 60 junior legs return to the maker
+```
+
+Six properties, and each one is the answer to an objection:
+
+| Property | Why it matters |
+| --- | --- |
+| The maker names the price | No oracle for the premium, no pricing model in the protocol, nothing to manipulate |
+| The quote asset goes **maker ↔ taker directly** | The series never holds or routes a second asset. Inherited from Aarka §2 and preserved exactly |
+| Partial fills | A 100-unit offer can be taken 40 at a time by different people |
+| `cancel` returns the unsold legs | The maker then holds both legs, which **is** the old design. So this change is strictly additive: the previous behaviour is now the "nobody took it" branch |
+| No pool, no AMM, no auction, no schedule | Nothing to bootstrap, nothing to seed, no inventory risk |
+| Both legs are held by people who chose them | The claims never need a secondary market to have been worth creating |
+
+**The honest tension.** Aarka's architecture says, in its own §1, that there is no
+auction — because every on-chain options protocol that died (Ribbon, Lyra, Dopex)
+sold inventory through a scheduled auction into a handful of market makers. A
+fixed-price offer is not an auction: there is no schedule, no clearing price, no
+privileged taker and no inventory held by the protocol. It is a limit order with
+one side. But the family resemblance is close enough that it should be named here
+rather than discovered by a reader.
+
+**What is still not solved.** The claims remain illiquid *after* creation. A taker
+who changes their mind before settlement has no venue to exit into, and must hold
+to settlement or find a bilateral buyer. That is a real limit, it is listed in
+[§14](#14-open-items-and-known-limits) item 3, and the design's answer is only
+that holding to settlement is a complete outcome rather than a trap: both legs
+pay at settlement, and `redeem` is open to anyone holding a matched pair.
+
+### 2.10 Why the term sheet belongs on DeWEB
+
+The terms of a Stamp instrument are canonical on chain, in the `Instrument` struct
+([§5.1](#51-instrument--what-the-author-commits-to-once)). That is the truth of
+what will settle. But nobody can read a struct, and the gap between "the terms are
+on chain" and "a person can see the terms" is exactly where mis-selling lives.
+
+DeWEB (TAP-10) closes it. Every circuit NFT has an ERC-6551 container, and
+TapeOut's `SiteRegistry` serves files from that container, on chain, with a
+SHA-256 for every file. So an instrument's human-readable term sheet can live at
+
+```
+tape://<circuitId>.2.<processorNumber>.tape        2 is X Layer's area code
+```
+
+hosted by the circuit itself, with no server, no domain and no gateway that can
+lie. **Verified on X Layer**, and cheaper than expected
+([§3.13](#313-deweb-is-live-free-to-activate-and-almost-unused)): opening a
+container costs **0.08 OKB** once, activating the name costs **nothing**, and
+writing the file costs gas.
+
+The part that makes this more than decoration is that the page is **checkable
+against the chain**:
+
+1. Stamp computes `termsDigest = sha256(canonical encoding of the Instrument)`
+   on chain, with the SHA-256 precompile, at registration. It is a pure function
+   of the pinned terms.
+2. `tools/termsheet.py` renders the canonical term sheet deterministically from
+   those same terms, and the rendering carries the digest.
+3. The page is published to the container with `putFile(..., sha256Hash, data)`.
+4. Anyone — a buyer, a judge, the lens — reads `fileInfo(container, path)` and
+   compares. **If the published page is not the canonical rendering of the
+   on-chain terms, the comparison fails and the lens says so.**
+
+So the author cannot publish a term sheet that flatters their instrument. They can
+publish the true one, or a page that is visibly not the true one. This is the same
+move as the rest of the design: replace a promise with something that cannot
+answer differently.
+
+---
 
 ---
 
@@ -862,6 +988,69 @@ tokenised equity. (An earlier draft of this document said "zero finance", which 
 wrong — Stego is a vault, OpenGate is staking, Covenant routes tax. See
 [§16.3](#163-the-tapeout-field-has-zero-finance-wrong).)
 
+### 3.13 DeWEB is live, free to activate, and almost unused
+
+Every address TAP-10 lists for X Layer was re-read today, and — unlike the DeWEB
+hub ([§3.8](#38-two-proxy-code-variants-and-what-tapeouts-own-hub-got-wrong)) —
+the site layer's implementations **match the specification exactly**:
+
+| Contract | Address | ERC-1967 implementation | Matches TAP-10 |
+| --- | --- | --- | --- |
+| `SiteRegistry` (proxy) | `0xd6EFb7adCc9c83dC4924Ad56f6a8E4e969b9ADB6` | `0xa85c4143d1D4A77f54b8e4ecC9E6D1418Afea45f` | **yes** |
+| `DomainBinding` (proxy) | `0x68809Fd2fb343aA57D0aeB7f33Defe477c9666f9` | `0x5eBF29b80789e548907C707530C3C7607C4347Df` | **yes** |
+| Container opener | `0x536adD8F30f03b69f6fbF29d425A816A0dC50106` | not a proxy, 2,604 bytes | **yes** |
+| Container implementation | `0xAC4F791353eE9F06e2C50Ae4C34680D28Ea52a57` | — | **yes** |
+| Container payments table | `0x13b8AFa4Fd1b29B09D23A57A75ba8D3078d44858` | — | **yes** |
+| ERC-6551 registry | `0x000000006551c19487814612e58FE06813775758` | — | **yes** |
+
+All twelve `SiteRegistry` functions TAP-10 documents are present in the live
+implementation at the documented selectors, checked by extracting the dispatch
+table: `fileInfo` `0x6c609107`, `read` `0xccaa7afb`, `readRange` `0x15a4cae2`,
+`putFile` `0xfab2ed82`, `appendChunk` `0xe2b51347`, `removeFile` `0x0a9c1871`,
+`setFallback` `0x4dc21ad0`, `setOperator` `0xc88cb026`, `pathCount` `0xb554782b`,
+`pathsRange` `0xb056072c`, `isOpenedContainer` `0x8951bab2`, `fallbackPath`
+`0xa76c7713`.
+
+**The costs, measured rather than quoted:**
+
+```sh
+OP=0x536adD8F30f03b69f6fbF29d425A816A0dC50106
+cast call $OP "FEE()(uint256)" --rpc-url https://rpc.xlayer.tech
+# 80000000000000000            = 0.08 OKB, one-time, per container
+
+cast call $OP "open(address,uint256)" <processor> 16 --from <holder> --rpc-url ...
+# reverts 0xf04f3db2 0000..0000 011c37937e080000
+#                    ^ sent 0   ^ required 0.08 OKB     -- the fee, confirmed by simulation
+
+cast call 0x68809Fd2fb343aA57D0aeB7f33Defe477c9666f9 "monthlyFee()(uint256)" ...
+# 0                            = activating an on-chain name is FREE on X Layer
+```
+
+So the whole DeWEB cost of publishing an instrument's term sheet is **0.08 OKB
+plus gas**, once. TAP-10 requires that a client read `monthlyFee()` at payment
+time and never hard-code it, which `tools/termsheet.py` does.
+
+**And it is essentially unused.** Cerebr's circuit #5 is one of the few containers
+that has been opened at all:
+
+```sh
+cast call $OP "isOpened(address,uint256)(bool)" <cerebr> 5   ...   # true
+cast call $OP "accountOf(address,uint256)(address)" <cerebr> 5 ... # 0x9E1d3eC3B3D0fe84997df0E065a96a7c93c13166
+cast call <SiteRegistry> "pathCount(address)(uint256)" 0x9E1d…3166  # 0
+cast call <DomainBinding> "isContainerLive(address)(bool)" 0x9E1d…3166  # false
+```
+
+Opened, zero files, name not activated. (The account address independently matches
+Cerebr's own README, which records "brain wallet of circuit #5 opened → account
+`0x9E1d…3166`" — a useful cross-check that `accountOf` is the right derivation.)
+
+Criterion 3 of the judging rubric names DeWEB explicitly
+([§15.5](#155-how-this-scores-against-the-published-criteria)). A working,
+chain-verifiable on-chain term sheet is therefore both the right home for an
+instrument's terms and close to the first real use of the facility on this chain.
+
+---
+
 ---
 
 ## 4. System architecture
@@ -901,13 +1090,14 @@ wrong — Stego is a vault, OpenGate is staking, Covenant routes tax. See
 | `src/PayoffCircuit.sol` | 170 | — | Gas-capped, strictly-decoded `eval` / `step`, LSB-first bit unpacking, the clamp and the conservation envelope. |
 | `src/Observation.sol` | 160 | — | Turns a declared source into bits: Data Streams report verification, `AggregatorV3` read, scaling, clamping, packing. |
 | `src/Instrument.sol` | 230 | — | The `Instrument` struct, its hash, and the well-formedness check run once at registration. |
-| `src/StampSeries.sol` | 380 | **none** | One isolated vault: mint, redeem, observe, challenge, settle-fallback, claim. No owner, no pause, no upgrade, no privileged withdrawal. |
+| `src/StampSeries.sol` | 470 | **none** | One isolated vault: open, take, cancel, redeem, observe, challenge, settle-fallback, claim. No owner, no pause, no upgrade, no privileged withdrawal. |
+| `src/StampTerms.sol` | 90 | — | The canonical terms encoding and its SHA-256 digest, computed on chain with the precompile. What a published term sheet is checked against. |
 | `src/StampClaim.sol` | 70 | its series | The two ERC-20 halves. Mint and burn are callable only by the series. |
 | `src/StampFactory.sol` | 150 | **none** | Deterministic `CREATE2` creation of series, and the append-only series registry. No owner. |
 | `src/StampLens.sol` | 220 | — | Read-only aggregation for the front end and for a verifier: pin status, decoded netlist stats, the whole payoff curve by brute force. |
-| `tools/` | — | — | `census.py`, `conform.py`, `compile_collar.py`, `verify.sh`. |
+| `tools/` | — | — | `census.py`, `conform.py`, `compile_collar.py`, `termsheet.py`, `verify.sh`. |
 
-Nine files, about 1,450 lines of Solidity. Three of them already exist and pass 19
+Ten files, about 1,630 lines of Solidity. Four of them already exist and pass 63
 fork tests against mainnet.
 
 ### 4.2 The separation that makes an open instrument set safe
@@ -927,7 +1117,32 @@ Four boundaries, and the design is the boundaries:
    cannot reach a sound one. This is inherited directly from Aarka's
    series-per-(asset, strike, expiry) isolation.
 
-### 4.3 Data flow of one settlement
+### 4.3 Data flow of one trade
+
+```
+1.  author  tapeout(netlist, nIn, nOut)             -> circuit #N on a processor
+            opener.open(processor, N)   0.08 OKB     -> container
+            SiteRegistry.putFile(container, "/index.html", ..., sha256, page)
+            DomainBinding.bind("<N>.2.<cpu>.tape", container, months)   free
+2.  author  StampFactory.create(collateral, instrument)   -> series (CREATE2)
+            registration runs the rules once, takes the Pin, records termsDigest
+
+3.  maker   collateral.approve(series, 100e18)
+            series.open(100e18, askPerLeg = 5e6, quote = USDC)
+              -> 100 senior legs to the maker
+              -> 100 junior legs escrowed, offered at 5 USDC each
+              -> Offered(maker, 100e18, 5e6, USDC)
+
+4.  taker   USDC.approve(series, 200e6)
+            series.take(maker, 40e18, maxCost = 200e6)
+              -> 200 USDC  maker <- taker      (direct, the series never holds it)
+              -> 40 junior legs  taker <- escrow
+              -> Taken(maker, taker, 40e18, 200e6)
+
+5.  maker   series.cancel(60e18)        -> the unsold 60 junior legs to the maker
+```
+
+### 4.4 Data flow of one settlement
 
 ```
 1.  settler fetches a Chainlink Data Streams report for the instrument's feedId
@@ -962,7 +1177,7 @@ Four boundaries, and the design is the boundaries:
                    and is open before settlement, after settlement, and forever
 ```
 
-### 4.4 Why there is no keeper
+### 4.5 Why there is no keeper
 
 Settlement is permissionless and economically self-starting: whoever holds the
 leg that is worth more has a direct incentive to settle, and either leg's holder
@@ -1163,7 +1378,19 @@ contract StampSeries is ReentrancyGuardTransient {
     bytes32 public observedProof;     // keccak256 of the accepted report bundle
     bytes   public state;             // the circuit's latched state, for nLatch > 0
 
-    function mint(uint256 amount, address to) external nonReentrant;
+    // --- the primary offering (§2.9)
+    struct Offer {
+        uint256 escrowed;    // junior legs held by the series on this maker's behalf
+        uint256 askPerLeg;   // quote units per one whole claim unit
+        address quote;       // the asset the taker pays in; never held by the series
+    }
+    mapping(address => Offer) public offers;
+
+    function open(uint256 amount, uint256 askPerLeg, IERC20 quote) external nonReentrant;
+    function take(address maker, uint256 amount, uint256 maxCost) external nonReentrant;
+    function cancel(uint256 amount) external nonReentrant;
+
+    function mint(uint256 amount, address to) external nonReentrant;     // both legs, no offer
     function redeem(uint256 amount, address to) external nonReentrant;   // forever open
 
     function observe(bytes[] calldata reports) external nonReentrant;
@@ -1201,6 +1428,82 @@ NVDAx is a plain ERC-20 with no transfer fee, so `received == amount` today. The
 delta pattern costs one extra `SLOAD` and makes invariant
 [I-1](#11-invariants) hold **by construction** rather than by assumption. Inherited
 from Aarka §6.5.
+
+**`open`** is `mint` plus an offer. It mints the senior legs to the maker and the
+junior legs **to the series itself**, and records the maker's ask:
+
+```solidity
+function open(uint256 amount, uint256 askPerLeg, IERC20 quote) external nonReentrant {
+    if (askPerLeg == 0 || address(quote) == address(0)) revert BadOffer();
+    if (address(quote) == address(collateral)) revert BadOffer();   // see §10.1
+    if (phase != Phase.Open) revert NotOpen();
+
+    uint256 net = _pullAndMint(amount, msg.sender, address(this));  // senior -> maker
+                                                                    // junior -> escrow
+    Offer storage o = offers[msg.sender];
+    if (o.escrowed != 0 && (o.askPerLeg != askPerLeg || o.quote != address(quote))) {
+        revert OfferTermsDiffer();      // raise the size, or cancel first and repost
+    }
+    o.escrowed  += net;
+    o.askPerLeg  = askPerLeg;
+    o.quote      = address(quote);
+    emit Offered(msg.sender, net, askPerLeg, address(quote));
+}
+```
+
+Minting the junior legs to the series does not disturb
+[I-1](#11-invariants): both supplies still equal the collateral balance, and
+escrowed legs are simply held by the contract rather than by a maker. The series
+never burns or redeems its own escrowed legs — there is no code path that could,
+because every burn takes `msg.sender`'s balance.
+
+**`take`** is the whole trade, and it is four lines of consequence:
+
+```solidity
+function take(address maker, uint256 amount, uint256 maxCost) external nonReentrant {
+    Offer storage o = offers[maker];
+    if (amount == 0 || amount > o.escrowed) revert NothingToTake();
+    uint256 cost = Math.mulDiv(amount, o.askPerLeg, claimScale);   // rounds DOWN, see §8.5
+    if (cost > maxCost) revert CostAboveLimit(cost, maxCost);
+
+    o.escrowed -= amount;
+    IERC20(o.quote).safeTransferFrom(msg.sender, maker, cost);     // maker <- taker, direct
+    junior.transfer(msg.sender, amount);                            // taker <- escrow
+    emit Taken(maker, msg.sender, amount, cost);
+}
+```
+
+Three properties worth stating because each removes a class of problem:
+
+- **The series never custodies the quote asset.** It moves `maker ← taker` in one
+  `transferFrom`. So a weird quote token can grief the two parties to that trade
+  and nobody else, and the protocol never holds a second asset — Aarka's rule,
+  preserved.
+- **`maxCost` is the taker's slippage bound.** The maker can raise their ask
+  between the taker's simulation and their transaction; `maxCost` makes that
+  harmless instead of a front-run.
+- **Partial fills are free.** `amount` is any size up to the escrow, so one offer
+  serves many takers.
+
+**`cancel`** returns unsold legs to the maker, who then holds a matched pair and
+can `redeem` them for the collateral. That is exactly the behaviour of the design
+before this section existed, which is why Change 1 is strictly additive: **the
+old design is now the branch where nobody took the offer.**
+
+```solidity
+function cancel(uint256 amount) external nonReentrant {
+    Offer storage o = offers[msg.sender];
+    if (amount == 0 || amount > o.escrowed) revert NothingToCancel();
+    o.escrowed -= amount;
+    junior.transfer(msg.sender, amount);
+    emit Cancelled(msg.sender, amount);
+}
+```
+
+Offers are **not** enumerable on chain. `Offered`, `Taken` and `Cancelled` are
+indexed by maker, and `StampLens` reconstructs the book from logs. Storing an
+array of makers would be a griefing surface (anyone can create a 1-wei offer) for
+no benefit to a contract that never iterates it.
 
 **`observe`** is permissionless and may be called once `block.timestamp >= observeAt`.
 It requires `pinIntact()`. It is the only place the circuit is called.
@@ -1252,6 +1555,47 @@ conforming circuit.
 
 This is the point at which Stamp stops being an app. It is also the point that
 needs its limits stated plainly, which [§10](#10-threat-model) does.
+
+### 5.6 `StampTerms` — what a published term sheet is checked against
+
+```solidity
+library StampTerms {
+    /// @notice The canonical, human-checkable encoding of an instrument's terms.
+    /// @dev Deterministic, versioned, and produced identically by tools/termsheet.py.
+    ///      SHA-256 rather than keccak256 because TapeOut's SiteRegistry stores a
+    ///      SHA-256 per file (TAP-10 Appendix A) and TAP-721 hashes netlists the same
+    ///      way, so one digest function covers the whole path.
+    function digest(Instrument memory ins, address collateral, bytes32 netlistHash)
+        internal view returns (bytes32)
+    {
+        return sha256(canonical(ins, collateral, netlistHash));
+    }
+
+    function canonical(Instrument memory ins, address collateral, bytes32 netlistHash)
+        internal view returns (bytes memory);
+}
+```
+
+`canonical` emits a fixed field order with no free text: version tag, collateral,
+processor, circuit id, netlist hash, each source in declaration order, the
+denominator, the schedule, the fallback weight and the author fee. A term sheet is
+**canonical** if `sha256` of its canonical block equals the `termsDigest` the
+series recorded at registration.
+
+The series stores `termsDigest` and the derived container address, and exposes
+them so the front end and any stranger can verify the DeWEB page:
+
+```solidity
+bytes32 public immutable termsDigest;
+address public immutable container;   // opener.accountOf(processor, circuitId)
+```
+
+`container` is recorded even when it has not been opened, because `accountOf` is
+deterministic and valid before deployment (TAP-10 §1). Whether it is opened, has
+a term sheet, and whether that term sheet is canonical are all **read**, never
+required: an instrument with no published page is usable, it just cannot show one.
+Same discipline as `frozen` in
+[§5.1](#51-instrument--what-the-author-commits-to-once).
 
 ---
 
@@ -1434,24 +1778,38 @@ other TapeOut project occupies.
 
 ## 7. User flows
 
-### 7.1 The holder who wants a floor and will sell the upside
+### 7.1 The maker — a holder who sells the half they do not want
 
 ```
 1.  approve(NVDAx, series, 100e18)
-2.  series.mint(100e18, self)
-      -> 100 fNVDA-<hash8>   the floor claim
-      -> 100 uNVDA-<hash8>   the upside claim
-3.  sell the 100 upside claims on any DEX, or OTC, or keep them
-4.  at observeAt, anyone settles; after the challenge window:
-      series.claimSenior(100e18, self)  -> 100 * w / 1e18  NVDAx
+2.  series.open(100e18, askPerLeg = 5e6, quote = USDC)
+      -> 100 fNVDA-<hash8>   the floor claim, to the maker
+      -> 100 uNVDA-<hash8>   the upside claim, escrowed and offered at 5 USDC
+3.  someone takes 40:  the maker now holds 200 USDC + 100 floor + 60 upside
+4.  series.cancel(60)  -> the 60 unsold upside legs come back
+5.  at settlement:     series.claimSenior(100e18, self) -> 100 * w / 1e18 NVDAx
+                       and the 60 matched pairs can be redeemed at any time
 ```
 
-No counterparty had to be found, no order had to be matched, and no capital beyond
-the shares they already held was required. This is Aarka's single-sided bootstrap,
-and it is the reason the instrument set can be long-tailed: an instrument with one
-user still works.
+The maker needed no counterparty to *post*, and no venue to *sell*. They set a
+price; someone either pays it or does not.
 
-### 7.2 The author who publishes an instrument
+### 7.2 The taker — someone who wants the upside and nothing else
+
+```
+1.  read the terms: tape://<circuitId>.2.<cpu>.tape, and check the page is
+    canonical against series.termsDigest()           (§2.10, no wallet needed)
+2.  brute-force the payoff curve from the netlist bytes   (§7.5)
+3.  approve(USDC, series, 200e6)
+4.  series.take(maker, 40e18, maxCost = 200e6)
+      -> 200 USDC to the maker, 40 upside legs to the taker
+5.  at settlement:     series.claimJunior(40e18, self) -> 40 * (ONE-w) / 1e18 NVDAx
+```
+
+The taker's whole exposure is one netlist, one observation and one division, and
+they can verify all three before spending anything.
+
+### 7.3 The author who publishes an instrument
 
 ```
 1.  write the payoff in Verilog or by hand; compile to a netlist
@@ -1459,16 +1817,25 @@ user still works.
 2.  verify it exhaustively against the Python reference over all 2**24 inputs
       tools/compile_collar.py --verify                   -> 16,777,216 / 16,777,216
 3.  mint 171 transistors, tapeout(netlist, nIn=24, nOut=24)   -> circuit #N
-      cost: 171 * 0.00001 + 0.0013 = 0.00301 OKB
-4.  StampFactory.create(NVDAx, instrument)              -> series address
-5.  anyone can now mint against it. No approval, no listing, no vote.
+      cost: 171 * 0.00001 + 0.0013 = 0.00301 OKB   (native, and frozen -- §3.11)
+4.  publish the term sheet                              (§2.10)
+      opener.open(processor, N)                          0.08 OKB, once
+      tools/termsheet.py publish --series <addr>          gas only
+      DomainBinding.bind("<N>.2.<cpu>.tape", container, 12)   free, monthlyFee() == 0
+5.  StampFactory.create(NVDAx, instrument)              -> series address
+6.  anyone can now post an offer against it. No approval, no listing, no vote.
 ```
+
+Total cost to publish a brand-new instrument with a verifiable on-chain term
+sheet: **about 0.083 OKB**, plus 0.1 BEM once if the author wants their own
+processor rather than taping out onto an existing one.
 
 Step 2 is the step that replaces the audit. Because the payoff is a 24-bit
 function, **every possible input can be checked**, not sampled — see
-[Appendix B](#appendix-b--the-collar-netlist).
+[Appendix B](#appendix-b--the-collar-netlist). Step 4 is the step that makes the
+terms readable by a person without making them trustable by the author.
 
-### 7.3 The settler
+### 7.4 The settler
 
 ```
 1.  fetch a Data Streams report for the instrument's feedId with an
@@ -1481,7 +1848,7 @@ function, **every possible input can be checked**, not sampled — see
 Anyone may do this. The holder of the leg that is worth more has the strongest
 incentive, and either leg's holder is sufficient.
 
-### 7.4 Anyone — verify, as a stranger, with no wallet
+### 7.5 Anyone — verify, as a stranger, with no wallet
 
 ```sh
 # the interpreter nobody can change
@@ -1496,10 +1863,15 @@ python3 tools/conform.py --curve <processor> <circuitId>
 
 # the series' own view of its integrity
 cast call <series> "pinIntact()(bool)" --rpc-url https://rpc.xlayer.tech   # true
+
+# and that the published term sheet is the canonical one, not a flattering one
+python3 tools/termsheet.py verify --series <series>
+#   on-chain termsDigest   0x5c1b…
+#   published sha256Hash   0x5c1b…   [ok] the page is the terms
 ```
 
-Four commands, no wallet, no gas, no API key. A buyer can reproduce the entire
-payoff before parting with anything.
+Five commands, no wallet, no gas, no API key. A buyer can reproduce the entire
+payoff, and confirm the page describing it, before parting with anything.
 
 ---
 
@@ -1581,7 +1953,32 @@ The maximum dust is bounded and tiny: at most 1 wei per claim call, so at most
 `2 × (number of claim calls)` wei left in the contract forever. For an 18-decimal
 collateral that is at most `2 × 10^-18` of a token per call.
 
-### 8.4 Decimals, written out
+### 8.4 The ask, and which way it rounds
+
+```solidity
+uint256 claimScale = 10 ** collateralDecimals;        // immutable, 1e18 for NVDAx
+uint256 cost = Math.mulDiv(amount, askPerLeg, claimScale);   // floor
+```
+
+`askPerLeg` is quote units per **one whole claim unit**, so a 5 USDC ask on an
+18-decimal collateral is `askPerLeg = 5e6` and 40 legs cost
+`40e18 × 5e6 / 1e18 = 200e6` — exactly 200 USDC.
+
+The rounding direction here is the one place in this protocol where flooring
+favours the **taker** rather than the vault, and that is correct rather than an
+oversight: the cost is what the taker pays, and a vault that rounds a *payment to
+a third party* up would be charging for its own precision. The maximum error is
+one unit of the quote token on a fill, the maker can see it before posting, and
+`take` reverts if `cost == 0` so dust fills cannot drain an offer for free.
+
+| Quantity | Rounds | In whose favour |
+| --- | --- | --- |
+| `cost` on a fill | down | the taker |
+| `senior` payout | down | the vault (dust stays) |
+| `junior` payout | remainder | exact |
+| `redeem` | exact | exact |
+
+### 8.5 Decimals, written out
 
 ```
 collateral amount          18 dec (NVDAx) or 6 dec (USDC) — whatever the token says
@@ -1618,7 +2015,7 @@ The honest statement is the one that generalises: **the tick is the instrument's
 declared precision, both parties can see it before buying, and it is the same tick
 for both of them.**
 
-### 8.5 Why 24 bits is enough, and what it costs
+### 8.6 Why 24 bits is enough, and what it costs
 
 A 24-bit observation at a 2-decimal scale covers `$0.00` to `$167,772.15`. Every
 xStock, every major index and every commodity fits with four orders of magnitude to
@@ -1647,9 +2044,21 @@ or 74,000 extra gas. The ABI does not care.
 | F-11 | A reorg of the L2 unwinds `observe()` | the observation is simply re-made; the challenge window is measured in block timestamps, so a reorg shortens or lengthens it but cannot finalise a worse report | nobody |
 | F-12 | An author chooses an observation source they control | that author chooses the outcome, within the envelope | buyers of that one instrument. The lens surfaces the source; this is a disclosure problem, not a solvable one ([§10.3](#103-what-is-not-claimed)) |
 
+Failure modes of the offer, added by [§2.9](#29-a-counterparty-not-a-market):
+
+| # | What goes wrong | What happens | Who loses |
+| --- | --- | --- | --- |
+| F-13 | Nobody takes the offer | The maker calls `cancel`, holds a matched pair, and `redeem`s it. The collateral was never at risk | nobody |
+| F-14 | The maker raises the ask between a taker's simulation and their transaction | `take` reverts on `maxCost` | nobody |
+| F-15 | The quote token is malicious, pausable, or blacklists one party | `take` reverts for that pair. The series never held the quote asset, so no other trade and no other series is affected | the two parties to that trade |
+| F-16 | The quote token is a fee-on-transfer token | The maker receives less than `cost`. **Not guarded**: the maker chose the quote asset, and the protocol takes no custody of it. Disclosed, and the lens flags a non-standard quote token |
+| F-17 | A maker posts a 1-wei offer to spam the book | The book is reconstructed from events, not stored, so this costs the protocol nothing. A front end filters by size | nobody |
+| F-18 | `take` is called with an `amount` that makes `cost` round to zero | reverts `CostAboveLimit`/`ZeroCost`, so an offer cannot be drained by dust fills | nobody |
+| F-19 | The maker offers the collateral itself as the quote asset | rejected at `open` — it would let a maker mint, sell to themselves and confuse the balance-delta accounting | nobody |
+
 The shape worth noticing: **every failure mode above either costs nobody anything
-or falls back to a path that returns principal.** There is no failure mode in this
-table whose remedy is a decision.
+or falls back to a path that returns principal.** There is no failure mode in
+either table whose remedy is a decision.
 
 ---
 
@@ -1673,6 +2082,13 @@ table whose remedy is a decision.
 | Grief a series into the fallback | Requires preventing *every* settler for `fallbackDelay`, which requires the sequencer or Chainlink to be down, not an action any participant can take. |
 | Mint claims without depositing | `mint` mints the measured balance delta, nothing else. |
 | Pause, upgrade, or withdraw as an admin | There is no owner on any contract in this protocol. |
+| Take an offer without paying | `take` moves the quote asset and the legs in one call; a failed `transferFrom` reverts the whole thing. |
+| Have the series keep a taker's payment | The series is never the recipient. `safeTransferFrom(taker, maker, cost)` — the protocol is not in the path. |
+| Redeem legs that are sitting in escrow | Every burn debits `msg.sender`, and the series never calls `redeem`. |
+| Mint junior legs without collateral by re-posting an offer | `open` mints from the measured balance delta exactly as `mint` does; the offer is bookkeeping on top of it. |
+| Grief a maker by taking 1 wei at a time | Each `take` costs the taker gas and pays the maker; there is nothing to exhaust. `cost == 0` reverts. |
+| Publish a flattering term sheet | The page's SHA-256 is compared with `termsDigest`, computed on chain from the pinned terms ([§2.10](#210-why-the-term-sheet-belongs-on-deweb)). A non-canonical page is detected, not displayed. |
+| Squat an instrument's DeWEB name | TAP-10 §6.3: a name only activates for the container **derived** from it, so a payment made with someone else's container is ignored by every client. |
 
 ### 10.2 What is deliberately trusted
 
@@ -1702,6 +2118,14 @@ Stated plainly, because a specification that hides this is not one.
 6. **The collateral token.** A series over a malicious ERC-20 is a malicious series.
    Permissionless creation means this is possible; the lens surfaces the token and
    `StampFactory` emits it.
+7. **The quote token a maker names**, for that maker's own trades only. The series
+   takes no custody of it (F-15, F-16).
+8. **TapeOut's `SiteRegistry` and `DomainBinding` owners**, for the *display* of a
+   term sheet only. Both are upgradeable proxies whose implementations currently
+   match TAP-10 exactly ([§3.13](#313-deweb-is-live-free-to-activate-and-almost-unused)).
+   Nothing in settlement reads them: a term sheet is a rendering of the terms, and
+   the terms are the `Instrument` struct. If DeWEB disappeared, every series would
+   settle identically.
 
 ### 10.3 What is not claimed
 
@@ -1736,6 +2160,10 @@ test, the test is missing, not the invariant.
 | **I-10** | no function on any Stamp contract is restricted to a privileged address | there is no owner; asserted by a test that enumerates the ABI |
 | **I-11** | the collateral can leave a series only to an address that burned claims in the same call | single transfer site in `_payout` |
 | **I-12** | an instrument's terms can never change after `create` | all fields are `immutable` or stored once; no setters exist |
+| **I-13** | `senior.totalSupply() == junior.totalSupply()` holds with legs in escrow | `open` mints both legs in equal amount; escrow changes the holder, never the supply |
+| **I-14** | `sum(offers[m].escrowed) <= junior.balanceOf(series)` | escrow is only ever debited in the same call that transfers the legs out |
+| **I-15** | the series never holds a quote asset at the end of any call | `take` is a single `safeTransferFrom(taker, maker, cost)`; there is no code path that receives the quote |
+| **I-16** | `termsDigest` is a pure function of the pinned terms | computed at `create` from `Instrument`, the collateral and the netlist hash; stored `immutable` |
 
 ---
 
@@ -1758,6 +2186,21 @@ test, the test is missing, not the invariant.
 | `test_challenge_requiresStrictImprovement` | an equal-distance report is rejected (I-9) |
 | `test_hash_dependsOnEveryTerm` **(passing)** | changing any term changes the instrument hash, and therefore the series address (I-12) |
 | `test_instrumentTerms_areImmutable` | no storage write to instrument fields after `create` (I-12) |
+
+### 12.1b The offer — unit
+
+| Test | Asserts |
+| --- | --- |
+| `test_open_mintsSeniorToMakerAndEscrowsJunior` | balances and `offers[maker]` after `open` (I-13) |
+| `test_take_paysTheMakerDirectly` | the series' quote balance is zero before and after (I-15) |
+| `test_take_partialFillsAccumulate` | three takers, 40 + 40 + 20, escrow reaches zero exactly |
+| `test_take_respectsMaxCost` | a maker raising the ask cannot front-run a taker |
+| `test_take_revertsOnZeroCost` | a dust fill cannot drain an offer for free (F-18) |
+| `test_cancel_returnsUnsoldLegsAndThenRedeems` | `cancel` then `redeem` returns the full collateral — the old design as a branch |
+| `test_open_rejectsCollateralAsQuote` | F-19 |
+| `test_open_rejectsChangedTermsWhileEscrowed` | a maker must cancel before reposting at a different ask |
+| `test_escrowedLegs_cannotBeRedeemedByAnyone` | including by the series itself (I-14) |
+| `testFuzz_offerAccounting` | random sequences of open/take/cancel keep I-1, I-13 and I-14 |
 
 ### 12.2 Adversarial
 
@@ -1798,7 +2241,10 @@ manager, a named test fails and this document is wrong.
 | `test_conformance_37Circuits` | the [Appendix A](#appendix-a--the-37-circuit-conformance-table) table, re-derived from chain |
 | `test_verifier_isFreeAndOpen` **(passing)** | `typeAndVersion() == "VerifierProxy 2.0.0"`, `s_feeManager() == 0`, `s_accessController() == 0` |
 | `test_tapeoutFee_isUnchanged` **(passing)** | `TAPEOUT_FEE == 1.3e15` wei |
-| `test_endToEnd_collarOnNvdax` | mint, settle with a report, claim both legs, on a fork, with real NVDAx |
+| `test_endToEnd_collarOnNvdax` | open, take from a second wallet, settle with a report, claim both legs, on a fork, with real NVDAx |
+| `test_deweb_addressesAndFeesAreUnchanged` | `SiteRegistry` and `DomainBinding` implementations still match TAP-10; `opener.FEE() == 0.08 OKB`; `DomainBinding.monthlyFee() == 0` ([§3.13](#313-deweb-is-live-free-to-activate-and-almost-unused)) |
+| `test_deweb_containerMatchesAccountOf` | the series' recorded `container` equals `opener.accountOf(processor, circuitId)` on the live opener |
+| `test_termsDigest_matchesTheToolOutput` | the on-chain digest equals the one `tools/termsheet.py` computes from the same terms (I-16) |
 
 ### 12.4 The reproduction script is part of the deliverable
 
@@ -1821,33 +2267,57 @@ can be, in one command.
 
 ---
 
-## 13. Build order
+## 13. Build order — the 18-day map
 
-Each step ends with something that runs. Nothing is built on an unverified
-assumption.
+Deadline **7 December 2026, 23:59 UTC**. Today is **19 November**. The plan below
+reserves 6 December as buffer and does not use 7 December at all.
 
-| # | Step | Ends when |
-| --- | --- | --- |
-| **0** | *(done)* `ITapeOut`, `CircuitPin`, `PayoffCircuit` + 19 fork tests | **done**, passing against mainnet |
-| **0b** | *(done)* `tools/census.py`, `tools/conform.py` | **done**: 430/430 and 37/37 |
-| **1** | *(done)* `PayoffCircuit`: `min(num, den)·ONE/den`, the exact-width assert (I-6), OpenZeppelin `mulDiv` | **done**: 38 fork tests, conservation fuzzed over every `uint64` numerator |
-| **2** | *(done)* `Instrument.sol` + `beaconFromCode` + the registration rules | **done**: 25 fork tests, one reverting test per rule, against the live factory and processor |
-| 3 | `Observation.sol`: `AggregatorV3` path first (it needs no credentials) | fork test against the live BTC/USD feed |
-| 4 | `StampClaim`, `StampSeries`, `StampFactory` | the full unit + adversarial suite |
-| 5 | `tools/compile_collar.py` + exhaustive verification over all 2^24 inputs | 16,777,216/16,777,216 |
-| 6 | Tape out `cmp24`, `mux24`, `min24`, then the collar as 1 REF | circuit ids on mainnet, and a burn of 0 transistors in the receipt |
-| 7 | `Observation.sol`: the Data Streams path | fork test with a real report — **needs API credentials** ([§14](#14-open-items-and-known-limits) item 1) |
-| 8 | `StampLens` + the site: pin status, the netlist, the brute-forced payoff curve | a stranger can reproduce a payoff with no wallet |
-| 9 | Mainnet: one collar series on NVDAx, minted, settled, claimed | transaction hashes in `DEPLOYMENTS.md` |
-| 10 | Open a PR to TAP-02 with the X Layer conformance results and the beacon finding | PR number recorded |
+The governing rule from here: **nothing is added that is not on the critical path
+to a stranger completing a round trip on mainnet.** The specification is finished;
+it is an asset now, not a thing to keep growing. The way this project fails is a
+beautiful document attached to an unfinished product, and criterion 4 punishes
+that harder than anything else.
 
-Step 10 is not decoration. TAP-02 explicitly says its conformance results do not
-cover X Layer, and its one open question — when stored netlists become immutable —
-is **already answered on X Layer** by a mechanism the TAP does not mention. That is
-a contribution to the protocol we are building on, it costs one PR, and it is
-evidence that the integration was understood rather than consumed.
+| # | Day | Step | Done when |
+| --- | --- | --- | --- |
+| **0** | — | *(done)* `ITapeOut`, `CircuitPin`, `PayoffCircuit`, `Instrument`, tools | **done**: 63 fork tests against mainnet, 0 warnings |
+| 1 | **19 Nov** | *(done)* Change 1 and Change 2 specified: [§2.9](#29-a-counterparty-not-a-market), [§2.10](#210-why-the-term-sheet-belongs-on-deweb), [§5.3](#53-stampseries--settlement), [§5.6](#56-stampterms--what-a-published-term-sheet-is-checked-against), [§3.13](#313-deweb-is-live-free-to-activate-and-almost-unused) | **done** |
+| 2 | 19–20 Nov | `Observation.sol`, `AggregatorV3` path only | fork test against the live BTC/USD feed `0x4D6f…05c4`; negative/zero price refused; `expo` scaling exact |
+| 3 | 21–23 Nov | `StampClaim`, `StampSeries` (open / take / cancel / mint / redeem / observe / challenge / settleFallback / claim), `StampFactory` | the whole of [§12.1](#121-unit--foundry-both-18--and-6-decimal-collateral), [§12.1b](#121b-the-offer--unit) and [§12.2](#122-adversarial) green |
+| 4 | 24 Nov | `StampTerms` + `tools/termsheet.py` (render, publish, verify) | `test_termsDigest_matchesTheToolOutput` green |
+| 5 | 25 Nov | `tools/compile_collar.py` + exhaustive verification | 16,777,216 / 16,777,216 inputs match the reference model |
+| 6 | 26 Nov | **Mainnet:** buy 0.1 BEM, create the Stamp processor, tape out `cmp24`, `mux24`, `min24`, then the collar as 1 REF | circuit ids on chain, and a receipt showing **0 transistors burned** for the REF-composed collar |
+| 7 | 26 Nov | **Mainnet:** `opener.open` (0.08 OKB), publish the term sheet, `DomainBinding.bind` (free) | `tape://<id>.2.<cpu>.tape` resolves, and `termsheet.py verify` says the page is the terms |
+| 8 | 27–28 Nov | **Mainnet:** deploy the factory and one NVDAx collar series; real two-wallet `open` → `take` | transaction hashes in `DEPLOYMENTS.md`; a stranger's wallet holds the upside leg |
+| 9 | 29–30 Nov | `StampLens` + the site: pin status, the netlist, the brute-forced payoff curve, the offer book from logs, term-sheet verification | a stranger can reproduce a payoff and check a term sheet with no wallet |
+| 10 | 1 Dec | **Mainnet:** settle that series and claim both legs | `Settled` and two `Claimed` transactions on chain |
+| 11 | 2 Dec | Data Streams path, **if** credentials have arrived; otherwise skip — the `AggregatorV3` path already settled a real series | a second series settled against a signed report |
+| 12 | 3 Dec | PR to TAP-02: the X Layer conformance run and the beacon-renouncement finding | PR number recorded in `README.md` |
+| 13 | 4 Dec | Feature freeze. `verify.sh` green, `DEPLOYMENTS.md`, README, repo cleaned for judging | `./verify.sh` exits 0 |
+| 14 | 5 Dec | Record the 3-minute video: the problem, the two-wallet trade, the circuit, the business model | uploaded |
+| 15 | 6 Dec | Submit the form. **Buffer day** | submitted |
+| — | 7 Dec | Deadline. Unused on purpose | — |
 
----
+Step 12 is not decoration. TAP-02 says in its own text that its conformance results
+do not cover X Layer, and its one open question — when stored netlists become
+immutable — is **already answered on X Layer** by a mechanism the specification
+does not mention. It costs one PR and it is the difference between having used the
+protocol and having understood it.
+
+### 13.1 What gets cut first, if something has to be
+
+In order. Decided now, while it is cheap, rather than at midnight on 4 December:
+
+1. **The Data Streams path** (step 11). The `AggregatorV3` path settles a real
+   series; Data Streams makes the equity story live. Cut first because it is the
+   only step with an external dependency we do not control.
+2. **The offer book UI** (part of step 9). The lens can list offers from logs; a
+   polished book is not needed for a round trip.
+3. **Additional instruments** beyond the collar. One instrument that settles on
+   mainnet beats three that do not.
+
+**Never cut:** step 6 (a real tape-out), step 8 (a real two-wallet trade), step 10
+(a real settlement), step 14 (the video). Those four are the submission.
 
 ## 14. Open items and known limits
 
@@ -1855,13 +2325,16 @@ evidence that the integration was understood rather than consumed.
 | --- | --- | --- | --- |
 | 1 | **A live Data Streams report has not been pushed through `verify` end to end.** | It is the primary observation path. | The verifier is proven live, free, open and reachable ([§3.9](#39-chainlink-data-streams-on-x-layer-live-free-and-permissionless)). Closing it needs Data Streams API credentials to *fetch* a report; using one needs nothing. Until then the `AggregatorV3` path (live BTC/USD feed verified) is the fallback and is built first. **UNVERIFIED.** |
 | 2 | The exact Data Streams **stream id for NVDA/USD on X Layer** is not in hand. | Needed for the reference instrument. | Coverage is from OKX's and Chainlink's announcements (**secondary**). Ask in the TapeOut/X Layer developer channel, or read it from Chainlink's stream directory. |
-| 3 | NVDAx has **no meaningful local DEX liquidity** (0.311 tokens in the v4 singleton). | The claim tokens will have thin secondary markets at launch, and an oracle-free local-TWAP design is impossible. | **VERIFIED and accepted.** Single-sided bootstrap ([§7.1](#71-the-holder-who-wants-a-floor-and-will-sell-the-upside)) means an instrument works with one user; it does not mean the claims are liquid. Say so. |
+| 3 | NVDAx has **no meaningful local DEX liquidity** (0.311 tokens in the v4 singleton) and the claim tokens will have none either. | A design that needs a venue to sell the unwanted leg does not work here. | **VERIFIED, and this is what Change 1 answers.** Creation is now a trade at a maker's price, so neither leg needs a market to exist ([§2.9](#29-a-counterparty-not-a-market)). What remains unsolved and is **accepted**: a taker who changes their mind before settlement has no venue to exit into and must hold or find a bilateral buyer. |
+| 3b | An oracle-free local-TWAP observation source is impossible on X Layer today. | It would have been the strongest version of "no oracle". | **VERIFIED and closed.** Killed by the 0.311 NVDAx measurement, not by argument. [§2.4](#24-the-oracle-is-a-property-of-the-instrument-not-of-the-protocol) states what is actually claimed instead. |
 | 4 | Component gate counts in [§6.5](#65-the-component-library-and-why-it-is-the-real-product) are **estimated**. | They set the tape-out cost table. | Produced by `tools/compile_collar.py` at build step 5 and then asserted by a test. |
 | 5 | X Layer's tokenised-stock market size (**$259–304 M**) is **secondary**. | Used only in positioning, never in a mechanism. | Measurable by summing `totalSupply × price` over the xStock token set; not yet done. |
 | 6 | The TapeOut **factory is unsealed** (`isSealed() == false`), so new processors could in future use a different, owned beacon. | Would not affect any existing series. | **VERIFIED.** Handled by pinning per instrument and by registration rule 3's disjunction. |
 | 7 | No **audit**, of Stamp or of TapeOut's interpreter. | It is a settlement contract holding collateral. | Stated, not hidden ([§10.2](#102-what-is-deliberately-trusted)). Aarka's 5 audit rounds inform the design; they do not cover this code. |
 | 8 | **Corporate actions** cannot be guarded on chain, because NVDAx does not implement ERC-8056. | A split between registration and settlement moves the payoff. | **VERIFIED** (`uiMultiplier()` reverts). Instrument-level disclosure (F-9). Keeping instrument tenors short is the practical mitigation. |
-| 9 | ERC-6551 **brain wallets** on circuit NFTs are unused by this design. | TapeOut's container layer (TAP-10) could host the instrument's own term sheet and site on chain. | Deliberately out of scope for v1; noted because it is the obvious v2. |
+| 9 | ~~ERC-6551 brain wallets are unused by this design.~~ | — | **CLOSED by Change 2.** The container now hosts the instrument's term sheet, checked against an on-chain digest ([§2.10](#210-why-the-term-sheet-belongs-on-deweb), [§3.13](#313-deweb-is-live-free-to-activate-and-almost-unused)). |
+| 9b | A **protocol fee switch does not exist**, by design — no contract here has an owner. | Criterion 1 asks for a revenue model. | **VERIFIED and intentional.** The revenue is author-side, not landlord-side; [§15.4](#154-the-business-model-stated-plainly) says exactly how. |
+| 9c | The **quote asset is unguarded** against fee-on-transfer behaviour (F-16). | A maker could receive less than `cost`. | **ACCEPTED.** The maker names the quote asset and the protocol takes no custody of it. The lens flags non-standard quote tokens. |
 | 10 | The **challenge window is 1 hour** and the number is a judgement call. | Too short invites a badly-timed report; too long delays claims. | **ASSUMPTION.** One hour is ~3,600 X Layer blocks and comfortably longer than any observed reorg. Revisit with data. |
 
 ---
@@ -1870,52 +2343,115 @@ evidence that the integration was understood rather than consumed.
 
 ### 15.1 The essence, in one paragraph
 
-Stamp splits a tokenised asset into two claims whose payoff is defined by a circuit
-someone taped out as an NFT. Because the circuit is a netlist — three opcodes, no
-way to read the clock, the caller or storage, reached only by `STATICCALL`, running
-on an interpreter whose beacon has had its ownership renounced — the vault can
-accept an instrument written by a total stranger with no whitelist, no review, no
-bond and no curator. The vault performs exactly one division and the two claims
-always sum back to the deposit, so there is no debt, no liquidation price and no
-keeper. Anyone can add an instrument; composing one from published components burns
-no transistors, so the instrument library gets cheaper as it grows, and a component
-author gets paid when their component is used.
+You hold a tokenised stock and you want to keep the downside protection and sell
+the upside above a strike. Stamp lets you post exactly that offer, at a price you
+set, and anyone can take it. The terms of the trade are a **payoff circuit** — a
+netlist someone taped out as an NFT, with three opcodes, no way to read the clock,
+the caller or storage, reached only by `STATICCALL`, running on an interpreter
+whose beacon has had its ownership renounced. So neither side can change the terms
+afterwards, and the vault can accept an instrument written by a total stranger
+with no whitelist, no review, no bond and no curator. The two claims always sum
+back to the deposit, so there is no debt, no liquidation price and no keeper. The
+human-readable term sheet lives on chain in the circuit's own DeWEB container, and
+its SHA-256 is checked against a digest the vault computed from the pinned terms —
+so an author can publish the true terms, or a page that is visibly not the true
+terms, and nothing else.
 
 ### 15.2 The three sentences for a judge
 
-1. Every on-chain derivatives venue ships a short menu, because a payoff written by
-   a stranger that your settlement path calls is a security hole — so somebody has
-   to be the curator.
-2. On X Layer a payoff can be a netlist instead of a contract: it has no opcode that
-   could read the clock, see the caller or touch storage, and since 22 October 2026
-   the interpreter that runs it has no owner at all — which we found by reading
-   storage, not documentation, and which TapeOut's own specification still describes
-   the old way.
-3. So Stamp has no curator, no whitelist and no owner: the instrument set is open,
-   composing an instrument from published components costs 0.0013 OKB and burns
-   nothing, and the two claims always sum back to the deposit, so nothing can ever
-   be liquidated.
+1. If you hold a tokenised stock on X Layer and want to sell the upside and keep
+   the floor, there is no venue that will let you — every on-chain derivatives
+   protocol ships a short menu, because a payoff written by a stranger that your
+   settlement path calls is a security hole, so somebody has to be the curator.
+2. On X Layer a payoff can be a netlist instead of a contract: it has no opcode
+   that could read the clock, see the caller or touch storage, and since
+   22 October 2026 the interpreter that runs it has **no owner at all** — which we
+   found by reading storage, not documentation, and which TapeOut's own
+   specification still describes the old way.
+3. So Stamp has no curator, no whitelist and no owner: anyone can publish an
+   instrument for about 0.08 OKB with a term sheet on DeWEB that is provably the
+   terms, a holder can sell half their position to a stranger at their own price
+   with no pool and no market maker, and the two claims always sum back to the
+   deposit so nothing can ever be liquidated.
 
-### 15.3 What we bring to X Layer, specifically
+### 15.3 What this is not — say it before a judge asks
 
-- **Recurring TapeOut usage, not one demo circuit.** Every instrument is a tape-out,
-  every component is a tape-out, and the economics reward publishing components
-  rather than copies.
-- **A reason for the 210 M gas limit to exist.** A payoff that would not fit in an
-  Ethereum block fits in 3.7% of an X Layer one.
-- **A use for X Layer's tokenised equities** beyond spot and lending — the first
-  structured instrument over them on this chain.
-- **A contribution back to the protocol:** the first TAP-02 conformance run on X
-  Layer, and the beacon-renouncement finding, both as a PR.
+> *"So I deposit one token and get two, and then I have to go sell one?"*
 
-### 15.4 What success looks like, honestly
+No. That is a split-token vault and it needs a market this chain does not have —
+**0.311 NVDAx** across every Uniswap v4 pool, measured. Stamp creates the two legs
+**as a trade**: a maker names a price, a taker pays it, and both sides hold the leg
+they chose. No pool, no market maker, no auction, no liquidity assumption. The
+product is a term sheet, not a farm, and nothing in it offers a yield.
 
-Not TVL. Success for a v1 is: three instruments published by people who are not us,
-one of which uses a component another author taped out, and one series that settles
-on mainnet against a real report with the claim transactions on chain. Everything
+### 15.4 The business model, stated plainly
+
+Criterion 1 asks for a revenue model and why users would pay and keep paying. The
+honest answer has two halves, and the first is a design decision rather than a
+concession:
+
+**There is no protocol fee, and there cannot be one.** No contract in Stamp has an
+owner, so there is no fee switch to turn on later. That is the same property that
+lets the vault accept a stranger's instrument, and it would be incoherent to claim
+one without the other.
+
+**The revenue is author-side.** `authorFeeBps` — capped at 0.50%, taken on mint,
+paid to `ownerOf(circuitId)` — accrues to whoever authored the instrument. We
+intend to be an author in our own open market, not its landlord:
+
+| Source | Why it keeps paying |
+| --- | --- |
+| Author fees on instruments we publish | We write the first collar, digital, spread and barrier. Each is a circuit NFT we hold. |
+| Author fees on **components** others reference | A REF-composed circuit burns **zero** transistors ([§3.11](#311-tapeout-economics-measured-from-four-live-receipts)), so the cheapest way to build an instrument is to reference `min24`, `clamp24`, `latch_touch`. Whoever taped those out first is in the dependency graph of everything after. |
+| The circuit NFTs themselves | They trade on TapeOut's own market (`feeBps = 100`). A component's price is the expected fee flow of everything referencing it, which is a cash-flowing asset rather than a collectible. |
+
+Why a user pays at all: a maker pays ~0.5% of notional once to sell a position
+they otherwise could not sell on this chain. A taker pays nothing to the protocol.
+Both pay less than the spread any desk would quote them for a bilateral option on
+a tokenised equity, which is the honest comparison.
+
+### 15.5 How this scores against the published criteria
+
+Written down so it can be argued with rather than assumed. The criteria are in the
+order the official page prints them.
+
+| Criterion | Where Stamp stands | The evidence |
+| --- | --- | --- |
+| **1. User Value and Commercial Potential** | The trade is now completable by two people with no venue. X Layer is spending real money in this exact direction. | Morpho launched on X Layer on 18 Nov with a **$350,000** incentive campaign, **$200,000** of it for posting xStocks as collateral. NVDAx supply grew **7.8% in 24 hours** (336,889 → 363,255) with ~10,000 transfers a day. [§15.6](#156-the-growth-story-and-what-is-not-yet-true) is the honest version of where that leads. |
+| **2. Innovation** | Strongest claim in the field. A payoff that is a chip, an instrument set with no curator, and two findings the protocol's own specification does not have. | The beacon renouncement ([§3.2](#32-the-interpreter-is-immutable--and-this-is-new)); the first TAP-02 conformance run on X Layer, 37/37 and 296/296 ([§3.4](#34-tap-02-conformance-on-x-layer-run-for-the-first-time)). |
+| **3. Ecosystem Integration** | TapeOut core is load-bearing, and DeWEB is now used for something that could not be done off chain. | Tape-outs, REF composition economics, and a term sheet whose SHA-256 is checked against an on-chain digest ([§2.10](#210-why-the-term-sheet-belongs-on-deweb)). DeWEB on X Layer is live, free to activate, and we found containers opened with zero files ([§3.13](#313-deweb-is-live-free-to-activate-and-almost-unused)). |
+| **4. Product Readiness and UX** | The weakest, and the schedule is built around it. | [§13](#13-build-order--the-18-day-map) ends with a stranger taking an offer and claiming a leg on mainnet. [§13.1](#131-what-gets-cut-first-if-something-has-to-be) names what gets cut first so this does not slip. |
+
+**The field, measured on 19 November** ([Appendix C](#appendix-c--the-field-measured)):
+of the 43 processors created since the hackathon opened, the published projects are
+games, gates, escrows, analytics and developer tooling. **Not one financial
+instrument and not one derivative.** More than half of those processors have zero
+circuits taped out at all.
+
+### 15.6 The growth story, and what is not yet true
+
+A floor claim is **strictly better collateral** than the stock it is written on:
+its worst case is known in advance, so a lending market can give it a materially
+higher LTV than the raw token without taking more risk. X Layer now has a lending
+market for exactly this asset class, curated by Gauntlet, with $200,000 of
+incentives pointed at it.
+
+**What is not true, and will not be claimed in the video or the submission:** no
+such integration exists, nobody at Morpho or Gauntlet has agreed to anything, and
+listing a new collateral asset is their curation decision, not ours. It is the
+direction, named with a reachable counterparty, and nothing more.
+
+### 15.7 What success looks like, honestly
+
+The prize table is 1 × 20,000, 5 × 10,000 and 5 × 6,000 USDT — **eleven winning
+slots.** So the target is not to beat everyone; it is to be unarguably in the top
+eleven, which a project that is strongest in the field on criterion 2 and 3 should
+be, provided criterion 4 is not a hole.
+
+Success for the v1 is narrower than the prize: **one instrument published by
+someone who is not us, one offer taken by a wallet that is not ours, and one
+series that settles on mainnet with the claim transactions on chain.** Everything
 else is a consequence of that or it is noise.
-
----
 
 ## 16. Corrections — claims that were wrong, and how they were caught
 
@@ -2007,6 +2543,34 @@ makes the payoff exact rather than quantised
 `ONE` is now `1e18` and costs the circuit nothing. The divider that was designed
 for the first version survives as an optional component, not as a requirement.
 
+### 16.9 "Single-sided bootstrap means the product works with one user." **True, and irrelevant — which made it the worst kind of wrong.**
+
+Aarka's property is real and is inherited: a holder can mint both legs and sell
+only the one they do not want, so no counterparty is needed to *create* a position.
+An earlier version of this document used that to dismiss the liquidity question
+entirely, and scored the design as commercially sound on the strength of it.
+
+Being able to mint with one user is not being able to **sell** with one user. The
+measurement that settled it: across every pool in Uniswap v4's singleton on X
+Layer there are **0.311 NVDAx**. The design was asking a depositor to sell the
+unwanted leg into a venue that does not exist and will not exist before the
+deadline — so the product had one working half and a scorecard that did not say
+so.
+
+[§2.9](#29-a-counterparty-not-a-market) is the fix, and the fix is small: make
+creation a trade rather than a mint. Notably, the corrected design *contains* the
+old one — `open` then `cancel` is exactly `mint` — so the error cost a day of
+thinking and no code.
+
+### 16.10 "ERC-6551 containers are out of scope for v1." **Reversed.**
+
+They were listed as an obvious v2. Measuring the cost killed that: opening a
+container is **0.08 OKB** once, activating an on-chain name is **free**
+(`monthlyFee() == 0`), and the whole of TAP-10's site interface is live at the
+documented selectors. A term sheet that a buyer can check against the chain was
+one day of work and the criterion that names DeWEB is one of four. Deferring it
+was a worse decision than doing it.
+
 ---
 
 ## 17. Sources
@@ -2037,6 +2601,15 @@ for the first version survives as an optional component, not as a requirement.
 | USDC (6 dec) | `0x74b7F16337b8972027F6196A17a631aC6dE26d22` |
 | Uniswap v4 PoolManager | `0x360E68faCcca8cA495c1B759Fd9EEe466db9FB32` |
 | The beacon-renouncement transaction | `0x1a534cc3b4e46394430823f429df152e7fe741656641523bcade5773599f6fe3` |
+| **DeWEB** `SiteRegistry` (proxy / impl) | `0xd6EFb7adCc9c83dC4924Ad56f6a8E4e969b9ADB6` / `0xa85c4143d1D4A77f54b8e4ecC9E6D1418Afea45f` |
+| **DeWEB** `DomainBinding` (proxy / impl) | `0x68809Fd2fb343aA57D0aeB7f33Defe477c9666f9` / `0x5eBF29b80789e548907C707530C3C7607C4347Df` |
+| Container opener (`FEE()` = 0.08 OKB, `treasury()` = `0xE2f7…bB9d`) | `0x536adD8F30f03b69f6fbF29d425A816A0dC50106` |
+| Container implementation | `0xAC4F791353eE9F06e2C50Ae4C34680D28Ea52a57` |
+| Container payments table | `0x13b8AFa4Fd1b29B09D23A57A75ba8D3078d44858` |
+| **BEM** (LayerZero OFT, 8 dec, supply 15,311.47) | `0x60e62Efa9405d6873C5deaBD4E6CC91c25363952` |
+| wNVDAx wrapper (holds 11,611 NVDAx) | `0xa8ddb5cd96b5222afe198316e9a57caa642850d5` |
+| A CPU creation paid in **0.1 BEM**, `value = 0` (CPU #429, 18 Nov) | `0x47771e118ffa1bcbaba6ce0a7230e484eb44d414941a80050c4a232fa9eb3fe3` |
+| A tape-out paid in **0.0013 OKB native** (16 Nov, post fee change) | `0x7b79ae6fd1ffbe51d53abf8610c722cb06c19d82871178a67534829e6dd68a75` |
 | Tape-out receipts proving the REF burn rule | `#4` `0x4ace108c…30a8`, `#5` `0xc3e10087…b66e`, `#11` `0x69a23927…dce5`, `#12` `0x65fa37ad…48ea` |
 
 **Primary — specifications**
@@ -2083,7 +2656,20 @@ for the first version survives as an optional component, not as a requirement.
   equities coverage including TSLA, NVDA and AAPL.
 - Press coverage of xStocks on X Layer: live 15 June 2026, reported market
   capitalisation of roughly **$259–304 M** in late October 2026.
-- Morpho's launch on X Layer with loans against tokenised stocks.
+- Morpho's launch on X Layer, **18 November 2026**, with Gauntlet-curated USDC
+  vaults, borrowing against xStocks and xBTC, and a **$350,000** incentive
+  campaign of which **$200,000** is for collateralising xStocks. X Layer's own
+  account describes the chain as "the New Money Chain".
+- The official **prize table**: 1 × 20,000, 5 × 10,000, 5 × 6,000 USDT, eleven
+  winning slots; event window 16 Oct → 7 Dec 2026 23:59 UTC; judged on the four
+  criteria plus the demo video, with "only work done during the event" judged.
+
+**Primary — the competitive field, enumerated on 2026-11-19**
+
+- All 430 processors from `cpuCount()` / `cpuAt(i)`, with names and circuit counts;
+  the post-22-Oct cohort is indices 387–429. [Appendix C](#appendix-c--the-field-measured).
+- GitHub repositories self-declaring entry to this hackathon, created since
+  16 October. [Appendix C](#appendix-c--the-field-measured).
 
 ---
 
@@ -2234,3 +2820,80 @@ The alternative — passing the strike in as part of the observation — would m
 strike something the *settler* supplies, and therefore something a settler could
 choose. Putting it in the netlist makes it something nobody can choose after the
 fact, including us. That is the same reason the whole project exists.
+
+---
+
+## Appendix C — the field, measured
+
+Enumerated on **2026-11-19**, so that "the ground is unoccupied" is a measurement
+rather than a memory. Reproduce the first table with `tools/census.py --names`.
+
+### C.1 On chain — the hackathon cohort
+
+The hackathon opened on 16 October. Processor index 387 was the first created after
+the 22 October factory upgrade, so indices **387–429** are the cohort. Names and
+taped-out circuit counts:
+
+| Processor | Name | Circuits |
+| --- | --- | --- |
+| 383 | TapeSeal | 3 |
+| 387 | Cargo S1 | 1 |
+| 388 | TapeRover V2 | 5 |
+| 391 | Live Lab | 2 |
+| 393 | GAME-393 | 22 |
+| 395 | GAME-395 | 29 |
+| 400 | GAME-400 | 10 |
+| 402 | TapeLaunch Container | 2 |
+| 409 | TapeFun | 2 |
+| 411 | GAME-411 | 12 |
+| 412 | Miaomiao Land | 1 |
+| 414 | PULSE Financial Indicators | 6 |
+| 417 | Sillu | 18 |
+| 419 | Lingxi | 22 |
+| 423 | Forkcast | 3 |
+| 424 | ViperX Risk Guardian | 3 |
+| 426 | Cada Caso | 22 |
+| 428 | TapeRelay | 1 |
+
+And the other 25 in the cohort, all with **zero circuits taped out**: Tape Pool
+Policy, TESSM, TapeRover, TapeCurator, Tape-station, Gatekeepers, TapePaper,
+Fizzl, Tapee, Rug Checker, Tapeideals, TapeDeckNFT, TapeReel, ProofDrop Draw,
+TapeAI Agent 规则电路 (×2), Chipet Heart, Payproof, TapeFly, TapeOut Space, MY 1234,
+44, and five named `test*`.
+
+**More than half of the cohort registered a processor and never taped out a
+circuit.** Of those that did, the largest counts are game circuits.
+
+### C.2 GitHub — self-declared entries since 16 October
+
+| Created | Repository | What it is | Category |
+| --- | --- | --- | --- |
+| 18 Nov | `Tiannuryadins/tapescope` | read-only analytics terminal for TapeOut | analytics |
+| 18 Nov | `melatim80186/tape-gate-xlayer` | circuit-gated agent treasury | gate |
+| 18 Nov | `furqaannabi/foreman` | miner autopilot for TapeOut | tooling |
+| 17 Nov | `coral-fox-12/tapeout-proof-inference` | verifiable AI inference as a circuit service | AI |
+| 16 Nov | `wahyunp56/tapeproof` | prove a circuit before you burn it | tooling |
+| 15 Nov | `naplex666/tapelock` | milestone escrow for commissioned circuits | escrow |
+| 13 Nov | `Goatleaf12/x-arena` | 3D arena shooter | game |
+| 11 Nov | `0xward/NullState-XLayer` | pixel-art dungeon crawler | game |
+| 9 Nov | `MSAbhishek22/tapeout-gate` | gate | gate |
+| 16 Oct | `Isaiah-54/tapelife-xlayer` | on-chain organisms | game |
+| — | `Raga-vibe/Oathfold` | a record of promises and outcomes | commitment |
+| — | `ivanzhao0315-arch/peekbox` | swipe-to-open ad boxes with OKB prizes | game |
+| 22 Oct | `livastic…/tapeout-xlayer-integrity-lens` | contract-risk explorer | analytics |
+
+Plus the established field: **Cerebr** (prior winner, neural circuits), **Stego**
+(a vault whose circuit gates an action), **OpenGate** (staking), **Covenant**
+(tax routing).
+
+### C.3 The conclusion this supports, and its limit
+
+Five categories — games, gates, escrows, analytics, developer tooling — and **no
+financial instrument, no derivative, and nothing touching tokenised equity.**
+"PULSE Financial Indicators" is the closest and it produces indicators, not
+instruments.
+
+**The limit of this evidence:** GitHub entries are self-declared and private
+repositories are invisible, so this is a lower bound on the field rather than a
+census of it. What it does establish is that the *public* field, and the *on-chain*
+field, contain nothing in this product's category.
