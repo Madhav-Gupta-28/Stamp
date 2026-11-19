@@ -1,0 +1,14 @@
+# Foundry
+out/
+cache/
+broadcast/
+
+# Secrets — never commit a key or an RPC token
+.env
+.env.*
+
+# Local tool output
+tools/*.json
+!tools/tap02/vectors.json
+
+.DS_Store
