@@ -62,7 +62,7 @@ contract BitsTest is Test {
     }
 
     function _src(uint8 bits) internal pure returns (Source memory) {
-        return Source(SourceKind.AggregatorV3, bytes32(0), address(1), bits, 0, (1 << bits) - 1);
+        return Source(SourceKind.AggregatorV3, bytes32(0), address(1), bits, 0, (1 << bits) - 1, 0);
     }
 
     // ---------------------------------------------------------------- reading a numerator

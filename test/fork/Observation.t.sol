@@ -53,8 +53,15 @@ contract ObservationForkTest is Test {
     }
 
     function _src(int8 expo, uint8 bits, uint256 cap) internal pure returns (Source memory) {
-        return
-            Source({kind: SourceKind.AggregatorV3, feedId: bytes32(0), feed: BTC_USD, bits: bits, expo: expo, cap: cap});
+        return Source({
+            kind: SourceKind.AggregatorV3,
+            feedId: bytes32(0),
+            feed: BTC_USD,
+            bits: bits,
+            expo: expo,
+            cap: cap,
+            offset: 0
+        });
     }
 
     function _proof(uint80 roundId) internal pure returns (bytes memory) {

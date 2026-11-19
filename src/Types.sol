@@ -27,6 +27,17 @@ struct Source {
     uint8 bits;
     int8 expo; // in [-18, 0]: a division, so it can never overflow
     uint256 cap; // <= 2**bits - 1
+    /// @dev Seconds from `observeAt` at which THIS source is appointed to be read. Zero means
+    ///      the settlement instant itself, which is every single-observation instrument. A
+    ///      negative offset appoints an earlier instant, which is how an instrument declares a
+    ///      **path**: four sources on the same feed at -18h, -12h, -6h and 0 are four points on
+    ///      it, and a circuit over those four inputs is a barrier, an average or a range count
+    ///      -- combinationally, with no latch and no monitor. See ARCHITECTURE.md section 6.6.
+    ///
+    ///      Registration refuses an offset that reaches back before the instrument existed,
+    ///      because an author who could observe the past could pick a path whose outcome they
+    ///      already knew.
+    int32 offset;
 }
 
 /// @notice The complete, immutable terms of one instrument.

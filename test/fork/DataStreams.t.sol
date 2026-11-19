@@ -86,7 +86,8 @@ contract DataStreamsTest is Test {
             feed: address(0),
             bits: 24,
             expo: -2,
-            cap: type(uint24).max
+            cap: type(uint24).max,
+            offset: 0
         });
         (Observation.Reading memory r, Observation.Fault f) = Observation.read(src, "", 0, 3600);
         assertEq(uint8(f), uint8(Observation.Fault.KindUnsupported), "reported, never silently zero");
@@ -105,7 +106,8 @@ contract DataStreamsTest is Test {
             feed: address(0),
             bits: 24,
             expo: -2,
-            cap: type(uint24).max
+            cap: type(uint24).max,
+            offset: 0
         });
         Instrument memory ins = Instrument({
             processor: address(0xBEEF),

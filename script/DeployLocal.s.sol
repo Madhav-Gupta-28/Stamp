@@ -55,7 +55,8 @@ contract DeployLocal is Script {
             feed: address(feed),
             bits: 24,
             expo: -2,
-            cap: type(uint24).max
+            cap: type(uint24).max,
+            offset: 0
         });
         StampSeries series = factory.create(
             IERC20(address(collateral)),

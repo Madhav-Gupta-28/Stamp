@@ -62,7 +62,8 @@ contract InstrumentForkTest is Test {
             feed: 0x4D6f6488a2B3a5f7b088f276887f608a1e9805c4, // the live BTC/USD feed
             bits: 18,
             expo: -2,
-            cap: (1 << 18) - 1
+            cap: (1 << 18) - 1,
+            offset: 0
         });
         ins = Instrument({
             processor: PROCESSOR,

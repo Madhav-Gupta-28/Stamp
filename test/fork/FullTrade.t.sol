@@ -126,7 +126,8 @@ contract FullTradeTest is Test {
             feed: BTC_USD,
             bits: uint8(BITS),
             expo: -2, // the feed has 8 decimals, so this is the price in whole cents
-            cap: type(uint24).max
+            cap: type(uint24).max,
+            offset: 0
         });
         ins = Instrument({
             processor: processor,

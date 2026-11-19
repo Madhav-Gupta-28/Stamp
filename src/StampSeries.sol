@@ -102,6 +102,16 @@ contract StampSeries is ReentrancyGuardTransient {
     uint256 public w;
     uint64 public observedTs;
     uint64 public challengeUntil;
+    /// @notice How far the **worst-placed** reading of the recorded observation was from the
+    ///         instant that reading was appointed to, in seconds.
+    /// @dev This is what `challenge` compares, not a distance to `observeAt`. With per-source
+    ///      instants ([`Source.offset`]) a reading appointed 18 hours before settlement is 18
+    ///      hours from `observeAt` and may still be perfectly placed, so comparing against the
+    ///      settlement instant would measure the schedule rather than the settler's accuracy.
+    ///      For a single-source instrument with a zero offset this is exactly
+    ///      `|observedTs - observeAt|`, which is what the rule used to be.
+    ///      Packs into the slot above at no cost.
+    uint64 public observedDrift;
     bytes32 public observedProof;
 
     // ------------------------------------------------------------------ the offer book
@@ -270,11 +280,12 @@ contract StampSeries is ReentrancyGuardTransient {
         if (block.timestamp < observeAt) revert TooEarly();
         if (!CircuitPin.intact(pin, processor, beacon, circuitId)) revert PinBroken();
 
-        (uint256 weight, uint64 ts) = _evaluate(proofs);
+        (uint256 weight, uint64 ts, uint64 drift) = _evaluate(proofs);
 
         phase = Phase.Settled;
         w = weight;
         observedTs = ts;
+        observedDrift = drift;
         challengeUntil = uint64(block.timestamp) + uint64(CHALLENGE_WINDOW);
         observedProof = keccak256(abi.encode(proofs));
         emit Observed(msg.sender, weight, ts, observedProof);
@@ -289,13 +300,15 @@ contract StampSeries is ReentrancyGuardTransient {
         if (block.timestamp >= challengeUntil) revert ChallengeClosed();
         if (!CircuitPin.intact(pin, processor, beacon, circuitId)) revert PinBroken();
 
-        (uint256 weight, uint64 ts) = _evaluate(proofs);
-        if (Observation.distance(ts, observeAt) >= Observation.distance(observedTs, observeAt)) {
-            revert NotAnImprovement(ts, observedTs);
-        }
+        (uint256 weight, uint64 ts, uint64 drift) = _evaluate(proofs);
+        // Each reading is judged against the instant IT was appointed to, and the observation is
+        // only replaced when its worst-placed reading is strictly better placed than the
+        // recorded one's. An arithmetic comparison with no tolerance and no judgement in it.
+        if (drift >= observedDrift) revert NotAnImprovement(ts, observedTs);
 
         w = weight;
         observedTs = ts;
+        observedDrift = drift;
         challengeUntil = uint64(block.timestamp) + uint64(CHALLENGE_WINDOW);
         observedProof = keccak256(abi.encode(proofs));
         emit Observed(msg.sender, weight, ts, observedProof);
@@ -396,7 +409,7 @@ contract StampSeries is ReentrancyGuardTransient {
     /// @dev Read every declared source, pack the bits, run the circuit, and turn the numerator
     ///      into a weight. Reverts on a fault: a bad proof is the settler's error, and the
     ///      series stays open so a good proof -- or the fallback -- can still arrive.
-    function _evaluate(bytes[] calldata proofs) private view returns (uint256 weight, uint64 ts) {
+    function _evaluate(bytes[] calldata proofs) private view returns (uint256 weight, uint64 ts, uint64 drift) {
         uint256 n = sources.length;
         if (proofs.length != n) revert ProofCountMismatch();
 
@@ -404,13 +417,20 @@ contract StampSeries is ReentrancyGuardTransient {
         uint256[] memory values = new uint256[](n);
         for (uint256 i; i < n; ++i) {
             srcs[i] = sources[i];
-            (Observation.Reading memory r, Observation.Fault f) =
-                Observation.read(srcs[i], proofs[i], observeAt, window);
+            // Each source has its own appointed instant. For a single-observation instrument
+            // every offset is zero and this is `observeAt`; for a declared path the offsets are
+            // the path. Registration guarantees `observeAt + offset` is positive and not before
+            // the instrument existed, so this cannot underflow.
+            uint64 target = uint64(uint256(int256(uint256(observeAt)) + srcs[i].offset));
+            (Observation.Reading memory r, Observation.Fault f) = Observation.read(srcs[i], proofs[i], target, window);
             if (f != Observation.Fault.None) revert ObservationFaulted(i, uint8(f));
             values[i] = r.value;
-            // Attribute the observation to its worst-timed reading, so a challenge improves the
-            // reading that is furthest from the appointed instant.
-            if (Observation.distance(r.timestamp, observeAt) >= Observation.distance(ts, observeAt) || i == 0) {
+            // Attribute the observation to its worst-timed reading, measured against each
+            // source's OWN instant, so a challenge improves whichever reading is furthest from
+            // where it was supposed to be. With one source this is the old rule exactly.
+            uint64 d = Observation.distance(r.timestamp, target);
+            if (d >= drift || i == 0) {
+                drift = d;
                 ts = r.timestamp;
             }
         }

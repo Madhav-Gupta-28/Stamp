@@ -75,7 +75,13 @@ contract SeriesTest is Test {
     function _instrument(uint16 feeBps) internal view returns (Instrument memory ins) {
         Source[] memory src = new Source[](1);
         src[0] = Source({
-            kind: SourceKind.AggregatorV3, feedId: bytes32(0), feed: address(feed), bits: 24, expo: -2, cap: CAP24
+            kind: SourceKind.AggregatorV3,
+            feedId: bytes32(0),
+            feed: address(feed),
+            bits: 24,
+            expo: -2,
+            cap: CAP24,
+            offset: 0
         });
         ins = Instrument({
             processor: PROCESSOR,

@@ -130,7 +130,8 @@ contract DeployXLayer is Script {
             feed: vm.envOr("FEED", BTC_USD),
             bits: uint8(BITS),
             expo: -2,
-            cap: type(uint24).max
+            cap: type(uint24).max,
+            offset: 0
         });
         Instrument memory ins = Instrument({
             processor: processor,

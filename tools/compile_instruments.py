@@ -48,6 +48,12 @@ ERC1155_INSUFFICIENT_BALANCE = "0x03dee4c5"
 
 CONST0, CONST1 = 0, 1
 
+# Above this many input bits, enumerating every input stops being possible: the bit-sliced
+# evaluator holds one 2**nIn-bit integer per signal, so 26 bits is already 8 MB per signal and
+# 68 bits is not a number of bytes that exists. Wider circuits are verified by sampling through
+# TAP-02's own evaluator, and exhaustively at every width `selfcheck` can reach.
+MAX_EXHAUSTIVE_BITS = 26
+
 
 # --------------------------------------------------------------------------- building
 
@@ -275,6 +281,138 @@ def build_minof2(half: int) -> tuple[bytes, int, int]:
         b.nand(p1[i], p2[i])
     assert b.next - first_out == half, "the output block must be exactly nOut gates"
     return b.encode(), n_in, half
+
+
+def build_barrier(bits: int, points: int, barrier: int, strike: int) -> tuple[bytes, int, int]:
+    """A **down-and-out collar** over a declared path. Returns (netlist, nIn, nOut).
+
+        num = min(x_last, K)   if  min(x_1 .. x_n) >= B
+              0                otherwise
+
+    This is the "barrier knock-out" row of ARCHITECTURE.md section 6.4, and the whole point is
+    that it needs **no latch and nothing monitoring the price**. A barrier is usually described
+    as stateful -- "has the price ever touched B" -- and that framing is what makes it look like
+    it needs a latch and therefore a monitor. It does not. Over a **declared, finite** schedule
+    the question is a pure function of the readings at those instants, so the circuit is
+    combinational and one settlement transaction answers it.
+
+    The instrument supplies the path by giving each source its own `Source.offset`: `points`
+    sources on one feed at, say, -18h, -12h, -6h and 0. Input bits `[i*bits, (i+1)*bits)` are
+    observation `i`, LSB-first, which is the order `Observation.pack` writes them in, and the
+    LAST observation is the settlement reading the denominator refers to.
+
+    What is lost against a continuously-monitored barrier is real and worth stating: a breach
+    strictly between two appointed instants is not seen. That is a property of the instrument's
+    own declared schedule, it is visible in its terms, and it is priced by whoever takes the
+    other side -- which is a better place for it than in a keeper's uptime.
+    """
+    if not 1 <= bits <= 32:
+        raise ValueError("bits out of range")
+    if not 2 <= points <= 8:
+        raise ValueError("points out of range")
+    if not 0 <= barrier < (1 << bits) or not 0 <= strike < (1 << bits):
+        raise ValueError("barrier/strike do not fit in bits")
+
+    n_in = bits * points
+    b = Builder(n_in)
+    xs = [[b.input_bit(p * bits + i) for i in range(bits)] for p in range(points)]
+
+    # 1. the path minimum, as a balanced tree of two-operand minima
+    def min2(u: list[int], v: list[int]) -> list[int]:
+        lt = CONST0
+        for i in range(bits):
+            lt = b.or_(b.and_(b.not_(u[i]), v[i]), b.and_(b.xnor_(u[i], v[i]), lt))
+        nlt = b.not_(lt)
+        return [b.nand(b.nand(lt, u[i]), b.nand(nlt, v[i])) for i in range(bits)]
+
+    level = xs[:]
+    while len(level) > 1:
+        nxt = []
+        for i in range(0, len(level) - 1, 2):
+            nxt.append(min2(level[i], level[i + 1]))
+        if len(level) % 2:
+            nxt.append(level[-1])
+        level = nxt
+    pmin = level[0]
+
+    # 2. knocked out := pmin < B, against a compile-time constant, so most of it collapses
+    ko = CONST0
+    for i in range(bits):
+        if (barrier >> i) & 1:
+            ko = b.nand(pmin[i], b.not_(ko))
+        else:
+            ko = b.and_(b.not_(pmin[i]), ko)
+    alive = b.not_(ko)
+
+    # 3. the collar on the LAST observation: min(x_last, K)
+    last = xs[-1]
+    lt_k = CONST0
+    for i in range(bits):
+        if (strike >> i) & 1:
+            lt_k = b.nand(last[i], b.not_(lt_k))
+        else:
+            lt_k = b.and_(b.not_(last[i]), lt_k)
+    collar = []
+    for i in range(bits):
+        if (strike >> i) & 1:
+            collar.append(b.nand(b.not_(last[i]), lt_k))
+        else:
+            collar.append(b.not_(b.nand(last[i], lt_k)))
+
+    # 4. gate the payoff on survival. Every precursor is emitted first, so the output block is
+    #    exactly nOut contiguous gates (TAP-02 section 4).
+    pre = [b.nand(collar[i], alive) for i in range(bits)]
+    first_out = b.next
+    for i in range(bits):
+        b.nand(pre[i], pre[i])
+    assert b.next - first_out == bits, "the output block must be exactly nOut gates"
+    return b.encode(), n_in, bits
+
+
+def _field_map(fn, p: int, bits: int, n_in: int) -> int:
+    """Bit `j` of the result is `fn(field p of j)`, for every `j` below `2**n_in`.
+
+    Field `p` occupies input bits `[p*bits, (p+1)*bits)`, so as `j` counts up the field holds
+    each value for `2**(p*bits)` consecutive `j` and the whole cycle repeats every
+    `2**((p+1)*bits)`. Built as one cycle and then doubled, for the same reason `_input_vector`
+    is: tiling one period at a time is quadratic and does not finish.
+    """
+    nb = 1 << bits
+    run = 1 << (p * bits)
+    cycle = 0
+    for v in range(nb):
+        if fn(v):
+            cycle |= ((1 << run) - 1) << (v * run)
+
+    total = 1 << n_in
+    out = cycle
+    w = nb * run
+    while w < total:
+        out |= out << w
+        w <<= 1
+    return out & ((1 << total) - 1)
+
+
+def expected_barrier(bits: int, points: int, barrier: int, strike: int) -> list[int]:
+    """The model, as bit-vectors, derived from the payoff's definition rather than the circuit's.
+
+    `alive` is the conjunction over observations of "this one is at or above B", which is exactly
+    `min(path) >= B` without computing a minimum at all -- so this shares no reasoning with the
+    tree of comparators the circuit uses.
+    """
+    n_in = bits * points
+    mask = (1 << (1 << n_in)) - 1
+
+    alive = mask
+    for p in range(points):
+        alive &= _field_map(lambda v: v >= barrier, p, bits, n_in)
+
+    last = points - 1
+    return [
+        alive & _field_map(lambda v, i=i: (min(v, strike) >> i) & 1, last, bits, n_in)
+        for i in range(bits)
+    ]
+
 
 
 # --------------------------------------------------------------------------- the component library
@@ -570,6 +708,27 @@ def spec(args) -> Spec:
             sorted({0, 1, args.strike - 1, args.strike, args.strike + 1, n - 1} & set(range(n))),
             "digital_vectors.json", ("strike", "bits"),
         )
+    if circuit == "barrier":
+        nl, ni, no = build_barrier(args.bits, args.points, args.barrier, args.strike)
+        nb = (1 << args.bits) - 1
+
+        def model(x, bits=args.bits, pts=args.points, B=args.barrier, K=args.strike, m=nb):
+            path = [(x >> (p * bits)) & m for p in range(pts)]
+            return 0 if min(path) < B else min(path[-1], K)
+
+        probes = []
+        for v in (args.barrier - 1, args.barrier, args.barrier + 1, args.strike, nb):
+            if 0 <= v <= nb:
+                probes.append(sum(v << (p * args.bits) for p in range(args.points)))
+        return Spec(
+            "barrier", nl, ni, no, model,
+            lambda: expected_barrier(args.bits, args.points, args.barrier, args.strike),
+            f"barrier  down-and-out collar, B={args.barrier:,} K={args.strike:,}, "
+            f"over {args.points} points of {args.bits} bits",
+            sorted(set(probes)),
+            f"barrier_{args.bits}x{args.points}_vectors.json",
+            ("bits", "points", "barrier", "strike"),
+        )
     if circuit == "cmp":
         nl, ni, no = build_cmp(args.half)
         m = (1 << args.half) - 1
@@ -649,15 +808,55 @@ def cmd_verify(args):
     n = 1 << sp.n_in
     print(f"{sp.label} ({sh['gates']} gates, {sh['bytes']} bytes)")
 
+    import random
+
+    rng = random.Random(args.seed)
+    circuit = ref.load(sp.netlist, sp.n_in, sp.n_out)
+
+    # Too wide to enumerate? Then the bit-sliced evaluator cannot run at all -- it holds one
+    # 2**nIn-bit integer per signal -- so verification is TAP-02's own evaluator against the
+    # model, on a large sample, and the exhaustive guarantee comes from `selfcheck` at the
+    # widths it can reach. Said plainly rather than quietly skipped.
+    if sp.n_in > MAX_EXHAUSTIVE_BITS:
+        print(f"\n1. {n:,} inputs is too many to enumerate ({sp.n_in} input bits).")
+        print(f"   TAP-02 reference evaluator vs the model, on {args.wide_sample:,} random inputs.")
+        print("   The construction is width-independent and IS verified exhaustively at every")
+        print("   width `selfcheck` covers.")
+        bad = 0
+        for _ in range(args.wide_sample):
+            j = rng.randrange(n)
+            _, outs = ref.beat(circuit, [], [(j >> i) & 1 for i in range(sp.n_in)])
+            got = sum(outs[i] << i for i in range(sp.n_out))
+            if got != sp.model(j):
+                bad += 1
+                if bad == 1:
+                    print(f"   MISMATCH at x={j}: circuit says {got}, model says {sp.model(j)}")
+        if bad:
+            return 1
+        print(f"   [ok] {args.wide_sample:,}/{args.wide_sample:,} agree")
+
+        print("\n2. the boundaries")
+        for j in sp.probes:
+            _, outs = ref.beat(circuit, [], [(j >> i) & 1 for i in range(sp.n_in)])
+            got, exp = sum(outs[i] << i for i in range(sp.n_out)), sp.model(j)
+            print(f"   x={j:<24} model={exp:<10} circuit={got:<10} [{'ok' if got == exp else 'FAIL'}]")
+            if got != exp:
+                return 1
+
+        print("\n3. the committed fixture")
+        drift = _fixture_matches(sp, _fixture_path(args, sp))
+        if drift:
+            print(f"   [FAIL] {drift}; re-run `fixture` and review the diff")
+            return 1
+        print("   [ok] the compiler still produces the committed bytes")
+        print(f"\n[ok] the netlist computes {sp.name} on every input sampled")
+        return 0
+
     def read(slices, j):
         return sum(((slices[i] >> j) & 1) << i for i in range(sp.n_out))
 
     # 1. the fast evaluator must agree with TAP-02's own, or it proves nothing
     print(f"\n1. bit-sliced evaluator vs TAP-02 reference.py, on {args.sample} random inputs")
-    import random
-
-    rng = random.Random(args.seed)
-    circuit = ref.load(sp.netlist, sp.n_in, sp.n_out)
     slices = bitslice_eval(sp.netlist, sp.n_in, sp.n_out)
     bad = 0
     for _ in range(args.sample):
@@ -783,7 +982,21 @@ def _fixture_path(args, sp) -> str:
 def cmd_fixture(args):
     """Pin the compiler's output, so a change to it shows up as a diff rather than silently."""
     sp = spec(args)
-    slices = bitslice_eval(sp.netlist, sp.n_in, sp.n_out)
+
+    # Probe outputs come from whichever evaluator can run this width: the bit-sliced one when
+    # every input can be enumerated, TAP-02's own otherwise.
+    if sp.n_in <= MAX_EXHAUSTIVE_BITS:
+        slices = bitslice_eval(sp.netlist, sp.n_in, sp.n_out)
+
+        def at(j):
+            return sum(((slices[i] >> j) & 1) << i for i in range(sp.n_out))
+    else:
+        circuit = ref.load(sp.netlist, sp.n_in, sp.n_out)
+
+        def at(j):
+            _, outs = ref.beat(circuit, [], [(j >> i) & 1 for i in range(sp.n_in)])
+            return sum(outs[i] << i for i in range(sp.n_out))
+
     out = {
         "format": "stamp-instrument-vectors/1",
         "note": "Generated by tools/compile_instruments.py fixture. `verify` refuses to pass if "
@@ -796,12 +1009,7 @@ def cmd_fixture(args):
         **{k: getattr(args, k) for k in sp.params},
         "shape": _shape(sp.netlist, sp.n_in, sp.n_out),
         "netlist": "0x" + sp.netlist.hex(),
-        "probes": [
-            {"x": j,
-             "expected": sp.model(j),
-             "circuit": sum(((slices[i] >> j) & 1) << i for i in range(sp.n_out))}
-            for j in sp.probes
-        ],
+        "probes": [{"x": j, "expected": sp.model(j), "circuit": at(j)} for j in sp.probes],
     }
     path = _fixture_path(args, sp)
     with open(path, "w") as f:
@@ -875,6 +1083,16 @@ def cmd_selfcheck(args):
         print(f"  half={half:<3} {'':<14} {1 << ni:>10,} inputs  {len(nl) // 7:>4} gates  "
               f"[{'ok' if ok else 'FAIL'}]")
 
+    print("\nbarrier  down-and-out collar over a declared path")
+    for bits, pts, B, K in ((3, 2, 2, 5), (3, 3, 2, 5), (4, 3, 5, 11), (4, 4, 5, 11),
+                            (5, 3, 7, 20), (6, 4, 10, 40)):
+        nl, ni, no = build_barrier(bits, pts, B, K)
+        ref.load(nl, ni, no)
+        ok = bitslice_eval(nl, ni, no) == expected_barrier(bits, pts, B, K)
+        failures += not ok
+        print(f"  bits={bits} pts={pts} B={B:<3} K={K:<3} {1 << ni:>12,} inputs  "
+              f"{len(nl) // 7:>4} gates  [{'ok' if ok else 'FAIL'}]")
+
     # The verifier has to be shown to fail on a circuit that is actually wrong, or passing it
     # means nothing. This is the real bug, reintroduced on purpose.
     print("\n  the verifier, checked against the mistake that was actually made:")
@@ -904,17 +1122,21 @@ def main() -> int:
     sub = p.add_subparsers(dest="cmd", required=True)
     for name in ("build", "verify", "wellform", "fixture"):
         sp = sub.add_parser(name)
-        sp.add_argument("--circuit", choices=("collar", "digital", "minof2", "cmp", "mux"),
+        sp.add_argument("--circuit",
+                        choices=("collar", "digital", "minof2", "cmp", "mux", "barrier"),
                         default="collar")
         sp.add_argument("--strike", type=int, default=22_000)
         sp.add_argument("--bits", type=int, default=24)
         sp.add_argument("--half", type=int, default=12)
+        sp.add_argument("--points", type=int, default=4)
+        sp.add_argument("--barrier", type=int, default=45_000)
         sp.add_argument("--fixture")
         if name == "build":
             sp.add_argument("--out")
         if name == "verify":
             sp.add_argument("--sample", type=int, default=512)
             sp.add_argument("--seed", type=int, default=7)
+            sp.add_argument("--wide-sample", type=int, default=4_000)
     sc = sub.add_parser("selfcheck")
     sc.add_argument("--bits", type=int, default=12)
     args = p.parse_args()

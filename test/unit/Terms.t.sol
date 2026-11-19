@@ -40,7 +40,8 @@ contract TermsTest is Test {
                 feed: json.readAddress(string.concat(s, ".feed")),
                 bits: uint8(json.readUint(string.concat(s, ".bits"))),
                 expo: int8(json.readInt(string.concat(s, ".expo"))),
-                cap: json.readUint(string.concat(s, ".cap"))
+                cap: json.readUint(string.concat(s, ".cap")),
+                offset: int32(json.readInt(string.concat(s, ".offset")))
             });
         }
         ins = Instrument({
@@ -91,7 +92,7 @@ contract TermsTest is Test {
                 json.readAddress(string.concat(key, ".terms.collateral")),
                 json.readBytes32(string.concat(key, ".terms.netlistHash"))
             );
-            assertEq(got.length, 173 + 87 * ins.sources.length, "field widths changed");
+            assertEq(got.length, 173 + 91 * ins.sources.length, "field widths changed");
         }
     }
 
@@ -100,7 +101,7 @@ contract TermsTest is Test {
     function test_canonical_startsWithTheVersionTag() public view {
         Instrument memory ins = _instrument(".vectors[0]");
         bytes memory got = StampTerms.canonical(ins, address(0x1111), bytes32(0));
-        assertEq(bytes8(got), bytes8("stamp/1"), "version tag");
+        assertEq(bytes8(got), bytes8("stamp/2"), "version tag");
         assertEq(uint8(got[7]), 0, "right-padded, not left");
     }
 

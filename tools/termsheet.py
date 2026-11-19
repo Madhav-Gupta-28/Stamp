@@ -38,7 +38,7 @@ TAPEOUT_FACTORY = "0x1f09DAeFA827f02CBb40967cc91b259763760761"
 XLAYER_AREA_CODE = 2
 
 TERM_SHEET_PATH = "/index.html"
-VERSION = b"stamp/1\x00"  # bytes8, right-padded exactly as Solidity pads a string literal
+VERSION = b"stamp/2\x00"  # bytes8, right-padded exactly as Solidity pads a string literal
 ONE = 10**18
 
 SOURCE_KIND = {0: "Chainlink Data Streams", 1: "Chainlink price feed (AggregatorV3)"}
@@ -125,6 +125,7 @@ def canonical(terms: dict) -> bytes:
         out += s["bits"].to_bytes(1, "big")
         out += s["expo"].to_bytes(1, "big", signed=True)  # int8, two's complement
         out += s["cap"].to_bytes(32, "big")
+        out += s["offset"].to_bytes(4, "big", signed=True)  # int32, two's complement
     out += terms["denomKind"].to_bytes(1, "big")
     out += terms["denomConst"].to_bytes(8, "big")
     out += terms["denomSource"].to_bytes(1, "big")
@@ -163,6 +164,7 @@ def read_terms(series: str) -> dict:
                 "bits": int.from_bytes(raw[96:128], "big"),
                 "expo": int.from_bytes(raw[128:160], "big", signed=True),
                 "cap": int.from_bytes(raw[160:192], "big"),
+                "offset": int.from_bytes(raw[192:196], "big", signed=True),
             }
         )
 
@@ -475,7 +477,7 @@ _FIXTURES = {
         "circuitId": 16,
         "netlistHash": _H,
         "sources": [{"kind": 1, "feedId": "0x" + "00" * 32, "feed": _F, "bits": 24, "expo": -2,
-                     "cap": (1 << 24) - 1}],
+                     "cap": (1 << 24) - 1, "offset": 0}],
         "denomKind": 1,
         "denomConst": 0,
         "denomSource": 0,
@@ -491,7 +493,7 @@ _FIXTURES = {
         "circuitId": 1,
         "netlistHash": _H,
         "sources": [{"kind": 1, "feedId": "0x" + "00" * 32, "feed": _F, "bits": 8, "expo": 0,
-                     "cap": 255}],
+                     "cap": 255, "offset": 0}],
         "denomKind": 0,
         "denomConst": 255,
         "denomSource": 0,
@@ -508,9 +510,9 @@ _FIXTURES = {
         "netlistHash": _H,
         "sources": [
             {"kind": 0, "feedId": _ID, "feed": "0x" + "00" * 20, "bits": 32, "expo": -18,
-             "cap": (1 << 32) - 1},
+             "cap": (1 << 32) - 1, "offset": 0},
             {"kind": 1, "feedId": "0x" + "00" * 32, "feed": _F, "bits": 32, "expo": -8,
-             "cap": (1 << 32) - 1},
+             "cap": (1 << 32) - 1, "offset": 0},
         ],
         "denomKind": 1,
         "denomConst": 0,
@@ -528,7 +530,7 @@ _FIXTURES = {
         "netlistHash": _H,
         "sources": [
             {"kind": 1, "feedId": "0x" + "00" * 32, "feed": _F, "bits": 64, "expo": -1,
-             "cap": 2**64 - 1}
+             "cap": 2**64 - 1, "offset": 0}
             for _ in range(4)
         ],
         "denomKind": 0,

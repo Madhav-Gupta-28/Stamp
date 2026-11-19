@@ -126,8 +126,12 @@ contract MultiSourceTest is Test {
         src = new Source[](2);
         address a = realFirst ? BTC_USD : address(second);
         address b = realFirst ? address(second) : BTC_USD;
-        src[0] = Source({kind: SourceKind.AggregatorV3, feedId: bytes32(0), feed: a, bits: HALF, expo: 0, cap: CAP});
-        src[1] = Source({kind: SourceKind.AggregatorV3, feedId: bytes32(0), feed: b, bits: HALF, expo: 0, cap: CAP});
+        src[0] = Source({
+            kind: SourceKind.AggregatorV3, feedId: bytes32(0), feed: a, bits: HALF, expo: 0, cap: CAP, offset: 0
+        });
+        src[1] = Source({
+            kind: SourceKind.AggregatorV3, feedId: bytes32(0), feed: b, bits: HALF, expo: 0, cap: CAP, offset: 0
+        });
     }
 
     function _series(bool realFirst, uint8 denomSource) internal returns (StampSeries s) {
@@ -290,8 +294,9 @@ contract MultiSourceTest is Test {
     /// @notice Registration refuses sources that do not fill the circuit's inputs exactly.
     function test_registrationRequiresTheSourcesToFillTheInputs() public {
         Source[] memory one = new Source[](1);
-        one[0] =
-            Source({kind: SourceKind.AggregatorV3, feedId: bytes32(0), feed: BTC_USD, bits: HALF, expo: 0, cap: CAP});
+        one[0] = Source({
+            kind: SourceKind.AggregatorV3, feedId: bytes32(0), feed: BTC_USD, bits: HALF, expo: 0, cap: CAP, offset: 0
+        });
         Instrument memory ins = Instrument({
             processor: processor,
             circuitId: circuitId,

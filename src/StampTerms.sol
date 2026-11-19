@@ -17,7 +17,7 @@ import {DenomKind, Instrument, Source} from "./Types.sol";
 library StampTerms {
     /// @dev Bumped if the field order or set ever changes, so an old page cannot validate
     ///      against new terms or the reverse.
-    bytes8 internal constant VERSION = "stamp/1";
+    bytes8 internal constant VERSION = "stamp/2";
 
     function digest(Instrument memory ins, address collateral, bytes32 netlistHash) internal pure returns (bytes32) {
         return sha256(canonical(ins, collateral, netlistHash));
@@ -34,7 +34,7 @@ library StampTerms {
         );
         for (uint256 i; i < ins.sources.length; ++i) {
             Source memory s = ins.sources[i];
-            out = abi.encodePacked(out, uint8(s.kind), s.feedId, s.feed, s.bits, s.expo, s.cap);
+            out = abi.encodePacked(out, uint8(s.kind), s.feedId, s.feed, s.bits, s.expo, s.cap, s.offset);
         }
         out = abi.encodePacked(
             out,

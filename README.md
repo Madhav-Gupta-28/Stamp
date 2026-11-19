@@ -33,7 +33,7 @@ people who disagree about a price, and a chip that settles between them.
 ./verify.sh --full     # adds the 430-processor census and TAP-02 conformance (~8 min)
 ```
 
-**42 checks, and it passes** (45 with `--full`). It exits non-zero on any divergence, so the claims in
+**44 checks, and it passes** (47 with `--full`). It exits non-zero on any divergence, so the claims in
 the specification are assertions rather than prose: that the contracts fit the EVM,
 that the suite passes, that every circuit computes what it claims on **every one of
 its 16,777,216 inputs**, that the committed netlists are still the bytes the
@@ -102,6 +102,27 @@ misallocate between two claim classes who both chose that instrument.
 
 That is why there is no curator, bond, slashing or whitelist, and no owner on any
 contract here.
+
+## The instrument set
+
+Four payoffs are built and settled against real X Layer state, and every one is a
+**combinational circuit** — no latch, nothing monitoring a price:
+
+| Instrument | Gates | Settled on |
+| --- | --- | --- |
+| Collar — `min(x, K)` | 112 | real WBTC, real BTC/USD feed |
+| Digital — `x >= K` | 73 | both `w = 1` and `w = 0` |
+| Two-asset minimum | 193 | two sources, `w = 0.7326` |
+| **Barrier knock-out** | 975 | a **real four-point BTC path**: `$62,871 → $63,210 → $62,891 → $62,532` |
+
+The barrier is the interesting one. A barrier looks stateful — "has the price *ever*
+touched B" — and a stateful barrier needs something watching the price, which is a
+keeper, which this design refuses to have. But an instrument's observation dates are
+**terms**, and over a finite set of named moments the question is a pure function of
+the readings at those moments. So the barrier is combinational, one transaction
+settles it, and the two series in `test/fork/BarrierPath.t.sol` read the *same four
+real rounds* and differ only in where the barrier sits: one pays `0.7996`, the other
+pays nothing. See [§6.6](./ARCHITECTURE.md#66-a-barrier-needs-no-latch-it-needs-a-declared-schedule).
 
 ## The headline finding
 

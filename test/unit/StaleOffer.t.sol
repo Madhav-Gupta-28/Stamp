@@ -50,7 +50,7 @@ contract StaleOfferTest is Test {
             StampDeploy.deployStamp(ITapeOutFactory(address(tapeOut)), IContainerOpener(address(opener)));
 
         Source[] memory src = new Source[](1);
-        src[0] = Source(SourceKind.AggregatorV3, bytes32(0), address(feed), 24, -2, type(uint24).max);
+        src[0] = Source(SourceKind.AggregatorV3, bytes32(0), address(feed), 24, -2, type(uint24).max, 0);
         series = factory.create(
             IERC20(address(collateral)),
             Instrument({

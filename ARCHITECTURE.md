@@ -1215,14 +1215,12 @@ satoshi rather than a theoretical wei.
 
 ### 3.17 What sequential support costs, measured not estimated
 
-[§14 item 12](#14-open-items-and-known-limits) used to say sequential circuits were
-blocked by a tight size margin. "Tight" is not a number, so here is the number.
-
 `SeriesDeployer` carries `type(StampSeries).creationCode` inside its own runtime —
-that is the whole reason it exists ([§16.17](#1617-a-passing-test-suite-said-nothing-about-whether-the-code-could-be-deployed)) — so
-**every byte added to `StampSeries` is a byte added to `SeriesDeployer`**, which
-sits at 24,324 against EIP-170's 24,576. The margin is **252 bytes**, and
-`./verify.sh` prints it on every run so it can never again be a word.
+that is the whole reason it exists
+([§16.17](#1617-a-passing-test-suite-said-nothing-about-whether-the-code-could-be-deployed)) —
+so **every byte added to `StampSeries` is a byte added to `SeriesDeployer`**, which
+sits against EIP-170's 24,576. `./verify.sh` prints the margin on every run so it
+can never be a word.
 
 The experiment: add to `StampSeries` the minimum a sequential series needs — one
 `bytes` state variable and one write to it at settlement — and build.
@@ -1234,27 +1232,37 @@ The experiment: add to `StampSeries` the minimum a sequential series needs — o
 ```
 
 **The first line of sequential support already overshoots by 479 bytes**, before
-any state threading, any `step` loop, any sequential read path, and before the
-factory stops refusing it. So this is not a feature waiting on a few hundred spare
-bytes; it needs the creation code moved out of the deployer's runtime into a
-data-only contract, which is a change to the path that deploys every series that
-holds money.
+any state threading, any `step` loop, or any sequential read path.
 
-That is step one, not the whole job. The harder blocker is a design question:
-`challenge` replays the observation with different proofs, and a latched circuit's
-output depends on the *sequence* of inputs it has seen. Either state is recomputed
-from scratch on every challenge — in which case `step` is being used as a pure
-function and the latches buy nothing — or settlement becomes path-dependent and the
-"closest reading wins" argument in [§5.3](#53-stampseries--settlement) stops
-holding, because two settlers replaying different paths reach different states from
-the same final reading. Neither answer is written yet, and shipping the size fix
-without it would produce a vault that accepts barrier instruments and settles them
-ambiguously.
+**And then this measurement turned out to be answering the wrong question.** It
+established what a latch would *cost*, and never asked what a latch was *for*. The
+answer is memory across an unbounded sequence of inputs — and a latched barrier
+therefore has to be stepped as the price moves, which means something has to be
+watching the price, which means a **keeper**. [§4.5](#45-why-there-is-no-keeper) is
+the design's central promise that no bot need be alive. So the four path-dependent
+instruments were never 479 bytes away from working; they were architecturally
+incompatible in that form, and the tractable-looking size problem was standing in
+front of it.
 
-Measured here so the decision is made on evidence: sequential is **out of scope for
-this submission**, and said so in [§6.4](#64-the-instruments-this-makes-possible-without-touching-the-vault)
-rather than left looking like a feature.
+They do not need that form.
+[§6.6](#66-a-barrier-needs-no-latch-it-needs-a-declared-schedule) builds a barrier
+with **`nLatch = 0`**, settling on a real four-point BTC path, because an
+instrument's observation dates are **terms** and a finite set of named moments makes
+every one of those payoffs combinational. The cost was one field, not an
+architectural rewrite.
 
+So this section stands as a true measurement of a thing not worth buying, and
+[§16.24](#1624-the-barrier-needs-nlatch--1-wrong-and-it-was-hiding-a-worse-problem)
+records why. `SequentialNotYetSupported` remains, and now means what it should: a
+**design boundary** around genuinely unbounded history — "the lowest price in any
+block over a year" cannot be a declared schedule of any practical length, needs a
+keeper, and this protocol will not have one.
+
+The 252-byte margin that prompted the experiment is now **399 bytes**, because the
+drift comparison that per-source instants required is cheaper code than the two
+distance calls it replaced.
+
+---
 
 ## 4. System architecture
 
@@ -2063,36 +2071,118 @@ no governance over the underlying, and no code of ours deciding the split.
 | **Collar / floor + upside** (the reference) | `min(x, K)` | 0 | the observation | **built** — 112 gates, settled on real WBTC ([§3.16](#316-the-full-trade-rehearsed-on-real-wbtc-and-the-real-feed)) |
 | **Digital / binary** | one comparator | 0 | constant 1 | **built** — 73 gates, settled at both `w = ONE` and `w = 0` |
 | **Two-asset minimum** | `min(a, b)` over two observations | 0 | either observation | **built** — 193 gates, settled with two sources |
+| **Barrier knock-out** | `min(path) >= B ? min(x_last, K) : 0` | **0** | the final observation | **built** — 975 gates, settled on a **real four-point BTC path**, and **no latch** ([§6.6](#66-a-barrier-needs-no-latch-it-needs-a-declared-schedule)) |
 | Capped participation | `clamp(p·(x−K), 0, C)` | 0 | constant | compiler work only; the vault path is the digital's |
 | Spread on two underlyings | subtract two observations | 0 | either observation | compiler work only; the vault path is `minof2`'s |
 | Weighted basket | weighted sum | 0 | constant | compiler work only |
-| **Barrier knock-out** | a LATCH that sets on first touch and never clears | 1 | the observation | **refused at registration** |
-| Asian / running average | accumulator + counter in LATCHes | ~48 | constant | **refused at registration** |
-| Autocallable | a state machine in LATCHes | ~8 | the observation | **refused at registration** |
-| Range accrual | a counter | ~16 | constant | **refused at registration** |
+| Asian / running average | the mean of a declared path | **0** | constant | compiler work only; the vault path is the barrier's |
+| Range accrual | a count over a declared path | **0** | constant | compiler work only; the vault path is the barrier's |
+| Autocallable | a state machine over declared check dates | **0** | the observation | compiler work only; unrolls, see [§6.6](#66-a-barrier-needs-no-latch-it-needs-a-declared-schedule) |
 
-Three are built and settled. Three more are compiler work alone: they need a
+Four are built and settled on real data. **Every remaining row is compiler work alone** — a
 netlist, and nothing in the vault changes, which is the claim
-[§4.2](#42-the-separation-that-makes-an-open-instrument-set-safe) makes and this
-table is the evidence for. The digital in particular needed **no contract change
-at all** — it is the first instrument to use a constant denominator, and the path
-was already there and already sound.
+[§4.2](#42-the-separation-that-makes-an-open-instrument-set-safe) makes and this table is the
+evidence for.
 
-The last four are **refused at registration today**: `StampFactory` reverts
-`SequentialNotYetSupported` for any circuit with a LATCH. They cannot be done by a
-venue with a menu, they are reachable only because `step` is pure
-([§2.3](#23-why-step-matters-and-why-it-is-safe)), and they are the sharpest thing
-this design could offer — so it is worth being exact about what stands between
-here and there, rather than leaving the row looking like a feature.
+The `nLatch` column used to read 1, ~48, ~8 and ~16 for the last four rows, and
+every one of those was **0** all along. Why is [§6.6](#66-a-barrier-needs-no-latch-it-needs-a-declared-schedule),
+and it is the most useful thing this specification learned.
 
-`PayoffCircuit.readNumeratorSequential` is written and tested and **called by no
-contract**. Wiring it up needs `StampSeries` to carry latched state between
-`step`s, and `StampSeries` has **252 bytes of growth left** before
-`SeriesDeployer`, which embeds its creation code, breaks EIP-170
-([§14 item 10a](#14-open-items-and-known-limits)). State storage, a state write on
-`observe`, and the sequential read path are far more than 252 bytes. So this is not
-a coding task but an architectural one — a second split, on the model of the first
-— and that is why these four rows say *refused* rather than *soon*.
+### 6.6 A barrier needs no latch. It needs a declared schedule.
+
+The earlier version of the table above gave the barrier `nLatch = 1` and the
+autocallable a state machine, and treated the four path-dependent instruments as
+blocked on sequential support. That was wrong, and wrong in an instructive way.
+
+**The mistake.** "Has the price ever touched B" sounds like a question about
+history, so it sounds like it needs a latch to remember the answer. Follow that
+reading and you need a circuit that is stepped as the price moves — which means
+something must be *watching* the price, which means a **keeper**. And
+[§4.5](#45-why-there-is-no-keeper) rejects keepers as a matter of design: "there is
+no path that requires a bot to be alive." So the latched barrier was not merely
+blocked by EIP-170. It was **incompatible with the design's central promise**, and
+the size margin was hiding that behind a smaller problem.
+
+**The correction.** A latch buys exactly one thing: memory across an *unbounded*
+sequence of inputs. An instrument does not have an unbounded sequence. It has
+**terms**, and terms are immutable — so the moments that count can be *named in the
+terms*, and once they are named the set is finite. Over a finite set, every one of
+these payoffs is a **pure function of the readings at those moments**:
+
+| | as a stateful process | as a function of a declared path |
+| --- | --- | --- |
+| barrier | a latch that sets on first touch | `min(x₁…xₙ) >= B` |
+| range accrual | a counter stepped per period | how many of `x₁…xₙ` lie in the range |
+| Asian | an accumulator and a divisor | the mean of `x₁…xₙ` |
+| autocallable | a state machine over check dates | the machine **unrolled** over `n` fixed dates |
+
+A state machine over a known, finite number of steps unrolls into combinational
+logic. That is not a trick; it is what "finite" means. So the whole bottom half of
+[§6.4](#64-the-instruments-this-makes-possible-without-touching-the-vault) was
+never gated on latches.
+
+**What the terms needed.** One field. `Source.offset` is the number of seconds from
+`observeAt` at which *that* source is appointed to be read, so four sources on one
+feed at −18h, −12h, −6h and 0 are four points on a path, and the path is part of
+the instrument's digest like every other term. Changing one instant by a minute is
+a different instrument at a different address, which
+`test_theScheduleIsPartOfTheTerms` asserts.
+
+**It is built and it settles on real data.** `test/fork/BarrierPath.t.sol` creates
+two series that read the **same four real Chainlink rounds** and differ only in the
+barrier level:
+
+```
+the real path     $62,871 -> $63,210 -> $62,891 -> $62,532   (1.8 hours, 4 rounds)
+B = 45,000        survives     w = 0.799590609607880765  = min(S_final, K)/S_final
+B = 62,700        knocked out  w = 0                     the floor is worthless
+```
+
+975 gates, 68 input bits, one settlement transaction, **nothing monitoring the
+price at any point**.
+
+**Two rules make it safe, and neither is decoration.**
+
+*The schedule cannot reach into the past.* Registration refuses any source whose
+appointed instant is before the instrument existed. Without it an author could name
+moments whose readings they had already seen and pick a barrier they knew was or was
+not breached — which turns "neither side can change the terms" into "one side chose
+a term after seeing the answer." Registration runs at creation, so `block.timestamp`
+there *is* the instrument's birth and one comparison closes it.
+
+*A challenge must reduce the worst-placed reading.* The old rule — closest to
+`observeAt` wins — stops meaning anything once a reading is appointed hours before
+settlement, because it is hours from `observeAt` and may still be perfectly placed.
+`StampSeries` therefore records **`observedDrift`**: the distance from each reading
+to the instant *it* was appointed to, **maximised over the path**, and a challenge
+must strictly reduce that maximum. The maximum is what matters rather than a sum:
+if a challenge could improve one point while worsening another, a settler could walk
+the observation sideways indefinitely, resetting the challenge window each time and
+freezing every claim. `test_improvingOnePointWhileWorseningAnotherIsRefused` is that
+attack, refused. For a single source with a zero offset `observedDrift` is exactly
+`|observedTs − observeAt|`, so the old behaviour is unchanged, which
+`test_theSingleSourceRuleIsUnchanged` asserts.
+
+Finding that rule was the real work here. Adding per-source instants without it
+would have left a vault that accepted barrier instruments and let a settler hold
+their settlement hostage — a live bug, introduced while fixing a documentation
+error. It is recorded in [§16.24](#1624-the-barrier-needs-nlatch--1-wrong-and-it-was-hiding-a-worse-problem).
+
+**What is honestly lost.** A breach strictly *between* two appointed instants is not
+seen. That is real, and it is the price of having no keeper. But it is a property of
+the instrument's **own declared terms**, visible to both sides before either
+commits, and priced by whoever takes the other side — which is a far better place
+for it than in a keeper's uptime. A continuously-monitored barrier is not available
+on this chain to anyone without a bot; a barrier whose observation dates are
+written into the instrument is available to anyone with a wallet.
+
+**What a latch would still buy.** Only genuinely unbounded history: "the lowest
+price in any block over a year" cannot be a declared schedule of any practical
+length. That instrument needs a keeper and this protocol will not have one, so
+`SequentialNotYetSupported` stays — now as a **design boundary** rather than a size
+accident ([§3.17](#317-what-sequential-support-costs-measured-not-estimated)).
+
+---
 
 ### 6.5 The component library — built, measured, and narrower than it looked
 
@@ -2631,6 +2721,8 @@ end-to-end test behind it:
 | `test/unit/GateCounts.t.sol` | Gate counts set the cost table in this document and nothing asserted them. | 4 |
 | `test/fork/RefComposition.t.sol` | **The component library did not exist.** [§6.5](#65-the-component-library--built-measured-and-narrower-than-it-looked) argued it was "the real product" and the compiler had never emitted a REF. Now it does, and the measurement narrowed the claim. | 6 |
 | `test/fork/DataStreams.t.sol` | [§3.9](#39-chainlink-data-streams-on-x-layer-live-free-and-permissionless) asserted the verifier was live, free and permissionless in prose. Now each is a test, and what is still unproven is a test too. | 8 |
+| `test/fork/BarrierPath.t.sol` | **The barrier was listed as needing a latch, and it does not.** Two series read the same four real Chainlink rounds and differ only in the barrier level; one survives and pays, the other is knocked out ([§6.6](#66-a-barrier-needs-no-latch-it-needs-a-declared-schedule)). | 9 |
+| `test/unit/Drift.t.sol` | Per-source instants silently broke `challenge`, which compared every reading to the global settlement instant. The max-drift rule is pinned here, including the sideways-walk attack it refuses. | 7 |
 
 ### 12.1 Unit — Foundry, both 18- and 6-decimal collateral
 
@@ -2740,7 +2832,7 @@ manager, a named test fails and this document is wrong.
 ### 12.4 The reproduction script is part of the deliverable
 
 `./verify.sh` re-checks every claim this project makes and exits non-zero on any
-divergence. **42 checks, and it passes** — 45 with `--full`.
+divergence. **44 checks, and it passes** — 47 with `--full`.
 
 ```
 $ ./verify.sh
@@ -2748,7 +2840,7 @@ LOCAL -- what this repository proves about itself
   [ok] forge build is clean, with no warnings
   [ok] every contract is inside EIP-170 (24,576) and EIP-3860 (49,152)
        tightest margin: SeriesDeployer, 252 bytes -- it embeds StampSeries' creation code
-  [ok] the whole suite passes (287 tests passed)
+  [ok] the whole suite passes (303 tests passed)
   [ok] every circuit verified exhaustively over a range of widths and parameters
        and the verifier still catches the msb_first comparator bug it was fooled by once
   [ok] --circuit collar  --strike 22000    -- 16,777,216/16,777,216 inputs, bytes unchanged
@@ -2758,7 +2850,9 @@ LOCAL -- what this repository proves about itself
   [ok] --circuit minof2  --half 12         -- 16,777,216/16,777,216 inputs, bytes unchanged
   [ok] --circuit cmp     --half 12         -- 16,777,216/16,777,216 inputs, bytes unchanged
   [ok] --circuit mux     --half 12         -- 33,554,432/33,554,432 inputs, bytes unchanged
-  [ok] all 81 internal links in ARCHITECTURE.md resolve
+  [ok] --circuit barrier --barrier 45000   -- 4,000 sampled through TAP-02's evaluator
+  [ok] --circuit barrier --barrier 62700   -- 4,000 sampled through TAP-02's evaluator
+  [ok] all 83 internal links in ARCHITECTURE.md resolve
   [ok] every selector tools/termsheet.py hard-codes matches cast sig
 CHAIN -- every fact section 3 and section 17 assert about X Layer
   [ok] chain id is 196
@@ -2775,11 +2869,11 @@ CHAIN -- every fact section 3 and section 17 assert about X Layer
   [ok] the BTC/USD feed still describes itself as BTC / USD, with 8 decimals
   [ok] a nonexistent Chainlink round answers with a zero price and does not revert
 
-[ok] 42 checks, none failed.
+[ok] 44 checks, none failed.
 ```
 
 Three modes. `--offline` drops the RPC and runs the local proofs alone.
-`--full` adds the two expensive scans and takes **45 checks** to zero failures:
+`--full` adds the two expensive scans and takes **47 checks** to zero failures:
 
 ```
 $ ./verify.sh --full
@@ -2793,7 +2887,7 @@ CHAIN (full) -- the exhaustive scans
        eval matches reference: 280/280
        step matches reference: 16/16
 
-[ok] 45 checks, none failed.
+[ok] 47 checks, none failed.
 ```
 
 Those two take about eight minutes and are the ones a public RPC will rate-limit,
@@ -2848,7 +2942,7 @@ that harder than anything else.
 | **8a** | **19 Nov** | *(done)* `script/DeployXLayer.s.sol`, three phases, and the full trade rehearsed against mainnet state | **done**: 9 fork tests. The rehearsal runs on **real WBTC** and the **real Chainlink BTC/USD feed**, through a collar taped out onto a real TapeOut processor and evaluated by TapeOut's own interpreter ([§3.16](#316-the-full-trade-rehearsed-on-real-wbtc-and-the-real-feed)) |
 | 8b | 27–28 Nov | **Mainnet:** run the three phases; real two-wallet `open` → `take` | transaction hashes in `DEPLOYMENTS.md`; a stranger's wallet holds the upside leg |
 | **9a** | **19 Nov** | *(done)* `StampLens`: terms, health with a live solvency check, circuit, raw netlist, the offer book, both payoff curves, and `checkQuote` | **done**: 9 fork tests + 14 unit. The curve is **the circuit's own answer** at every point, not a model of it ([§5.9](#59-stamplens--the-payoff-curve-is-the-circuit-not-a-model)) |
-| **G** | **19–20 Nov** | *(done)* **Gap audit**: every line of `src/` read against this document, and every promise in it re-checked. Closed: the two untested settlement paths, the four document defects, `verify.sh`, the `Makefile`, `DEPLOYMENTS.md`, the gate-count assertion, **REF composition**, and the Data Streams properties | **done**: 287 tests, and `./verify.sh` passes 42 checks, 45 with `--full` ([§12.4](#124-the-reproduction-script-is-part-of-the-deliverable)). Four circuits added — the digital, `minof2`, and the `cmp`/`mux` components — each verified on every input it can be given. Four claims corrected ([§16.20](#1620-a-nonexistent-chainlink-round-returns-160-bytes-of-zero-wrong-in-detail)–[§16.23](#1623-a-ref-costs-about-35000-gas-wrong--62412)). Left open with the blocker measured: sequential circuits ([§3.17](#317-what-sequential-support-costs-measured-not-estimated)) |
+| **G** | **19–20 Nov** | *(done)* **Gap audit**: every line of `src/` read against this document, and every promise in it re-checked. Closed: the two untested settlement paths, the four document defects, `verify.sh`, the `Makefile`, `DEPLOYMENTS.md`, the gate-count assertion, **REF composition**, the Data Streams properties, and **the barrier** — which turned out to need no latch at all | **done**: 287 tests, and `./verify.sh` passes 42 checks, 45 with `--full` ([§12.4](#124-the-reproduction-script-is-part-of-the-deliverable)). Six circuits added — the digital, `minof2`, the `cmp`/`mux` components and the **barrier** — each verified on every input it can be given, or sampled through TAP-02's own evaluator where 2⁶⁸ inputs cannot be enumerated. Five claims corrected ([§16.20](#1620-a-nonexistent-chainlink-round-returns-160-bytes-of-zero-wrong-in-detail)–[§16.24](#1624-the-barrier-needs-nlatch--1-wrong-and-it-was-hiding-a-worse-problem)), the last of which was hiding a live bug in `challenge`. Left as a design boundary rather than a gap: latched circuits ([§14 item 12](#14-open-items-and-known-limits)) |
 | 9b | 29–30 Nov | The site, on top of the lens: the term sheet rendered live, the curve plotted, the offer book | a stranger can read an instrument with no wallet |
 | 10 | 1 Dec | **Mainnet:** settle that series and claim both legs | `Settled` and two `Claimed` transactions on chain |
 | 11 | 2 Dec | Data Streams path, **if** credentials have arrived; otherwise skip — the `AggregatorV3` path already settled a real series | a second series settled against a signed report |
@@ -2891,7 +2985,7 @@ In order. Decided now, while it is cheap, rather than at midnight on 4 December:
 | 4 | Component gate counts in [§6.5](#65-the-component-library--built-measured-and-narrower-than-it-looked) are **estimated**. | They set the tape-out cost table. | **Half closed.** The three instruments the compiler actually emits are now measured and asserted by `test_componentGateCounts_areUnchanged` — collar 112 gates, digital 73, `minof2` 193, with the netlist bytes pinned too, so the cost table cannot drift in silence. The *component* counts stay estimated, and must, because a component's gate count only means anything once something REF-references it — which is item 11. |
 | 11 | ~~REF composition does not exist.~~ | — | **CLOSED, and it changed the conclusion.** Two parameter-free components (`cmp`, `mux`) are built and exhaustively verified; `min` composes from them with **zero gates of its own**, and a collar composes from `min` with the strike wired to TAP-02's constant signals. Measured on real contracts in `test/fork/RefComposition.t.sol`: a composed circuit burns **0 transistors** while `circuitInfo` reports the full resolved gate count. But a composed collar runs **385 gates / 1,184,682 gas** against a monolithic **112 / 283,231** — **4.18×** — because a generic comparator cannot specialise against a constant. So composition is free only at full generality (`minof2` composes to exactly its monolithic 193 gates) and expensive otherwise. See [§6.5](#65-the-component-library--built-measured-and-narrower-than-it-looked), [§16.21](#1621-the-component-gate-counts-in-65-were-estimates-and-they-were-wrong-by-4), [§16.22](#1622-a-component-library-is-a-pure-win-wrong-it-is-a-trade-and-for-the-collar-a-bad-one), [§16.23](#1623-a-ref-costs-about-35000-gas-wrong--62412). |
 | 11b | **No component is taped out on mainnet**, so no instrument references one in production. | The library's economics only accrue to a real author once the components exist on chain. | **OPEN.** Proven end to end on a fork; it needs the mainnet session and about 385 extra transistors (≈0.004 OKB) to tape `cmp24` and `mux24` out for real. Given [§16.22](#1622-a-component-library-is-a-pure-win-wrong-it-is-a-trade-and-for-the-collar-a-bad-one), the reference collar should stay **monolithic**, and the components exist for the two-observation instruments. |
-| 12 | **Sequential instruments are refused at registration**, and the code to evaluate them is orphaned. | Four of the nine rows in [§6.4](#64-the-instruments-this-makes-possible-without-touching-the-vault) — barrier, Asian, autocallable, range accrual — are the ones a venue with a menu cannot offer. | **OPEN, and now measured rather than estimated.** `StampFactory` reverts `SequentialNotYetSupported` for any `nLatch != 0`; `PayoffCircuit.readNumeratorSequential` is written and tested but called by no contract. Adding **one `bytes` state variable and a single write** to `StampSeries` puts `SeriesDeployer` at **25,055 bytes — 479 over EIP-170** ([§3.17](#317-what-sequential-support-costs-measured-not-estimated)). That is the floor, before any state threading, step loop or sequential read path. So this needs an architectural change first, and there is a **second, harder** blocker that is not about size at all: a challenge replays the observation, and with latched state the result becomes path-dependent unless state is recomputed from scratch, which would break the "closest reading wins" equilibrium that [§5.3](#53-stampseries--settlement) rests on. Refusing registration is the right behaviour until both are answered. |
+| 12 | **Latched (sequential) circuits are refused at registration.** | It used to read as four missing instruments. It is not. | **CLOSED as a gap, and kept as a boundary.** The four path-dependent rows of [§6.4](#64-the-instruments-this-makes-possible-without-touching-the-vault) — barrier, Asian, autocallable, range accrual — are **`nLatch = 0`** over a declared schedule, and the barrier is **built and settled on a real four-point BTC path** ([§6.6](#66-a-barrier-needs-no-latch-it-needs-a-declared-schedule)). A latch buys only *unbounded* history, which requires something watching the price, which is the keeper [§4.5](#45-why-there-is-no-keeper) exists to refuse. So the gate stays as a design boundary rather than a size accident ([§16.24](#1624-the-barrier-needs-nlatch--1-wrong-and-it-was-hiding-a-worse-problem)). |
 | 13 | The **challenge window is 1 hour** and the number is a judgement call. | Too short invites a badly-timed report; too long delays claims. | **ASSUMPTION.** One hour is ~3,600 X Layer blocks and comfortably longer than any observed reorg. Revisit with data. |
 
 ---
@@ -3095,6 +3189,51 @@ Measured on the real interpreter, a REF's resolution overhead is **62,412 gas**,
 not the ~35,000 §6.5 estimated, and it is charged **per reference**. A nested
 library pays for its depth at every settlement, which is a real constraint on how
 deep a component tree should go and was invisible while the number was a guess.
+
+### 16.24 "The barrier needs `nLatch = 1`." **Wrong, and it was hiding a worse problem.**
+
+[§6.4](#64-the-instruments-this-makes-possible-without-touching-the-vault) gave the
+barrier one latch, the autocallable a state machine, the Asian ~48 latches and the
+range accrual ~16, and treated all four as blocked on sequential support. Every one
+of those numbers was **0**.
+
+"Has the price ever touched B" sounds like a question about history, so it sounds
+like it needs memory. But a latch buys exactly one thing — memory across an
+**unbounded** sequence — and an instrument has no unbounded sequence. It has terms,
+terms are immutable, and so the moments that count can be *named in the terms*.
+Over a finite set of named moments every one of those payoffs is a pure function of
+the readings at those moments, and a state machine over a known number of steps
+unrolls into combinational logic.
+
+**The worse problem it was hiding.** [§14 item 12](#14-open-items-and-known-limits)
+and [§3.17](#317-what-sequential-support-costs-measured-not-estimated) had the
+barrier blocked on EIP-170 — a 479-byte overshoot. That framing made it look like a
+few hundred spare bytes away. It was not: a latched barrier must be *stepped as the
+price moves*, so something has to be watching the price, so it needs a **keeper** —
+and [§4.5](#45-why-there-is-no-keeper) rejects keepers as the design's central
+promise. The size margin was a smaller, more tractable-looking problem standing in
+front of an architectural contradiction, and measuring the small one made the big
+one easier to miss.
+
+**How it was caught.** By asking what a latch is *for* instead of how to afford
+one. The question "why is this blocked" has a size answer and a purpose answer, and
+only the purpose answer is load-bearing.
+
+**What it cost to fix.** One field — `Source.offset`, a per-source appointed
+instant — and 975 gates of circuit. The barrier now settles on a real four-point
+BTC path with no latch and nothing monitoring anything
+([§6.6](#66-a-barrier-needs-no-latch-it-needs-a-declared-schedule)).
+
+**And it introduced a live bug on the way**, which is the part worth remembering.
+Per-source instants silently broke `challenge`: it compared each reading's distance
+to the **global** `observeAt`, which is meaningless once a reading is appointed
+hours earlier. A settler could then have walked the observation sideways — improving
+one point of the path while worsening another — resetting the challenge window every
+time and freezing every claim indefinitely. The fix is `observedDrift`: the distance
+from each reading to the instant *it* was appointed to, maximised over the path, with
+a challenge required to strictly reduce that maximum. Fixing a documentation error
+is how the bug got in, which is an argument for testing the fix and not only the
+claim.
 
 ### 16.1 "`circuitInfo`'s fourth field is an *element* count, not a gate count." **Wrong.**
 

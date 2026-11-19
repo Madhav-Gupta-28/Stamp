@@ -56,6 +56,7 @@ library Instruments {
     error NotABeaconProxy(address processor);
     error BadSourceCount(uint256 n);
     error BadSource(uint256 index);
+    error BadOffset(uint256 index, int32 offset);
     error ObservationWidthMismatch(uint256 declared, uint256 nIn);
     error BadOutputWidth(uint256 nOut);
     error BadDenominator();
@@ -167,6 +168,29 @@ library Instruments {
             if (s.bits == 0 || s.bits > 64) revert BadSource(i);
             if (s.expo > 0 || s.expo < -18) revert BadSource(i);
             if (s.cap == 0 || s.cap > (uint256(1) << s.bits) - 1) revert BadSource(i);
+
+            // 4b. this source's appointed instant is in the future, and not before now.
+            //
+            // `offset` lets an instrument declare a PATH: several sources on one feed at
+            // different instants, which is what makes a barrier, an average or a range count
+            // expressible without a latch and without anything monitoring the price
+            // (ARCHITECTURE.md section 6.6).
+            //
+            // Both bounds are load-bearing and neither is stylistic:
+            //
+            //   offset > 0 would appoint an instant AFTER settlement opens, so the reading
+            //   could not exist when `observe` first becomes callable.
+            //
+            //   observeAt + offset < now would let the author appoint an instant in the PAST.
+            //   That is the dangerous one: the author would be choosing a path whose outcome
+            //   they already knew, which turns "neither side can change the terms" into
+            //   "one side picked a term after seeing the answer". Registration runs at
+            //   creation, so `block.timestamp` here IS the instrument's birth, and this single
+            //   comparison closes it.
+            if (s.offset > 0) revert BadOffset(i, s.offset);
+            if (int256(uint256(ins.observeAt)) + s.offset < int256(block.timestamp)) {
+                revert BadOffset(i, s.offset);
+            }
             if (s.kind == SourceKind.DataStreamsV3) {
                 if (s.feedId == bytes32(0) || s.feed != address(0)) revert BadSource(i);
                 revert DataStreamsNotYetSupported(i);

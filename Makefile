@@ -65,6 +65,8 @@ circuits:
 	$(COMPILE) verify --circuit minof2  --half 12
 	$(COMPILE) verify --circuit cmp     --half 12
 	$(COMPILE) verify --circuit mux     --half 12
+	$(COMPILE) verify --circuit barrier --bits 17 --points 4 --barrier 45000 --strike 50000 --fixture barrier_alive_vectors.json
+	$(COMPILE) verify --circuit barrier --bits 17 --points 4 --barrier 62700 --strike 50000 --fixture barrier_ko_vectors.json
 
 fixtures:
 	$(COMPILE) fixture --circuit collar  --strike 22000    --bits 24
@@ -76,6 +78,8 @@ fixtures:
 	$(COMPILE) fixture --circuit mux     --half 12
 	$(COMPILE) fixture --circuit cmp     --half 24
 	$(COMPILE) fixture --circuit mux     --half 24
+	$(COMPILE) fixture --circuit barrier --bits 17 --points 4 --barrier 45000 --strike 50000 --fixture barrier_alive_vectors.json
+	$(COMPILE) fixture --circuit barrier --bits 17 --points 4 --barrier 62700 --strike 50000 --fixture barrier_ko_vectors.json
 	@echo
 	@echo 'regenerated -- review `git diff tools/*.json` before committing.'
 

@@ -119,7 +119,8 @@ contract ConstantDenominatorTest is Test {
             feed: BTC_USD,
             bits: uint8(BITS),
             expo: -2,
-            cap: type(uint24).max
+            cap: type(uint24).max,
+            offset: 0
         });
         s = factory.create(
             IERC20(WBTC),
@@ -243,7 +244,8 @@ contract ConstantDenominatorTest is Test {
             feed: BTC_USD,
             bits: uint8(BITS),
             expo: -2,
-            cap: type(uint24).max
+            cap: type(uint24).max,
+            offset: 0
         });
         Instrument memory ins = Instrument({
             processor: processor,

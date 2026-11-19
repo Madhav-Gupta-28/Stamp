@@ -213,7 +213,8 @@ contract HostileTest is Test {
             feed: address(feed),
             bits: 24,
             expo: -2,
-            cap: (1 << 24) - 1
+            cap: (1 << 24) - 1,
+            offset: 0
         });
         // A valid 160-byte round, then a dirty decimals() answer. Both come from `payload`,
         // so encode a round: the library calls getRoundData first, then decimals.
@@ -233,8 +234,8 @@ contract HostileTest is Test {
     ///         out-of-bounds array write.
     function test_pack_refusesMoreBitsThanTheCircuitHas() public {
         Source[] memory srcs = new Source[](2);
-        srcs[0] = Source(SourceKind.AggregatorV3, bytes32(0), address(feed), 24, -2, 1);
-        srcs[1] = Source(SourceKind.AggregatorV3, bytes32(0), address(feed), 24, -2, 1);
+        srcs[0] = Source(SourceKind.AggregatorV3, bytes32(0), address(feed), 24, -2, 1, 0);
+        srcs[1] = Source(SourceKind.AggregatorV3, bytes32(0), address(feed), 24, -2, 1, 0);
         uint256[] memory vals = new uint256[](2);
         vals[0] = type(uint256).max;
         vals[1] = type(uint256).max;
@@ -244,8 +245,8 @@ contract HostileTest is Test {
 
     function test_pack_refusesAValueCountMismatch() public {
         Source[] memory srcs = new Source[](2);
-        srcs[0] = Source(SourceKind.AggregatorV3, bytes32(0), address(feed), 8, -2, 1);
-        srcs[1] = Source(SourceKind.AggregatorV3, bytes32(0), address(feed), 8, -2, 1);
+        srcs[0] = Source(SourceKind.AggregatorV3, bytes32(0), address(feed), 8, -2, 1, 0);
+        srcs[1] = Source(SourceKind.AggregatorV3, bytes32(0), address(feed), 8, -2, 1, 0);
         uint256[] memory vals = new uint256[](1);
         vals[0] = 1;
         vm.expectRevert("observation values");
@@ -262,7 +263,8 @@ contract HostileTest is Test {
             feed: address(feed),
             bits: 24,
             expo: 0,
-            cap: (1 << 24) - 1
+            cap: (1 << 24) - 1,
+            offset: 0
         });
         // getRoundData must answer validly first; `payload` serves both calls, so use a feed
         // that returns 5 words for the round and rely on decimals() getting the same 160 bytes
@@ -342,7 +344,8 @@ contract HostileTest is Test {
             feed: address(0),
             bits: 24,
             expo: -2,
-            cap: (1 << 24) - 1
+            cap: (1 << 24) - 1,
+            offset: 0
         });
         (, Observation.Fault f) = obsH.read(src, hex"", 1000, 60);
         assertEq(uint256(f), uint256(Observation.Fault.KindUnsupported));
