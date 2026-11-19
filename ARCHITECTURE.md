@@ -441,7 +441,52 @@ to settlement or find a bilateral buyer. That is a real limit, it is listed in
 that holding to settlement is a complete outcome rather than a trap: both legs
 pay at settlement, and `redeem` is open to anyone holding a matched pair.
 
-### 2.10 Why the term sheet belongs on DeWEB
+### 2.10 Why the term sheet is derived from the chain, not published to it
+
+The terms of a Stamp instrument are canonical on chain, in the series' own immutables
+([§5.1](#51-instrument--what-the-author-commits-to-once)). That is the truth of what will
+settle. But nobody can read a struct, and the gap between "the terms are on chain" and "a person
+can see the terms" is exactly where mis-selling lives.
+
+**The term sheet is therefore not a published document at all. It is rendered from the chain,
+every time it is read**, by a pure function of the series' own state — in the browser for a
+reader, or by `tools/termsheet.py` for anyone who wants to check a copy somebody else is
+showing them.
+
+That removes the problem rather than solving it. There is no stored artifact that *could*
+disagree with the chain, so there is no question of whether a published page is honest. The
+cost is archival permanence: if our site disappears, the renderer is in the repository and
+anyone can regenerate the page from chain.
+
+`StampTerms` still computes `termsDigest = sha256(canonical terms)` on chain at registration,
+and that stays load-bearing: it is how a reader checks a term sheet they were handed *by
+someone else* — re-render from chain, compare bytes. The digest is the anchor, and it works
+wherever the page came from.
+
+#### Why not DeWEB — kept here because it is the obvious v2
+
+TapeOut's DeWEB (TAP-10) would host the page in the circuit's own ERC-6551 container, served on
+chain by `SiteRegistry` with a SHA-256 per file. It was specified into this document and then
+taken out. The measurements are in [§3.13](#313-deweb-is-live-free-to-activate-and-almost-unused)
+and remain valid; the decision not to use it for v1 rests on three things:
+
+1. **DeWEB's integrity guarantee is not the one that matters.** It proves the bytes match the
+   SHA-256 the *publisher* declared. A dishonest author publishes a flattering term sheet with a
+   perfectly correct hash, and a conforming reader renders it as verified. The claim that
+   matters — *these bytes are the terms that will settle* — can only come from `termsDigest`,
+   and that is free.
+2. **The rendering approach has no artifact to attack**, so DeWEB's takedown resistance protects
+   something that no longer needs protecting.
+3. It costs **0.08 OKB** per container, which cannot be avoided: `putFile` to an unopened
+   container reverts, verified by simulation from the real circuit holder. The same fee gates
+   TapeSend, and TapeKit is a reader with nothing to read without it.
+
+**What would bring it back.** One property has no off-chain equivalent: the container is bound
+to the circuit NFT, so a term sheet published there **travels with the circuit when it is sold**
+on TapeOut's market. The moment instruments are traded as assets rather than merely used, that
+stops being decoration. The publishing path in `tools/termsheet.py` is kept and tested for that
+reason, and the renderer stays hosting-agnostic so the decision can be revisited without
+rework.
 
 The terms of a Stamp instrument are canonical on chain, in the `Instrument` struct
 ([§5.1](#51-instrument--what-the-author-commits-to-once)). That is the truth of
@@ -2256,7 +2301,7 @@ either table whose remedy is a decision.
 | Redeem legs that are sitting in escrow | Every burn debits `msg.sender`, and the series never calls `redeem`. |
 | Mint junior legs without collateral by re-posting an offer | `open` mints from the measured balance delta exactly as `mint` does; the offer is bookkeeping on top of it. |
 | Grief a maker by taking 1 wei at a time | Each `take` costs the taker gas and pays the maker; there is nothing to exhaust. `cost == 0` reverts. |
-| Publish a flattering term sheet | The page's SHA-256 is compared with `termsDigest`, computed on chain from the pinned terms ([§2.10](#210-why-the-term-sheet-belongs-on-deweb)). A non-canonical page is detected, not displayed. |
+| Publish a flattering term sheet | The page's SHA-256 is compared with `termsDigest`, computed on chain from the pinned terms ([§2.10](#210-why-the-term-sheet-is-derived-from-the-chain-not-published-to-it)). A non-canonical page is detected, not displayed. |
 | Squat an instrument's DeWEB name | TAP-10 §6.3: a name only activates for the container **derived** from it, so a payment made with someone else's container is ignored by every client. |
 
 ### 10.2 What is deliberately trusted
@@ -2505,13 +2550,13 @@ that harder than anything else.
 | # | Day | Step | Done when |
 | --- | --- | --- | --- |
 | **0** | — | *(done)* `ITapeOut`, `CircuitPin`, `PayoffCircuit`, `Instrument`, tools | **done**: 63 fork tests against mainnet, 0 warnings |
-| 1 | **19 Nov** | *(done)* Change 1 and Change 2 specified: [§2.9](#29-a-counterparty-not-a-market), [§2.10](#210-why-the-term-sheet-belongs-on-deweb), [§5.3](#53-stampseries--settlement), [§5.6](#56-stampterms--what-a-published-term-sheet-is-checked-against), [§3.13](#313-deweb-is-live-free-to-activate-and-almost-unused) | **done** |
+| 1 | **19 Nov** | *(done)* Change 1 and Change 2 specified: [§2.9](#29-a-counterparty-not-a-market), [§2.10](#210-why-the-term-sheet-is-derived-from-the-chain-not-published-to-it), [§5.3](#53-stampseries--settlement), [§5.6](#56-stampterms--what-a-published-term-sheet-is-checked-against), [§3.13](#313-deweb-is-live-free-to-activate-and-almost-unused) | **done** |
 | **2** | **19 Nov** | *(done)* `Observation.sol`, `AggregatorV3` path | **done**: 19 fork tests against the live BTC/USD feed — real round scaled to cents, the all-zeros ghost round refused, negative and zero prices refused, two-sided window, LSB-first packing, and a fuzz proving it never reverts |
 | 3 | 20–23 Nov | `StampClaim`, `StampSeries` (open / take / cancel / mint / redeem / observe / challenge / settleFallback / claim), `StampFactory` | the whole of [§12.1](#121-unit--foundry-both-18--and-6-decimal-collateral), [§12.1b](#121b-the-offer--unit) and [§12.2](#122-adversarial) green |
 | **4** | **19 Nov** | *(done)* `StampTerms` + `tools/termsheet.py` (digest, render, publish, verify) + `tools/selectors.sh` | **done**: 5 differential tests over 4 vector shapes; the tool read a real deployed series over RPC and its recomputed digest matched the chain exactly |
 | **5** | **19 Nov** | *(done)* `tools/compile_collar.py`: build, exhaustive verify, well-formedness against the chain, fixture, self-check | **done**: **16,777,216 / 16,777,216** inputs, 112 gates, 784 bytes; the live TapeOut contract confirms well-formedness; exhaustive verification caught a real compiler bug that 512 random inputs did not |
 | 6 | 26 Nov | **Mainnet:** buy BEM, create the Stamp processor, tape out the collar | **rehearsed in full against the real contracts** ([§3.15](#315-creating-a-processor-and-what-it-costs-rehearsed-against-the-real-contracts)); needs 0.11 BEM, 0.0013 OKB and a funded key |
-| 7 | 26 Nov | **Mainnet:** `opener.open` (0.08 OKB), publish the term sheet, `DomainBinding.bind` (free) | `tape://<id>.2.<cpu>.tape` resolves, and `termsheet.py verify` says the page is the terms |
+| ~~7~~ | — | ~~DeWEB publication~~ — **cut**, see [§2.10](#210-why-the-term-sheet-is-derived-from-the-chain-not-published-to-it). The term sheet is rendered from chain instead, at no cost. The publishing path is kept and tested for v2. | — |
 | 8 | 27–28 Nov | **Mainnet:** deploy the factory and one NVDAx collar series; real two-wallet `open` → `take` | transaction hashes in `DEPLOYMENTS.md`; a stranger's wallet holds the upside leg |
 | 9 | 29–30 Nov | `StampLens` + the site: pin status, the netlist, the brute-forced payoff curve, the offer book from logs, term-sheet verification | a stranger can reproduce a payoff and check a term sheet with no wallet |
 | 10 | 1 Dec | **Mainnet:** settle that series and claim both legs | `Settled` and two `Claimed` transactions on chain |
@@ -2534,7 +2579,9 @@ In order. Decided now, while it is cheap, rather than at midnight on 4 December:
 
 1. **The Data Streams path** (step 11). The `AggregatorV3` path settles a real
    series; Data Streams makes the equity story live. Cut first because it is the
-   only step with an external dependency we do not control.
+   only step with an external dependency we do not control. *(DeWEB publication
+   was the other candidate and has already been cut — see
+   [§2.10](#210-why-the-term-sheet-is-derived-from-the-chain-not-published-to-it).)*
 2. **The offer book UI** (part of step 9). The lens can list offers from logs; a
    polished book is not needed for a round trip.
 3. **Additional instruments** beyond the collar. One instrument that settles on
@@ -2556,7 +2603,7 @@ In order. Decided now, while it is cheap, rather than at midnight on 4 December:
 | 6 | The TapeOut **factory is unsealed** (`isSealed() == false`), so new processors could in future use a different, owned beacon. | Would not affect any existing series. | **VERIFIED.** Handled by pinning per instrument and by registration rule 3's disjunction. |
 | 7 | No **audit**, of Stamp or of TapeOut's interpreter. | It is a settlement contract holding collateral. | Stated, not hidden ([§10.2](#102-what-is-deliberately-trusted)). Aarka's 5 audit rounds inform the design; they do not cover this code. |
 | 8 | **Corporate actions** cannot be guarded on chain, because NVDAx does not implement ERC-8056. | A split between registration and settlement moves the payoff. | **VERIFIED** (`uiMultiplier()` reverts). Instrument-level disclosure (F-9). Keeping instrument tenors short is the practical mitigation. |
-| 9 | ~~ERC-6551 brain wallets are unused by this design.~~ | — | **CLOSED by Change 2.** The container now hosts the instrument's term sheet, checked against an on-chain digest ([§2.10](#210-why-the-term-sheet-belongs-on-deweb), [§3.13](#313-deweb-is-live-free-to-activate-and-almost-unused)). |
+| 9 | ~~ERC-6551 brain wallets are unused by this design.~~ | — | **CLOSED by Change 2.** The container now hosts the instrument's term sheet, checked against an on-chain digest ([§2.10](#210-why-the-term-sheet-is-derived-from-the-chain-not-published-to-it), [§3.13](#313-deweb-is-live-free-to-activate-and-almost-unused)). |
 | 9b | A **protocol fee switch does not exist**, by design — no contract here has an owner. | Criterion 1 asks for a revenue model. | **VERIFIED and intentional.** The revenue is author-side, not landlord-side; [§15.4](#154-the-business-model-stated-plainly) says exactly how. |
 | 9c | The **quote asset is unguarded** against fee-on-transfer behaviour (F-16). | A maker could receive less than `cost`. | **ACCEPTED.** The maker names the quote asset and the protocol takes no custody of it. The lens flags non-standard quote tokens. |
 | 10a | ~~`StampFactory` and `SeriesDeployer` exceed the EIP-170 contract size limit.~~ | — | **CLOSED.** Every contract now fits, verified by `forge build --sizes` and by a real broadcast deployment to a node started with `--code-size-limit 24576` ([§16.17](#1617-a-passing-test-suite-said-nothing-about-whether-the-code-could-be-deployed)). Margins: factory 13,177, deployer 252, series 10,861. The deployer's margin is thin and is the number to watch when anything is added to `StampSeries`. |
@@ -2644,7 +2691,7 @@ order the official page prints them.
 | --- | --- | --- |
 | **1. User Value and Commercial Potential** | The trade is now completable by two people with no venue. X Layer is spending real money in this exact direction. | Morpho launched on X Layer on 18 Nov with a **$350,000** incentive campaign, **$200,000** of it for posting xStocks as collateral. NVDAx supply grew **7.8% in 24 hours** (336,889 → 363,255) with ~10,000 transfers a day. [§15.6](#156-the-growth-story-and-what-is-not-yet-true) is the honest version of where that leads. |
 | **2. Innovation** | Strongest claim in the field. A payoff that is a chip, an instrument set with no curator, and two findings the protocol's own specification does not have. | The beacon renouncement ([§3.2](#32-the-interpreter-is-immutable--and-this-is-new)); the first TAP-02 conformance run on X Layer, 37/37 and 296/296 ([§3.4](#34-tap-02-conformance-on-x-layer-run-for-the-first-time)). |
-| **3. Ecosystem Integration** | TapeOut core is load-bearing, and DeWEB is now used for something that could not be done off chain. | Tape-outs, REF composition economics, and a term sheet whose SHA-256 is checked against an on-chain digest ([§2.10](#210-why-the-term-sheet-belongs-on-deweb)). DeWEB on X Layer is live, free to activate, and we found containers opened with zero files ([§3.13](#313-deweb-is-live-free-to-activate-and-almost-unused)). |
+| **3. Ecosystem Integration** | TapeOut core is load-bearing. The strongest claim is a contribution back to the protocol, not a hosted file. | The first TAP-02 conformance run on X Layer, which the specification says has never been done; the beacon-renouncement finding, which contradicts TAP-02, TAP-10 and Cerebr's README; a PR carrying both; REF composition economics proven from four live receipts; and a 112-gate circuit verified on all 16,777,216 inputs and then on X Layer's own interpreter ([§3.15](#315-creating-a-processor-and-what-it-costs-rehearsed-against-the-real-contracts)). The criterion says in terms that "the use of any specific project or tool is not required". |
 | **4. Product Readiness and UX** | The weakest, and the schedule is built around it. | [§13](#13-build-order--the-18-day-map) ends with a stranger taking an offer and claiming a leg on mainnet. [§13.1](#131-what-gets-cut-first-if-something-has-to-be) names what gets cut first so this does not slip. |
 
 **The field, measured on 19 November** ([Appendix C](#appendix-c--the-field-measured)):

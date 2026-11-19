@@ -41,7 +41,7 @@ people who disagree about a price, and a chip that settles between them.
 | `src/StampClaim.sol`, `src/StampTerms.sol` | The two halves, and the canonical terms digest a DeWEB term sheet is checked against. | — |
 | `test/unit/` | An audit of the libraries, plus the vault end to end through the genuine beacon-proxy path. | 118 unit tests |
 | `tools/compile_collar.py` | Compiles `min(x, K)` to a TapeOut netlist — 112 gates, 784 bytes — and verifies it on **all 16,777,216 inputs**, against TAP-02's reference implementation, and against the deployed contract's own well-formedness check. | 3 Solidity + 5 tool checks |
-| `tools/termsheet.py` | Renders a term sheet as a deterministic function of a series' on-chain terms, prints the commands to publish it to DeWEB, and verifies a published one in four steps. | 5 differential tests |
+| `tools/termsheet.py` | Renders a term sheet as a deterministic function of a series' on-chain terms, and verifies any copy someone else is showing you against the chain. | 5 differential tests |
 | `test/invariant/` | 16,384 random call sequences per invariant, in two suites: one from before the observation instant, one from a settled fixture with the legs split across actors. | 10 invariants |
 | `test/fork/Immutability.t.sol` | The chain facts the design rests on, so they cannot rot quietly. | 13 fork tests |
 | `tools/census.py` | All 430 processors: code size, embedded beacon, distinct code prefixes. | 430/430 |
