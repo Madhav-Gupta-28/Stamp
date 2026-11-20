@@ -67,10 +67,31 @@ evaluated by TapeOut's own interpreter. The curve on series #1 comes back **jagg
 the honest result: circuit 16 is a logic circuit, not a financial payoff, so it has no business
 looking like a collar. A lens that smoothed it into something plausible would be lying.
 
-**The whole thing cost about three cents** (~23.7 M gas at 0.02 gwei). Two caveats are stated
+**The whole thing cost about three cents** (~23.7 M gas at 0.02 gwei). One caveat is stated
 plainly in [DEPLOYMENTS.md](./DEPLOYMENTS.md): the collateral is an openly-mintable stand-in,
-because WBTC has ~$126 of liquidity on this chain, and the processor is Cerebr's, because a
-processor costs 0.10 BEM and BEM has not traded on X Layer in twelve hours.
+because WBTC has ~$126 of liquidity on this chain.
+
+## And our own processor, with our own circuit on it
+
+Series #1 settles against a stranger's circuit on purpose. But Stamp now also owns a processor:
+
+| | |
+| --- | --- |
+| **Stamp processor** (CPU #436) | `0xCc42b53B967F341534F285010F4ffF67107B958a` |
+| **Circuit #1** — the reference collar, `min(x, 22,000)` over 24 bits | nIn 24, nOut 24, nState 0, **112 gates** |
+
+Compiled by `tools/compile_instruments.py`, proved correct on **all 16,777,216 inputs** against
+TAP-02's reference implementation, then taped out and asked again on **X Layer's own frozen
+interpreter**, which agrees at every probe. Total cost: 0.10 BEM for the processor, 0.01 BEM for
+112 transistors (all of them burned by the tape-out, one per gate), 0.0013 OKB for the tape-out
+— and 0.0172 OKB to buy the BEM.
+
+That last number is a correction. This README used to say a processor was unbuyable here because
+BEM had not traded on X Layer in twelve hours. The scan behind that claim was broken: X Layer's
+RPCs cap `eth_getLogs` at 100 blocks, and the error was being discarded as a zero. BEM trades in
+a Uniswap v3 pool holding 2,734 BEM against 227 WOKB — 130 swaps in 3,000 blocks. Written up in
+[§16.30](./ARCHITECTURE.md#1630-bem-cannot-be-bought-on-x-layer-wrong-and-both-measurements-that-said-so-were-the-same-broken-measurement),
+because *two measurements agreeing is not corroboration when they share a failure mode.*
 
 ## Check it yourself, in one command
 

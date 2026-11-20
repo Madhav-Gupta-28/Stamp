@@ -57,6 +57,11 @@ contract BarrierPathTest is Test {
     uint24 constant CAP = uint24((1 << BITS) - 1);
     uint32 constant POINTS = 4;
     uint32 constant WINDOW = 300;
+
+    /// @dev The largest amount by which any test here moves a declared instant. The live
+    ///      schedule is selected with this much slack beyond rule 4c's bound so that such a
+    ///      move stays registrable whatever the feed's spacing happens to be.
+    uint64 constant PERTURB = 60;
     uint256 constant STRIKE = 50_000;
     uint256 constant B_ALIVE = 45_000; // below every reading, so the floor survives
     uint256 constant B_KO = 62_700; // above the lowest reading, so it is knocked out
@@ -82,13 +87,21 @@ contract BarrierPathTest is Test {
         // (`test_ATTACK_aSingleRoundCannotServeTwoPointsOfAPath`). Real feed rounds are
         // irregularly spaced -- the gaps here run from minutes to hours -- so the path is
         // selected by walking backwards and keeping only rounds that clear the spacing.
+        //
+        // The spacing demanded is `2 * WINDOW + PERTURB`, not `2 * WINDOW + 1`, because tests
+        // below move an instant by up to `PERTURB` seconds to show that the schedule is part of
+        // the terms. Requiring only the bare rule-4c margin made those tests depend on how
+        // generously the live feed happened to be publishing that hour: with rounds 630s apart
+        // the perturbation landed at 570s and registration rejected a schedule the test
+        // intended to be valid. A fork test must not be a bet on mainnet's timing
+        // (ARCHITECTURE.md section 16.29).
         (uint80 latest,,,,) = BTC_USD.latestRoundData();
         uint256 found;
         uint64 lastKept;
         for (uint80 back; back < 60 && found < 4; ++back) {
             (, int256 answer,, uint256 updatedAt,) = BTC_USD.getRoundData(latest - back);
             if (updatedAt == 0 || answer <= 0) continue;
-            if (found != 0 && lastKept - uint64(updatedAt) <= 2 * uint64(WINDOW) + 1) continue;
+            if (found != 0 && lastKept - uint64(updatedAt) <= 2 * uint64(WINDOW) + PERTURB) continue;
             // fill newest-first, then reverse
             rounds[3 - found] = latest - back;
             times[3 - found] = uint64(updatedAt);

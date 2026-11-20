@@ -1271,18 +1271,22 @@ all of which changed the plan:
 
 | Asset | Liquidity on X Layer | Consequence |
 | --- | --- | --- |
-| **BEM** (buys a processor) | **zero transfers in 22,000 blocks** (~12 h); its only venue is a Uniswap v4 pool sitting at a price boundary | a processor cannot be bought here |
+| **BEM** (buys a processor) | ~~zero transfers in 22,000 blocks~~ — **wrong, and the scan that said so was broken.** A Uniswap **v3** pool holds **2,734 BEM / 227 WOKB** and took 130 swaps in 3,000 blocks | a processor costs **0.0125 OKB** and was bought ([§3.19](#319-the-stamp-processor-bought-created-and-taped-out-on-mainnet)) |
 | **WBTC** (the collateral the collar wants) | **0.002 WBTC** across every v4 pool — about **$126** | a real position would move the market |
 | USDC | 11,367 in the v4 PoolManager | fine |
 | OKB (native) | 549 in the v4 PoolManager | fine |
 
-**BEM.** Creating a processor costs **0.10 BEM**, and BEM is listed on X Layer but
-not traded on it: 6,534 BEM — 42% of a 15,669 total supply — sits in the Uniswap v4
-PoolManager, and a scan of the last 22,000 blocks found **not one transfer**. The
-pool key that matches reads back at the maximum sqrt price, which is what a
-one-sided pool looks like. It trades properly on **BNB Chain** — $11.77 against
-$155,000 of PancakeSwap liquidity and comparable daily volume — so the route is to
-buy there and bridge the LayerZero OFT, not to swap here.
+**BEM — this row was wrong, and [§16.30](#1630-bem-cannot-be-bought-on-x-layer-wrong-and-both-measurements-that-said-so-were-the-same-broken-measurement)
+records why.** Creating a processor costs **0.10 BEM**, and BEM *is* traded on X
+Layer: a Uniswap **v3** pool at `0x2ccf8aa1…9f7a` (BEM/WOKB, 1% fee) holds
+**2,734 BEM against 227 WOKB** and took **130 swaps in 3,000 blocks**. One BEM costs
+**0.1218 OKB** at the pool's mid price and **0.1251 OKB** executed through its 1%
+fee, so the 0.10 BEM `createCPU` charge costs **0.0125 OKB**. We bought 0.1375 BEM
+for 0.0172 OKB, with no measurable slippage — 8.1278 BEM per OKB at our size against
+8.1275 at twice it. The earlier claim came from a transfer scan that silently returned zero
+because the RPC caps `eth_getLogs` at 100 blocks and the error was being discarded.
+BEM does also trade on **BNB Chain** — $9.52 against ~$190,000 of PancakeSwap
+liquidity — but no bridge is needed.
 
 **And Cerebr's transistors cannot substitute.** The obvious way to skip the 0.10 BEM
 is to tape out onto a processor that already exists. `tapeout` turns out to be
@@ -1295,9 +1299,12 @@ one's own.
 **WBTC.** The reference collar wants a BTC-like collateral, and X Layer has $126 of
 it. This is the same shape as the NVDAx finding in
 [§14 item 3](#14-open-items-and-known-limits) — 0.311 tokens across every pool —
-and it generalises: **X Layer today is liquid in OKB and stablecoins and in almost
-nothing else.** A design that needs a specific asset to be purchasable on this chain
-does not work here. The one that does is cash settlement: hold a stablecoin, name
+and it mostly generalises: **X Layer today is liquid in OKB, in stablecoins, and in
+the handful of tokens its own ecosystem trades** — BEM is exactly that exception, and
+assuming it was not one is what produced
+[§16.30](#1630-bem-cannot-be-bought-on-x-layer-wrong-and-both-measurements-that-said-so-were-the-same-broken-measurement).
+What does not hold is the *tokenised equities*: a design that needs NVDAx or WBTC to
+be purchasable on this chain does not work here. The one that does is cash settlement: hold a stablecoin, name
 any feed, and let the circuit do the rest, which is what
 [§6.2](#62-why-a-declared-denominator-rather-than-the-circuit-returning-a-ratio)
 already permits and what the live series does.
@@ -1306,6 +1313,50 @@ The measurements are in `test/fork/MainnetCost.t.sol` and
 `test/fork/CheapCircuit.t.sol`, and the consequences are recorded against the live
 deployment in `DEPLOYMENTS.md` rather than smoothed over.
 
+
+---
+### 3.19 The Stamp processor: bought, created and taped out on mainnet
+
+Build-order step 6, executed on 20 November against the real contracts. It is the
+step [§3.18](#318-what-x-layer-will-actually-sell-you-measured-on-20-november) had
+declared impossible.
+
+| Step | Cost | Transaction |
+| --- | --- | --- |
+| Buy 0.1375 BEM for OKB (v3 router `0x4f0c28f5…9bca`, 1% pool) | **0.01720 OKB** | `0xa9435752…a0c47` |
+| `createCPU("Stamp", "STMP", …, cap 1,000,000, mintPrice 0)` | **0.10 BEM** | `0x89a7bccd…3e1f` |
+| `mint(0, 112)` — one transistor per gate | **0.01 BEM** | `0xf23f530c…d608` |
+| `tapeout(netlist, 24, 24)` | **0.0013 OKB** | `0xfdfd9001…a4f5` |
+| Gas, all four | ~1.55 M ≈ 0.000031 OKB | |
+
+| What | Address |
+| --- | --- |
+| **Stamp processor** (CPU #436, `isCPU` true) | `0xCc42b53B967F341534F285010F4ffF67107B958a` |
+| **Stamp transistors** (ERC-1155, `mintPrice() == 0`) | `0x168B2f9Bd80444b85783202455EFb54C7D80feD6` |
+| **Circuit #1** — the reference collar, `min(x, 22,000)` over 24 bits | `circuitInfo` → nIn 24, nOut 24, **nState 0**, **nGates 112** |
+
+Three things the rehearsal predicted and the chain confirmed. `createCPU` returned
+the **transistor token**, not the processor — the processor is `cpuAt(cpuCount - 1)`.
+`mintPrice` is ours because it is a parameter of `createCPU`, so 112 transistors cost
+only the `protocolFee` of 0.01 BEM for the whole transaction. And the tape-out burned
+**every one of the 112**, leaving a balance of zero.
+
+**What only the chain could settle.** The netlist
+`tools/compile_instruments.py` emitted was proved correct on all 16,777,216 inputs
+against TAP-02's reference implementation. That is not the deployed evaluator. Asked
+on X Layer's own frozen interpreter, circuit #1 answers at every probe the exhaustive
+verification recorded:
+
+```
+eval(0) = 0        eval(21,999) = 21,999   eval(22,001) = 22,000
+eval(1) = 1        eval(22,000) = 22,000   eval(44,000) = 22,000
+eval(2) = 2        eval(19,000) = 19,000   eval(16,777,215) = 22,000
+```
+
+So the payoff a Stamp instrument names is now a circuit **we compiled, exhaustively
+verified, and own**, on a processor whose interpreter cannot be swapped
+([§3.2](#32-the-interpreter-is-immutable--and-this-is-new)) — and it is reachable by anyone,
+because `eval` is a `view` call on a public contract.
 
 ## 4. System architecture
 
@@ -3003,7 +3054,7 @@ that harder than anything else.
 | 3 | 20–23 Nov | `StampClaim`, `StampSeries` (open / take / cancel / mint / redeem / observe / challenge / settleFallback / claim), `StampFactory` | the whole of [§12.1](#121-unit--foundry-both-18--and-6-decimal-collateral), [§12.1b](#121b-the-offer--unit) and [§12.2](#122-adversarial) green |
 | **4** | **19 Nov** | *(done)* `StampTerms` + `tools/termsheet.py` (digest, render, publish, verify) + `tools/selectors.sh` | **done**: 5 differential tests over 4 vector shapes; the tool read a real deployed series over RPC and its recomputed digest matched the chain exactly |
 | **5** | **19 Nov** | *(done)* `tools/compile_instruments.py`: build, exhaustive verify, well-formedness against the chain, fixture, self-check | **done**: **16,777,216 / 16,777,216** inputs, 112 gates, 784 bytes; the live TapeOut contract confirms well-formedness; exhaustive verification caught a real compiler bug that 512 random inputs did not |
-| 6 | 26 Nov | **Mainnet:** buy BEM, create the Stamp processor, tape out the collar | **rehearsed in full against the real contracts** ([§3.15](#315-creating-a-processor-and-what-it-costs-rehearsed-against-the-real-contracts)); needs 0.11 BEM, 0.0013 OKB and a funded key |
+| 6 | ~~26 Nov~~ **20 Nov** | **Mainnet:** buy BEM, create the Stamp processor, tape out the collar | **done.** 0.1375 BEM bought for 0.0172 OKB, CPU #436 created for 0.10 BEM, 112 transistors minted for 0.01 BEM and all 112 burned, circuit #1 taped out for 0.0013 OKB and answering correctly on X Layer's own interpreter at all 11 probes ([§3.19](#319-the-stamp-processor-bought-created-and-taped-out-on-mainnet)) |
 | ~~7~~ | — | ~~DeWEB publication~~ — **cut**, see [§2.10](#210-why-the-term-sheet-is-derived-from-the-chain-not-published-to-it). The term sheet is rendered from chain instead, at no cost. The publishing path is kept and tested for v2. | — |
 | **8a** | **19 Nov** | *(done)* `script/DeployXLayer.s.sol`, three phases, and the full trade rehearsed against mainnet state | **done**: 9 fork tests. The rehearsal runs on **real WBTC** and the **real Chainlink BTC/USD feed**, through a collar taped out onto a real TapeOut processor and evaluated by TapeOut's own interpreter ([§3.16](#316-the-full-trade-rehearsed-on-real-wbtc-and-the-real-feed)) |
 | **8b** | **20 Nov** | *(done)* **Mainnet:** factory deployed, series created, real two-wallet `open` → `take`, settled against the live feed | **done**: factory `0x1629…999C`, series `0x7527…a903`, settled at $61,876 → `w = 0.001956947162426614`, `settledByFallback == false`. Cost about **three cents**. Addresses, the settlement and both caveats in `DEPLOYMENTS.md` |
@@ -3050,7 +3101,7 @@ In order. Decided now, while it is cheap, rather than at midnight on 4 December:
 | 3b | An oracle-free local-TWAP observation source is impossible on X Layer today. | It would have been the strongest version of "no oracle". | **VERIFIED and closed.** Killed by the 0.311 NVDAx measurement, not by argument. [§2.4](#24-the-oracle-is-a-property-of-the-instrument-not-of-the-protocol) states what is actually claimed instead. |
 | 4 | Component gate counts in [§6.5](#65-the-component-library--built-measured-and-narrower-than-it-looked) are **estimated**. | They set the tape-out cost table. | **Half closed.** The three instruments the compiler actually emits are now measured and asserted by `test_componentGateCounts_areUnchanged` — collar 112 gates, digital 73, `minof2` 193, with the netlist bytes pinned too, so the cost table cannot drift in silence. The *component* counts stay estimated, and must, because a component's gate count only means anything once something REF-references it — which is item 11. |
 | 11 | ~~REF composition does not exist.~~ | — | **CLOSED, and it changed the conclusion.** Two parameter-free components (`cmp`, `mux`) are built and exhaustively verified; `min` composes from them with **zero gates of its own**, and a collar composes from `min` with the strike wired to TAP-02's constant signals. Measured on real contracts in `test/fork/RefComposition.t.sol`: a composed circuit burns **0 transistors** while `circuitInfo` reports the full resolved gate count. But a composed collar runs **385 gates / 1,184,682 gas** against a monolithic **112 / 283,231** — **4.18×** — because a generic comparator cannot specialise against a constant. So composition is free only at full generality (`minof2` composes to exactly its monolithic 193 gates) and expensive otherwise. See [§6.5](#65-the-component-library--built-measured-and-narrower-than-it-looked), [§16.21](#1621-the-component-gate-counts-in-65-were-estimates-and-they-were-wrong-by-4), [§16.22](#1622-a-component-library-is-a-pure-win-wrong-it-is-a-trade-and-for-the-collar-a-bad-one), [§16.23](#1623-a-ref-costs-about-35000-gas-wrong--62412). |
-| 11b | **No component is taped out on mainnet**, so no instrument references one in production. | The library's economics only accrue to a real author once the components exist on chain. | **OPEN.** Proven end to end on a fork; it needs the mainnet session and about 385 extra transistors (≈0.004 OKB) to tape `cmp24` and `mux24` out for real. Given [§16.22](#1622-a-component-library-is-a-pure-win-wrong-it-is-a-trade-and-for-the-collar-a-bad-one), the reference collar should stay **monolithic**, and the components exist for the two-observation instruments. |
+| 11b | **No component is taped out on mainnet**, so no instrument references one in production. | The library's economics only accrue to a real author once the components exist on chain. | **OPEN, and now cheap.** Proven end to end on a fork. The blocker was never the transistors; it was not owning a processor. We now do ([§3.19](#319-the-stamp-processor-bought-created-and-taped-out-on-mainnet)), with `mintPrice == 0` and a cap of 1,000,000, so taping `cmp24` and `mux24` out for real costs the 0.01 BEM protocol fee per mint plus 0.0013 OKB per tape-out — about **0.003 OKB and 0.02 BEM in total**, both already in the wallet. Given [§16.22](#1622-a-component-library-is-a-pure-win-wrong-it-is-a-trade-and-for-the-collar-a-bad-one), the reference collar should stay **monolithic**, and the components exist for the two-observation instruments. |
 | 12 | **Latched (sequential) circuits are refused at registration.** | It used to read as four missing instruments. It is not. | **CLOSED as a gap, and kept as a boundary.** The four path-dependent rows of [§6.4](#64-the-instruments-this-makes-possible-without-touching-the-vault) — barrier, Asian, autocallable, range accrual — are **`nLatch = 0`** over a declared schedule, and the barrier is **built and settled on a real four-point BTC path** ([§6.6](#66-a-barrier-needs-no-latch-it-needs-a-declared-schedule)). A latch buys only *unbounded* history, which requires something watching the price, which is the keeper [§4.5](#45-why-there-is-no-keeper) exists to refuse. So the gate stays as a design boundary rather than a size accident ([§16.24](#1624-the-barrier-needs-nlatch--1-wrong-and-it-was-hiding-a-worse-problem)). |
 | 14 | **`StampSeries` has 153 bytes of growth left** before `SeriesDeployer`, which embeds its creation code, exceeds EIP-170. | Any future change to the vault -- including a bug fix -- could make it undeployable, and a passing test suite would not say so. | **OPEN, and watched.** `./verify.sh` prints the margin on every run, and `make sizes` fails the build if it goes negative. The structural fix is to move the creation code into a data-only contract read with `EXTCODECOPY`, which would raise the margin to about 4.4 KB; it is deliberately **not** done here, because it changes the path that deploys every contract holding money and nothing currently needs the room ([§3.17](#317-what-sequential-support-costs-measured-not-estimated)). It is the first thing to do if the vault must grow. |
 | 15 | **A tight observation window is a bet that the feed publishes in a particular hour**, and on X Layer's BTC/USD that bet loses often. | It sets how tight an instrument's schedule can be, and it is what makes a four-point barrier hard to settle in practice ([§16.29](#1629-every-fork-test-chose-an-observation-schedule-mainnet-cannot-choose)). | **OPEN, and inherent to a push feed.** Measured gaps between rounds run from minutes to three hours. An author chooses between tight instants and settleability; a series that cannot be observed takes its declared fallback rather than mis-settling. The real fix is [item 1](#14-open-items-and-known-limits): with Data Streams the settler fetches a report for the instant they want instead of hoping a round exists near it. |
@@ -3465,6 +3516,50 @@ an instant of their choosing instead of hoping one exists.
 **How it was caught.** By running it on mainnet. Nothing else would have: the fork
 tests all passed, and they passed because they chose the one schedule that works.
 
+### 16.30 "BEM cannot be bought on X Layer." **Wrong, and both measurements that said so were the same broken measurement.**
+
+[§3.18](#318-what-x-layer-will-actually-sell-you-measured-on-20-november) claimed a
+processor could not be bought on X Layer, on two grounds: **zero BEM transfers in
+22,000 blocks**, and a **v4 pool key reading back at the maximum sqrt price**. Both
+were false, and they were false the same way.
+
+The transfer scan looked like this:
+
+```sh
+cast logs --from-block $FROM --to-block $UNTIL --address $BEM 'Transfer(...)' \
+  --rpc-url $R 2>/dev/null | grep -c '^blockNumber'
+```
+
+Every public X Layer RPC caps `eth_getLogs` at **100 blocks**. A 4,000-block window
+returns `block range greater than 100 max`, `2>/dev/null` discards it, and
+`grep -c` reports **0**. The pipeline converted a refusal into a plausible number,
+and the number was the one that confirmed the hypothesis. The pool probe failed
+identically: an uninitialised key reads back as zeros, and a key guessed with the
+wrong fee or the wrong pairing is indistinguishable from a pool that does not trade.
+The real pool is **BEM/FAB at fee 9,000, tickSpacing 180** — a fee and a quote token
+that were not in the candidate list — and the actual OKB venue is not v4 at all but a
+Uniswap **v3** pool, which the v4 probe could not have found however many keys it
+tried.
+
+What the chain actually says: **2,734 BEM against 227 WOKB**, **130 swaps in 3,000
+blocks**, 1 BEM = **0.1218 OKB** at mid and **0.1251 OKB** executed, and no
+measurable slippage at our size. A processor costs **0.0125 OKB**, not a bridge from
+BNB Chain.
+
+**Two corroborating measurements are not corroboration when they share a failure
+mode.** Both reported absence by reporting zero, and zero-as-absence is
+indistinguishable from zero-as-error unless the instrument is tested. The fix is the
+discipline [§12.4](#124-the-reproduction-script-is-part-of-the-deliverable) already
+applies to `verify.sh` after it cried wolf twice: **a scan must prove itself against
+a window known to contain hits before a zero from it means anything.** The rebuilt
+scanner retries each window until the RPC returns a list, reports unresolved windows
+as unresolved rather than as emptiness, and was run first over a range with known
+transfers in it. It found 14.
+
+**How it was caught.** By the user pasting the token's address and saying "swap it
+with okb" — that is, by refusing to accept the conclusion and asking for the trade to
+be attempted. The first command run against the real pool contradicted the document.
+
 ### 16.1 "`circuitInfo`'s fourth field is an *element* count, not a gate count." **Wrong.**
 
 It is the **flat gate count**: every NAND and LATCH, including those reached
@@ -3802,7 +3897,11 @@ was a worse decision than doing it.
 | Container opener (`FEE()` = 0.08 OKB, `treasury()` = `0xE2f7…bB9d`) | `0x536adD8F30f03b69f6fbF29d425A816A0dC50106` |
 | Container implementation | `0xAC4F791353eE9F06e2C50Ae4C34680D28Ea52a57` |
 | Container payments table | `0x13b8AFa4Fd1b29B09D23A57A75ba8D3078d44858` |
-| **BEM** (LayerZero OFT, 8 dec, supply 15,311.47) | `0x60e62Efa9405d6873C5deaBD4E6CC91c25363952` |
+| **BEM** (LayerZero OFT, 8 dec, supply 16,316.61 on 20 Nov) | `0x60e62Efa9405d6873C5deaBD4E6CC91c25363952` |
+| **BEM/WOKB Uniswap v3 pool** (1% fee, the OKB venue — [§16.30](#1630-bem-cannot-be-bought-on-x-layer-wrong-and-both-measurements-that-said-so-were-the-same-broken-measurement)) | `0x2ccf8aa17f5df9fb5d51c9de12135a913ff29f7a` |
+| Its router (`factory()` and `WETH9()` both check out) / factory | `0x4f0c28f5926afda16bf2506d5d9e57ea190f9bca` / `0x4B2ab38DBF28D31D467aA8993f6c2585981D6804` |
+| **BEM/FAB Uniswap v4 pool** (fee 9,000, tickSpacing 180, no hooks) | id `0x63556b8d…cb29d` |
+| **Stamp processor** (CPU #436) / **Stamp transistors** | `0xCc42b53B967F341534F285010F4ffF67107B958a` / `0x168B2f9Bd80444b85783202455EFb54C7D80feD6` |
 | wNVDAx wrapper (holds 11,611 NVDAx) | `0xa8ddb5cd96b5222afe198316e9a57caa642850d5` |
 | A CPU creation paid in **0.1 BEM**, `value = 0` (CPU #429, 18 Nov) | `0x47771e118ffa1bcbaba6ce0a7230e484eb44d414941a80050c4a232fa9eb3fe3` |
 | A tape-out paid in **0.0013 OKB native** (16 Nov, post fee change) | `0x7b79ae6fd1ffbe51d53abf8610c722cb06c19d82871178a67534829e6dd68a75` |

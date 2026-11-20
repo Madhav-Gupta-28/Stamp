@@ -148,18 +148,43 @@ Twelve transactions: three libraries, the deployer, the factory, the bind, the l
 tokens, the series, a mint, an approve, `open`, `take`, `observe`, and two claims. The taker
 wallet was floated 0.003 OKB and used **0.000004** of it.
 
-**Two honest caveats, both forced by X Layer's liquidity rather than by the design:**
+**One honest caveat, forced by X Layer's liquidity rather than by the design:**
 
 *The collateral is a stand-in.* WBTC has about **0.002** of liquidity across every Uniswap v4
 pool on X Layer — roughly **$126** — the same problem as NVDAx's 0.311. A real position in it
 would move the market. `sCOLL` and `sQUOTE` are openly mintable and labelled as stand-ins.
 
-*The processor is not ours.* Creating one costs **0.10 BEM**, and BEM recorded **zero transfers
-on X Layer in 22,000 blocks** (about twelve hours) while its only venue is a Uniswap v4 pool
-sitting at a price boundary. It trades properly on BNB Chain — $11.77 against $155,000 of
-PancakeSwap liquidity — so the fix is to buy there and bridge the LayerZero OFT, not to swap on
-X Layer. Cerebr's own transistors cannot substitute: minting them reverts with `"supply cap"`,
-for anyone, at any price.
+*The second caveat is withdrawn, because it was wrong.* This file previously said a processor
+could not be bought on X Layer, on the evidence of zero BEM transfers in 22,000 blocks. That
+scan was broken — the RPC caps `eth_getLogs` at 100 blocks and the error was being discarded as
+a zero. BEM trades in a Uniswap **v3** pool holding **2,734 BEM against 227 WOKB**, 130 swaps in
+3,000 blocks, at **0.1251 OKB each** executed through its 1% fee — so the 0.10 BEM `createCPU`
+charge costs **0.0125 OKB**. The Stamp processor was bought and created for **0.0172 OKB
+of BEM** and the reference collar is taped out on it. The full account is in
+[ARCHITECTURE.md §16.30](./ARCHITECTURE.md#1630-bem-cannot-be-bought-on-x-layer-wrong-and-both-measurements-that-said-so-were-the-same-broken-measurement).
+
+### The Stamp processor — ours, created 20 November
+
+| What | Address |
+| --- | --- |
+| **Stamp processor** (CPU #436, `isCPU` true, interpreter frozen) | `0xCc42b53B967F341534F285010F4ffF67107B958a` |
+| **Stamp transistors** (ERC-1155, `mintPrice() == 0`, cap 1,000,000) | `0x168B2f9Bd80444b85783202455EFb54C7D80feD6` |
+| **Circuit #1** — the reference collar, `min(x, 22,000)` over 24 bits | nIn 24, nOut 24, **nState 0**, **nGates 112** |
+
+| Step | Cost | Transaction |
+| --- | --- | --- |
+| Buy 0.1375 BEM with OKB | 0.01720 OKB | `0xa94357520fd9650209d25f7b2458e5c2451c2deb52ceaed817adaac1adba0c47` |
+| `createCPU` | 0.10 BEM | `0x89a7bccd4eec0d019a5878b4799d5a0434e5adffb5c031d9f708208088bd3e1f` |
+| `mint(0, 112)` | 0.01 BEM | `0xf23f530c8d9677f20e3156b620745c7c9b962698474465cee7b201bd2e47d608` |
+| `tapeout(netlist, 24, 24)` | 0.0013 OKB | `0xfdfd9001532fcc624d1623a9cc5a9ed421dc9c025d831faaa80d9a81b578a4a5` |
+
+All 112 transistors were burned by the tape-out, one per gate, leaving a balance of zero. Asked
+on X Layer's own interpreter, circuit #1 returns `min(x, 22,000)` at all eleven probes the
+exhaustive verification recorded — including both sides of the strike and both 24-bit extremes.
+
+Series #1 below still settles against **Cerebr's circuit 16**, and that is left exactly as it is:
+settling against a stranger's circuit is the sharper demonstration of the permissionless claim,
+and it is now joined rather than replaced.
 
 ---
 

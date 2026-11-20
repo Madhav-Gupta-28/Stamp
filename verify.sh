@@ -232,6 +232,43 @@ else
   bad "section 3.14 no longer holds: $out"
 fi
 
+# Section 3.18 / 16.30: a processor is still buyable for OKB. Proved by simulating the swap
+# through the router, because counting transfers is what got this wrong the first time.
+if out=$(python3 -I tools/bem_route_check.py "$RPC" 2>&1); then
+  ok "a TapeOut processor is still buyable for OKB on X Layer (section 3.18)"
+  note "$out"
+else
+  bad "the BEM route no longer holds: $out"
+fi
+
+# Section 3.19: our own processor, and our own circuit on it. The claim is not that the
+# processor exists -- it is that X Layer's frozen interpreter computes min(x, 22,000) from the
+# netlist tools/compile_instruments.py emitted. So the probes are asked of the chain, not
+# remembered from the fork suite.
+stamp_cpu=0xCc42b53B967F341534F285010F4ffF67107B958a
+assert "the Stamp processor is registered as a CPU by TapeOut's own factory (section 3.19)" \
+  "true" "$(call 0x1f09DAeFA827f02CBb40967cc91b259763760761 'isCPU(address)(bool)' $stamp_cpu)"
+assert "its transistor token charges nothing per unit (mintPrice is ours, and is zero)" \
+  "0" "$(call 0x168B2f9Bd80444b85783202455EFb54C7D80feD6 'mintPrice()(uint256)')"
+# `call` strips newlines, which would run the four fields together, so this one reads the
+# tuple itself and spaces the fields.
+assert "circuit 1 is combinational with the 112 gates the compiler emitted" \
+  "24 24 0 112" \
+  "$(rpc_retry cast call $stamp_cpu 'circuitInfo(uint256)(uint256,uint256,uint256,uint256)' 1 --rpc-url "$RPC" | tr '\n' ' ' | sed 's/  *$//')"
+
+stamp_probes_ok=1
+for probe in 0:0 1:1 21999:21999 22000:22000 22001:22000 19000:19000 16777215:22000 ; do
+  x="${probe%%:*}"; want="${probe##*:}"
+  inp=$(python3 -I -c "import sys;x=int(sys.argv[1]);print('0x'+bytes([x&255,(x>>8)&255,(x>>16)&255]).hex())" "$x")
+  outb=$(call "$stamp_cpu" 'eval(uint256,bytes)(bytes)' 1 "$inp")
+  got=$(python3 -I -c "import sys;print(int.from_bytes(bytes.fromhex(sys.argv[1][2:])[:3],'little'))" "$outb" 2>/dev/null)
+  if [ "$got" != "$want" ]; then
+    bad "X Layer's interpreter disagrees with the compiler: eval($x) = $got, expected $want"
+    stamp_probes_ok=0
+  fi
+done
+[ "$stamp_probes_ok" = 1 ] && ok "X Layer's own interpreter computes min(x, 22,000) at every probe (section 3.19)"
+
 # =============================================================================== live
 
 bold "LIVE -- the Stamp deployed on X Layer mainnet, and the series running on it"
