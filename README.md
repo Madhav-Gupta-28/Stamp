@@ -34,11 +34,24 @@ people who disagree about a price, and a chip that settles between them.
 | **Series #1** | [`0x752706fF54C93C2Bd699578b31D58c459138a903`](https://www.okx.com/web3/explorer/xlayer/address/0x752706fF54C93C2Bd699578b31D58c459138a903) |
 | `StampLens` (read it with no wallet) | [`0xeC6dD80879aC41aDbC2e3c9d7a6f5DE4Fa669De7`](https://www.okx.com/web3/explorer/xlayer/address/0xeC6dD80879aC41aDbC2e3c9d7a6f5DE4Fa669De7) |
 
-One complete lifecycle has run on it: a series created, a **two-party trade** between two
-distinct wallets, a settlement against the **live Chainlink BTC/USD round**, and both legs
-claimed. It settled at **$61,876 → `w = 0.001956947162426614`** — 19 basis points to the floor,
-the rest to the upside, summing to exactly 1.0. `settledByFallback` is `false`: that was a real
-observation, not the declared fallback.
+**One complete lifecycle has run on it, start to finish.** A series created, a two-party trade
+between two distinct wallets, a settlement against the live Chainlink BTC/USD round, and both
+legs claimed by the wallets that held them:
+
+```
+settled      $61,876  ->  w = 0.001956947162426614     settledByFallback: false
+floor        100,000,000 burned  ->        195,694 paid
+upside       100,000,000 burned  ->     99,804,305 paid
+                                     ---------------
+                                          99,999,999   against a 100,000,000 deposit
+left behind  1 unit
+```
+
+**Conservation held to the unit**, and that one unit is the predicted dust: the two legs are
+burned by different people at different times, so neither payout can be the other's remainder
+and both floor independently ([§8.3](./ARCHITECTURE.md#83-rounding-has-exactly-one-safe-direction)).
+There is no sweep function for it, because a sweep would be a privileged withdrawal and this
+protocol does not have one. It stays there forever.
 
 **The payoff is a circuit we did not write.** Series #1 settles against
 [Cerebr's circuit 16](https://www.okx.com/web3/explorer/xlayer/address/0xB04EB79D1A5EECaabAAfF7B77d7c27578EE693FF)
@@ -67,11 +80,13 @@ processor costs 0.10 BEM and BEM has not traded on X Layer in twelve hours.
 ./verify.sh --full     # adds the 430-processor census and TAP-02 conformance (~8 min)
 ```
 
-It re-checks the **live deployment** too: that the factory and deployer are bound to each other
-and to the real TapeOut factory, that a series is registered, and that series #1 still pins an
-ownerless interpreter and an intact circuit.
+It re-checks the **live deployment** too — thirteen of those checks are against mainnet: that the
+factory and deployer are bound to each other and to the real TapeOut factory, that series #1
+still pins an ownerless interpreter and an intact circuit, that both claim supplies are zero and
+**exactly one unit of dust** remains, and that the lens still evaluates the payoff curve without
+faults.
 
-**54 checks, and it passes** (57 with `--full`). It exits non-zero on any divergence, so the claims in
+**57 checks, and it passes** (60 with `--full`). It exits non-zero on any divergence, so the claims in
 the specification are assertions rather than prose: that the contracts fit the EVM,
 that the suite passes, that every circuit computes what it claims on **every one of
 its 16,777,216 inputs**, that the committed netlists are still the bytes the

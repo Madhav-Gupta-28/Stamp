@@ -39,7 +39,30 @@ assert() {
   if [ "$2" = "$3" ]; then ok "$1"; else bad "$1 -- expected '$2', got '$3'"; fi
 }
 
-call() { cast call "$1" "$2" --rpc-url "$RPC" 2>/dev/null | tr -d '\n'; }
+# A dropped packet is not a divergence. A checker that reports a transient RPC failure as a
+# broken claim is a checker people stop running -- and this one did exactly that twice while it
+# was being written, once on `chainId` and once on USDC's code size, both of which were fine.
+# Every chain read now gets three attempts before it counts as a disagreement.
+rpc_retry() {
+  local i out
+  for i in 1 2 3; do
+    out=$("$@" 2>/dev/null)
+    if [ -n "$out" ]; then
+      printf '%s' "$out"
+      return 0
+    fi
+    sleep 2
+  done
+  return 1
+}
+
+# call <address> <signature> [args...]
+call() {
+  local to="$1" sig="$2"
+  shift 2
+  rpc_retry cast call "$to" "$sig" "$@" --rpc-url "$RPC" | tr -d '\n'
+}
+codesize() { rpc_retry cast codesize "$1" --rpc-url "$RPC" | tr -d '\n'; }
 
 # =============================================================================== local
 
@@ -132,8 +155,8 @@ fi
 
 bold "CHAIN -- every fact ARCHITECTURE.md section 3 and section 17 assert about X Layer"
 
-assert "chain id is 196" "196" "$(cast chain-id --rpc-url "$RPC" 2>/dev/null)"
-assert "block gas limit is 210,000,000" "210000000" "$(cast block latest --field gasLimit --rpc-url "$RPC" 2>/dev/null)"
+assert "chain id is 196" "196" "$(rpc_retry cast chain-id --rpc-url "$RPC")"
+assert "block gas limit is 210,000,000" "210000000" "$(rpc_retry cast block latest --field gasLimit --rpc-url "$RPC")"
 
 # Section 3.2: the interpreter is immutable, because both beacons renounced ownership.
 assert "circuit beacon has no owner" \
@@ -180,7 +203,7 @@ for pair in \
   "BEM:0x60e62Efa9405d6873C5deaBD4E6CC91c25363952" \
   "Uniswap v4 PoolManager:0x360E68faCcca8cA495c1B759Fd9EEe466db9FB32" ; do
   name="${pair%%:*}"; addr="${pair##*:}"
-  size=$(cast codesize "$addr" --rpc-url "$RPC" 2>/dev/null)
+  size=$(codesize "$addr")
   if [ "${size:-0}" -gt 0 ] 2>/dev/null; then ok "$name is live ($size bytes)"; else bad "$name has no code at $addr"; fi
 done
 
@@ -217,8 +240,9 @@ FACTORY=0x162942242A8DFED144fD7a756AA8c6c6849f999C
 SDEPLOYER=0x58a446b2D88eD67ac4151C50756E80E64D5D8fE4
 SERIES=0x752706fF54C93C2Bd699578b31D58c459138a903
 LENS=0xeC6dD80879aC41aDbC2e3c9d7a6f5DE4Fa669De7
+SCOLL=0x9eF22a0cFfBB29766a5AC634B724916afa10eea3   # series 1's stand-in collateral
 
-fsize=$(cast codesize $FACTORY --rpc-url "$RPC" 2>/dev/null)
+fsize=$(codesize $FACTORY)
 if [ "${fsize:-0}" -gt 0 ] 2>/dev/null; then
   ok "the factory is live at $FACTORY ($fsize bytes)"
 else
@@ -247,14 +271,24 @@ assert "series 1 settles against a processor we do not control" \
   "0xB04EB79D1A5EECaabAAfF7B77d7c27578EE693FF" "$(call $SERIES 'processor()(address)')"
 
 # The lens is the "no wallet needed" claim, so it is checked by actually using it.
-lsize=$(cast codesize $LENS --rpc-url "$RPC" 2>/dev/null)
+lsize=$(codesize $LENS)
 if [ "${lsize:-0}" -gt 0 ] 2>/dev/null; then
   ok "the lens is live at $LENS ($lsize bytes)"
 else
   bad "no code at the lens address"
 fi
-curve=$(cast call $LENS "payoffCurve(address,uint256,uint256,uint256)(uint256[],uint256[],uint8[])" \
-  $SERIES 50000 74000 7 --rpc-url "$RPC" 2>/dev/null | tail -1)
+# Series 1 ran its lifecycle to completion, so conservation can be checked against a finished
+# vault rather than a hypothetical: both claim supplies are zero and exactly one unit is left.
+sen=$(call $SERIES 'senior()(address)'); jun=$(call $SERIES 'junior()(address)')
+ssup=$(call "$sen" 'totalSupply()(uint256)'); ssup=${ssup%% *}
+jsup=$(call "$jun" 'totalSupply()(uint256)'); jsup=${jsup%% *}
+assert "series 1's floor claims are all burned" "0" "${ssup:-?}"
+assert "series 1's upside claims are all burned" "0" "${jsup:-?}"
+held=$(call $SCOLL "balanceOf(address)(uint256)" $SERIES | awk '{print $1}')
+assert "and exactly one unit of rounding dust is left in it" "1" "${held:-?}"
+
+curve=$(rpc_retry cast call $LENS "payoffCurve(address,uint256,uint256,uint256)(uint256[],uint256[],uint8[])" \
+  $SERIES 50000 74000 7 --rpc-url "$RPC" | tail -1)
 if [ "$curve" = "[0, 0, 0, 0, 0, 0, 0]" ]; then
   ok "the lens evaluates series 1's payoff curve with no faults at any point"
 else

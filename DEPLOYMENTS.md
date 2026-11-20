@@ -114,6 +114,40 @@ The weight matched the fork rehearsal to the wei before anything was broadcast
 (`test/fork/MainnetLive.t.sol`), which is the whole point of rehearsing: the only thing the
 broadcast proved that the fork did not was that the chain agrees.
 
+### How it ended
+
+Both legs were claimed, each by the wallet that held it:
+
+```
+floor   100,000,000 burned by the maker  ->        195,694 paid
+upside  100,000,000 burned by the taker  ->     99,804,305 paid
+                                            ---------------
+                                                 99,999,999   against a 100,000,000 deposit
+senior totalSupply  0
+junior totalSupply  0
+left in the vault   1 unit
+```
+
+**Conservation held to the unit, and the one unit left behind is the predicted dust.** The two
+legs are burned by different people at different times, so neither payout can be the other's
+remainder and both floor independently — which is exactly the bound
+[§8.3](./ARCHITECTURE.md#83-rounding-has-exactly-one-safe-direction) states and
+[§16.27](./ARCHITECTURE.md#1627-the-junior-payout-is-the-remainder-and-fill-rounding-does-not-compound-wrong-twice)
+corrected. There is no sweep function for that unit, because a sweep would be a privileged
+withdrawal and this protocol does not have one. It stays there forever.
+
+### What the whole thing cost
+
+| | |
+| --- | --- |
+| Gas across every transaction | **~24.2 M** |
+| Real spend | **0.000444 OKB ≈ $0.038** |
+| Of the 0.1 OKB funded | **0.0966 left** |
+
+Twelve transactions: three libraries, the deployer, the factory, the bind, the lens, two stand-in
+tokens, the series, a mint, an approve, `open`, `take`, `observe`, and two claims. The taker
+wallet was floated 0.003 OKB and used **0.000004** of it.
+
 **Two honest caveats, both forced by X Layer's liquidity rather than by the design:**
 
 *The collateral is a stand-in.* WBTC has about **0.002** of liquidity across every Uniswap v4
