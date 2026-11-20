@@ -61,6 +61,23 @@ settling against our own would. 18 bits is exactly enough to carry a BTC price i
 without the clamp engaging, so the weight moves with the real price through a function neither
 side of the trade controls.
 
+### What it settled at
+
+```
+BTC/USD, live round         $61,876        (round timestamp 1,795,153,729)
+circuit 16's numerator  ->  w = 0.001956947162426614
+                            floor  19 basis points
+                            upside 99.81%
+observedDrift               4,399 s        the round was 73 minutes from the appointed instant
+settledByFallback           false          a real observation, not the declared fallback
+payouts()                   0.001956947162426614 + 0.998043052837573386 = exactly 1.0
+observedProof               0xf0cb82d365a0f8a5e850cd0070ed03aebf6b040d50acb75c5206d1303308c612
+```
+
+The weight matched the fork rehearsal to the wei before anything was broadcast
+(`test/fork/MainnetLive.t.sol`), which is the whole point of rehearsing: the only thing the
+broadcast proved that the fork did not was that the chain agrees.
+
 **Two honest caveats, both forced by X Layer's liquidity rather than by the design:**
 
 *The collateral is a stand-in.* WBTC has about **0.002** of liquidity across every Uniswap v4

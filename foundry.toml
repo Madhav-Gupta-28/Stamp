@@ -13,7 +13,13 @@ via_ir = false
 fs_permissions = [{ access = "read", path = "./tools" }]
 
 [rpc_endpoints]
-xlayer = "https://rpc.xlayer.tech"
+# OKX's own endpoint, hard-coded so `forge test` works in a fresh clone with no setup.
+#
+# A public endpoint will rate-limit a fork suite this size: rpc.xlayer.tech starts answering
+# HTTP 403 after a few hundred calls, and when it does every fork test fails for a reason that
+# has nothing to do with the code. If this one starts refusing too, `https://xlayer.drpc.org`
+# also serves chain 196, and `verify.sh` takes XLAYER_RPC as an override.
+xlayer = "https://xlayerrpc.okx.com"
 
 [invariant]
 runs = 256

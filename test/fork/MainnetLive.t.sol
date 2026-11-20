@@ -67,7 +67,7 @@ contract MainnetLiveTest is Test {
     function test_rehearseTheLiveSession() public {
         assertGt(address(FACTORY).code.length, 0, "the factory really is deployed");
 
-        (uint80 roundId, int256 answer,, uint256 updatedAt,) = IFeed(BTC_USD).latestRoundData();
+        (uint80 roundId, int256 answer,,,) = IFeed(BTC_USD).latestRoundData();
         uint256 dollars = uint256(answer) / 1e8;
         emit log_named_uint("live BTC price, whole dollars", dollars);
         assertLt(dollars, 1 << BITS, "and it fits in 18 bits without clamping");

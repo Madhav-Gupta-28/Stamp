@@ -24,7 +24,7 @@
 set -uo pipefail
 cd "$(dirname "$0")"
 
-RPC="${XLAYER_RPC:-https://rpc.xlayer.tech}"
+RPC="${XLAYER_RPC:-https://xlayerrpc.okx.com}"
 MODE="${1:-}"
 FAIL=0
 CHECKS=0
@@ -208,6 +208,42 @@ if out=$(python3 -I tools/round_zero_check.py "$feed" 2>&1); then
 else
   bad "section 3.14 no longer holds: $out"
 fi
+
+# =============================================================================== live
+
+bold "LIVE -- the Stamp deployed on X Layer mainnet, and the series running on it"
+
+FACTORY=0x162942242A8DFED144fD7a756AA8c6c6849f999C
+SDEPLOYER=0x58a446b2D88eD67ac4151C50756E80E64D5D8fE4
+SERIES=0x752706fF54C93C2Bd699578b31D58c459138a903
+
+fsize=$(cast codesize $FACTORY --rpc-url "$RPC" 2>/dev/null)
+if [ "${fsize:-0}" -gt 0 ] 2>/dev/null; then
+  ok "the factory is live at $FACTORY ($fsize bytes)"
+else
+  bad "no code at the factory address"
+fi
+
+assert "the deployer is bound to that factory, and only to it" \
+  "$FACTORY" "$(call $SDEPLOYER 'factory()(address)')"
+assert "the factory points back at that deployer" \
+  "$SDEPLOYER" "$(call $FACTORY 'deployer()(address)')"
+assert "and at the real TapeOut factory" \
+  "0x1f09DAeFA827f02CBb40967cc91b259763760761" "$(call $FACTORY 'tapeOut()(address)')"
+
+count=$(call $FACTORY 'seriesCount()(uint256)'); count=${count%% *}
+if [ "${count:-0}" -ge 1 ] 2>/dev/null; then
+  ok "the factory has registered $count series"
+else
+  bad "seriesCount() is ${count:-unreadable}"
+fi
+
+# The live series settles against a circuit written by somebody else. Both of these are the
+# properties that make accepting it safe, so both are re-checked rather than remembered.
+assert "series 1 still pins an ownerless interpreter" "true" "$(call $SERIES 'interpreterFrozen()(bool)')"
+assert "series 1's circuit pin is still intact" "true" "$(call $SERIES 'pinIntact()(bool)')"
+assert "series 1 settles against a processor we do not control" \
+  "0xB04EB79D1A5EECaabAAfF7B77d7c27578EE693FF" "$(call $SERIES 'processor()(address)')"
 
 # =============================================================================== full
 
