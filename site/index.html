@@ -1,0 +1,591 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stamp</title>
+<meta name="description" content="Tokenised-asset instruments whose payoff is a taped-out logic circuit on X Layer. Read live from the chain, with no wallet.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: a chip datasheet -- title block, specification tables, a pin-out, a curve to scale. */
+:root{
+  --paper:#e8eaed; --panel:#f5f7f9; --sunk:#dfe3e8;
+  --ink:#121820; --muted:#5b6774; --rule:#c6ced7;
+  --accent:#1d3f7a; --accent-ink:#ffffff;
+  --ok:#11624a; --warn:#7a5200; --crit:#99281c;
+  --display:"IBM Plex Sans Condensed","Helvetica Neue",Arial,sans-serif;
+  --body:"IBM Plex Sans","Helvetica Neue",Arial,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --paper:#0d1013; --panel:#161b21; --sunk:#10151a;
+  --ink:#dfe5ec; --muted:#8c99a7; --rule:#262f38;
+  --accent:#7ba3e8; --accent-ink:#0d1013;
+  --ok:#4fc49c; --warn:#d7a53f; --crit:#e4756a;
+  color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --paper:#0d1013; --panel:#161b21; --sunk:#10151a;
+  --ink:#dfe5ec; --muted:#8c99a7; --rule:#262f38;
+  --accent:#7ba3e8; --accent-ink:#0d1013;
+  --ok:#4fc49c; --warn:#d7a53f; --crit:#e4756a;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 15px/1.55 var(--body);
+     -webkit-font-smoothing:antialiased}
+.wrap{max-width:1040px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));
+      padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+a{color:var(--accent)}
+h1,h2,h3{font-family:var(--display);font-weight:700;text-wrap:balance;margin:0}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+/* title block */
+.title{border-bottom:2px solid var(--ink);padding-block:28px 14px;display:flex;
+       flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between}
+.title h1{font-size:clamp(34px,7vw,54px);letter-spacing:-.02em;line-height:.95}
+.title .sub{color:var(--muted);font-size:14px;max-width:46ch;margin-top:6px}
+.stamp{font-family:var(--mono);font-size:11.5px;text-align:right;color:var(--muted);
+       line-height:1.7;letter-spacing:.02em}
+.stamp b{color:var(--ink);font-weight:600}
+.chip{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:11px;
+      letter-spacing:.06em;text-transform:uppercase;padding:3px 8px;border:1px solid var(--rule);
+      background:var(--panel);color:var(--muted)}
+.chip.live{border-color:var(--ok);color:var(--ok)}
+.chip.bad{border-color:var(--crit);color:var(--crit)}
+.dot{width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+
+.lede{margin-block:22px;max-width:68ch;font-size:16.5px}
+.lede strong{font-weight:600}
+.note{color:var(--muted);font-size:13.5px;max-width:68ch}
+
+/* section */
+section{margin-top:40px}
+.shead{display:flex;align-items:baseline;gap:12px;border-bottom:1px solid var(--rule);
+       padding-bottom:6px;margin-bottom:0}
+.shead h2{font-size:19px;letter-spacing:.01em}
+.shead .eyebrow{font-family:var(--mono);font-size:11px;color:var(--muted);letter-spacing:.08em;
+                text-transform:uppercase;margin-left:auto}
+
+/* tabs */
+.tabs{display:flex;gap:0;margin-top:18px;flex-wrap:wrap}
+.tab{font-family:var(--mono);font-size:12.5px;padding:9px 14px;border:1px solid var(--rule);
+     border-right:0;background:var(--panel);color:var(--muted);cursor:pointer;letter-spacing:.02em}
+.tab:last-child{border-right:1px solid var(--rule)}
+.tab[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);
+                           font-weight:600}
+.tab:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* spec grid */
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:0 28px;margin-top:4px}
+table.spec{width:100%;border-collapse:collapse;font-size:13.5px}
+table.spec th{text-align:left;font-weight:400;color:var(--muted);padding:7px 10px 7px 0;
+              vertical-align:top;white-space:nowrap}
+table.spec td{text-align:right;padding:7px 0;font-family:var(--mono);font-variant-numeric:tabular-nums;
+              border-bottom:1px solid var(--rule);word-break:break-all}
+table.spec th{border-bottom:1px solid var(--rule)}
+table.spec caption{caption-side:top;text-align:left;font-family:var(--mono);font-size:11px;
+                   letter-spacing:.08em;text-transform:uppercase;color:var(--muted);
+                   padding:18px 0 6px}
+td .good{color:var(--ok);font-weight:500}
+td .bad{color:var(--crit);font-weight:500}
+td .dim{color:var(--muted)}
+
+/* the curve */
+.curvebox{margin-top:16px;background:var(--panel);border:1px solid var(--rule);padding:14px}
+.curvebox svg{display:block;width:100%;height:auto;max-width:100%}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-family:var(--mono);font-size:11.5px;
+        color:var(--muted);margin-top:10px}
+
+/* component library */
+.libtable{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:14px}
+.libtable th{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;
+             color:var(--muted);text-align:right;font-weight:400;padding:8px 10px;
+             border-bottom:1px solid var(--ink)}
+.libtable th:first-child{text-align:left}
+.libtable td{padding:9px 10px;text-align:right;font-family:var(--mono);
+             font-variant-numeric:tabular-nums;border-bottom:1px solid var(--rule)}
+.libtable td:first-child{text-align:left}
+.libtable tr.hero td{background:var(--sunk);font-weight:600}
+.wide{overflow-x:auto}
+
+pre{font-family:var(--mono);font-size:12.5px;background:var(--panel);border:1px solid var(--rule);
+    padding:12px 14px;overflow-x:auto;margin:14px 0 0;line-height:1.6}
+pre b{color:var(--accent);font-weight:600}
+footer{margin-top:52px;padding-top:16px;border-top:1px solid var(--rule);color:var(--muted);
+       font-size:12.5px}
+.err{border:1px solid var(--crit);background:var(--panel);color:var(--crit);padding:12px 14px;
+     font-size:13.5px;margin-top:16px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="title">
+    <div>
+      <h1>Stamp</h1>
+      <div class="sub">Tokenised-asset instruments whose payoff is a <strong>taped-out logic
+      circuit</strong>, not a contract. Everything below is read from X&nbsp;Layer as you look at
+      it — no wallet, no account, no server of ours.</div>
+    </div>
+    <div class="stamp">
+      <div><span class="chip" id="status"><span class="dot"></span><span id="statusText">connecting</span></span></div>
+      <div>chain <b>196</b> &nbsp;·&nbsp; block <b id="blk">—</b></div>
+      <div>lens <b class="mono" id="lensAddr">—</b></div>
+    </div>
+  </header>
+
+  <p class="lede">A vault splits a deposit into a <strong>floor</strong> claim and an
+  <strong>upside</strong> claim. Which way the money goes is decided by a netlist NFT evaluated by
+  TapeOut's own interpreter — and the vault's arithmetic guarantees the split is all the circuit
+  can choose, however strange it is. <span class="note">So the payoff can be published, read and
+  checked by anyone, and nobody has to trust the author.</span></p>
+
+  <div id="error" hidden class="err"></div>
+
+  <section>
+    <div class="shead"><h2>Instruments</h2>
+      <span class="eyebrow">enumerated from the factory</span></div>
+    <div class="tabs" id="tabs" role="tablist"></div>
+    <div id="series"></div>
+  </section>
+
+  <section>
+    <div class="shead"><h2>Component library</h2>
+      <span class="eyebrow">circuits 3–5 · Stamp processor</span></div>
+    <p class="note" style="margin-top:14px">A composed circuit is built from references to
+    circuits already on chain. It burns <strong>no transistors</strong>, so the gates are paid for
+    once by whoever taped the components out — and the chain still reports the
+    <strong>fully resolved</strong> gate count, so composition cannot be used to understate how
+    large a payoff function really is.</p>
+    <div class="wide"><table class="libtable" id="lib">
+      <thead><tr><th>Circuit</th><th>Inputs</th><th>Outputs</th><th>Latches</th><th>Gates</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <div class="shead"><h2>Check it yourself</h2><span class="eyebrow">no wallet required</span></div>
+    <p class="note" style="margin-top:14px">This page has no privileged access. Every figure above
+    comes from these calls, and <span class="mono">./verify.sh</span> in the repository re-runs all
+    of them plus the rest of the specification's claims.</p>
+    <pre id="cmds">—</pre>
+  </section>
+
+  <footer>
+    Stamp · X Layer mainnet (chain 196). Read-only: this page sends no transactions and cannot.
+    Collateral on both series is an openly mintable stand-in, because WBTC has roughly $126 of
+    liquidity on this chain — stated plainly rather than hidden.
+  </footer>
+</div>
+
+<script>
+const RPCS = ["https://xlayerrpc.okx.com","https://rpc.xlayer.tech","https://xlayer.drpc.org"];
+const FACTORY = "0x162942242A8DFED144fD7a756AA8c6c6849f999C";
+const LENS    = "0xeC6dD80879aC41aDbC2e3c9d7a6f5DE4Fa669De7";
+const STAMP_CPU = "0xCc42b53B967F341534F285010F4ffF67107B958a";
+const CEREBR  = "0xB04EB79D1A5EECaabAAfF7B77d7c27578EE693FF";
+
+const SEL = {
+  health:"0xe2d8ebee", circuit:"0x7228be66", payoffCurve:"0x4912d408",
+  processor:"0xce1b1d43", circuitId:"0x030c9d5c", collateral:"0xd8dfeb45",
+  observeAt:"0xd8edce78", window:"0x461645bf", fallbackDelay:"0x802c24a5",
+  fallbackW:"0x6a2cc461", authorFeeBps:"0x0581555f", denomKind:"0xbd0a27d1",
+  denomConst:"0x685b6776", denomSource:"0xe6f01f9a", termsDigest:"0xab286afd",
+  observedDrift:"0x08e6356f", sourceCount:"0xc6076280", sourceAt:"0xabc4bccf",
+  seriesCount:"0xd7f2c0ef", seriesAt:"0x2b53cd6f", circuitInfo:"0x084d60f1",
+  symbol:"0x95d89b41", decimals:"0x313ce567", latestRoundData:"0xfeaf968c"
+};
+
+/* ---- JSON-RPC, with a fallback endpoint and no silent zeros ---------------------------- */
+let rpcUrl = RPCS[0], rpcId = 1;
+async function rpc(batch){
+  let lastErr;
+  for (const url of [rpcUrl, ...RPCS.filter(u=>u!==rpcUrl)]){
+    try{
+      const r = await fetch(url, {method:"POST", headers:{"content-type":"application/json"},
+                                 body: JSON.stringify(batch)});
+      if (!r.ok) throw new Error("HTTP "+r.status);
+      const out = await r.json();
+      rpcUrl = url;
+      return Array.isArray(out) ? out : [out];
+    }catch(e){ lastErr = e; }
+  }
+  throw lastErr || new Error("no endpoint answered");
+}
+const callReq = (to, data) => ({jsonrpc:"2.0", id:rpcId++, method:"eth_call",
+                                params:[{to, data}, "latest"]});
+/* X Layer's public nodes refuse a batch of more than 10 calls with
+   `too many RPC calls in batch request`, and they answer a batch WITHOUT the `id` field, so an
+   id-keyed lookup matches nothing and every value reads as missing. Both are measured, not
+   guessed: chunk at 10, key by id when ids are present and by position when they are not, which
+   is then the only key there is. A call that does not come back stays `null` and is rendered as
+   nothing -- never as a zero. */
+const BATCH_MAX = 10;
+async function callMany(reqs){
+  const out = [];
+  for (let i = 0; i < reqs.length; i += BATCH_MAX){
+    const chunk = reqs.slice(i, i + BATCH_MAX);
+    let res;
+    try { res = await rpc(chunk); } catch { out.push(...chunk.map(() => null)); continue; }
+    let pick;
+    if (res.length === chunk.length && res.every(r => typeof r.id === "number")){
+      const byId = new Map(res.map(r => [r.id, r]));
+      pick = k => byId.get(chunk[k].id);
+    } else if (res.length === chunk.length){
+      pick = k => res[k];
+    } else {
+      out.push(...chunk.map(() => null)); continue;
+    }
+    out.push(...chunk.map((_, k) => {
+      const r = pick(k);
+      return (!r || r.error || typeof r.result !== "string") ? null : r.result;
+    }));
+  }
+  return out;
+}
+
+/* ---- ABI decoding (static words, plus dynamic uint arrays) ---------------------------- */
+const W = (h,i) => h.slice(2 + i*64, 2 + (i+1)*64);
+const U = (h,i) => BigInt("0x" + W(h,i));
+const A = (h,i) => "0x" + W(h,i).slice(24);
+const B = (h,i) => U(h,i) !== 0n;
+const H = (h,i) => "0x" + W(h,i);
+/* A negative `int8`/`int32` is ABI-encoded sign-extended across the whole 32-byte word, so it
+   must be read as a signed 256-bit value. Reading only the low `bits` turns `expo = -2` into an
+   enormous positive number, which then blows up `10n ** shift` instead of failing visibly. */
+function S(h,i){
+  const v = U(h,i);
+  return v >= (1n << 255n) ? v - (1n << 256n) : v;
+}
+function uintArrays(h, n){  // n dynamic uint arrays, in head order
+  const out = [];
+  for (let k=0;k<n;k++){
+    const off = Number(U(h,k)) / 32;
+    const len = Number(U(h,off));
+    const a = [];
+    for (let j=0;j<len;j++) a.push(U(h, off+1+j));
+    out.push(a);
+  }
+  return out;
+}
+
+/* ---- formatting ----------------------------------------------------------------------- */
+const short = a => a.slice(0,6)+"…"+a.slice(-4);
+const ONE = 10n**18n;
+const fmtW = w => {                       // exact, not via float: w has 18 decimals
+  const d = w.toString().padStart(19,"0");
+  return d.slice(0, d.length-18) + "." + d.slice(d.length-18);
+};
+const bps  = w => (Number(w*10000n/ONE)).toLocaleString();
+const num  = n => Number(n).toLocaleString();
+const ts   = t => t===0n ? "—" : new Date(Number(t)*1000).toISOString().replace("T"," ").slice(0,19)+"Z";
+const dur  = s => { s=Number(s); if(!s) return "0 s";
+  const d=Math.floor(s/86400), h=Math.floor(s%86400/3600), m=Math.floor(s%3600/60);
+  return [d&&d+" d", h&&h+" h", m&&m+" min", (!d&&!h&&!m)&&s+" s"].filter(Boolean).join(" "); };
+const esc = s => String(s).replace(/[&<>]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const yn  = (v, goodWord, badWord) =>
+  `<span class="${v?"good":"bad"}">${v?goodWord:badWord}</span>`;
+const scan = a => `https://www.okx.com/web3/explorer/xlayer/address/${a}`;
+const link = a => `<a href="${scan(a)}" target="_blank" rel="noopener">${short(a)}</a>`;
+
+function setStatus(kind, text){
+  const el = document.getElementById("status");
+  el.className = "chip" + (kind ? " "+kind : "");
+  document.getElementById("statusText").textContent = text;
+}
+function fail(msg){
+  const e = document.getElementById("error");
+  e.hidden = false;
+  e.textContent = msg;
+  setStatus("bad","chain unreachable");
+}
+
+/* ---- the payoff curve ----------------------------------------------------------------- */
+function drawCurve(xs, ws, faults, expo, label){
+  if (!xs.length) return `<p class="note">The lens returned no points.</p>`;
+  const w = 880, h = 300, m = {t:14,r:18,b:44,l:62};
+  const dollars = v => Number(v) * Math.pow(10, expo);
+  const x0 = dollars(xs[0]), x1 = dollars(xs[xs.length-1]);
+  const px = v => m.l + (dollars(v)-x0)/((x1-x0)||1) * (w-m.l-m.r);
+  const py = v => m.t + (1 - Number(v)/1e18) * (h-m.t-m.b);
+
+  // y gridlines at 0, 25, 50, 75, 100% of the weight -- every label is a value the axis reaches
+  let grid = "", yticks = "";
+  for (let i=0;i<=4;i++){
+    const frac = i/4, y = m.t + (1-frac)*(h-m.t-m.b);
+    grid += `<line x1="${m.l}" y1="${y.toFixed(1)}" x2="${w-m.r}" y2="${y.toFixed(1)}"
+             stroke="var(--rule)" stroke-width="1"/>`;
+    yticks += `<text x="${m.l-10}" y="${(y+4).toFixed(1)}" text-anchor="end"
+                font-family="var(--mono)" font-size="11" fill="var(--muted)">${(frac*100).toFixed(0)}%</text>`;
+  }
+  let xticks = "";
+  const nT = 5;
+  for (let i=0;i<nT;i++){
+    const v = xs[Math.round(i*(xs.length-1)/(nT-1))];
+    const d = dollars(v);
+    xticks += `<text x="${px(v).toFixed(1)}" y="${h-m.b+20}" text-anchor="middle"
+                font-family="var(--mono)" font-size="11" fill="var(--muted)">$${Math.round(d).toLocaleString()}</text>`;
+  }
+  const pts = xs.map((v,i)=>`${px(v).toFixed(1)},${py(ws[i]).toFixed(1)}`);
+  const area = `M ${m.l},${h-m.b} L ${pts.join(" L ")} L ${w-m.r},${h-m.b} Z`;
+  const dots = xs.map((v,i)=> faults[i]
+    ? `<circle cx="${px(v).toFixed(1)}" cy="${py(ws[i]).toFixed(1)}" r="3.5" fill="var(--crit)"/>`
+    : `<circle cx="${px(v).toFixed(1)}" cy="${py(ws[i]).toFixed(1)}" r="2.2" fill="var(--accent)"/>`
+  ).join("");
+
+  return `<div class="curvebox">
+    <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(label)}">
+      ${grid}
+      <path d="${area}" fill="var(--accent)" opacity="0.10"/>
+      <polyline points="${pts.join(" ")}" fill="none" stroke="var(--accent)" stroke-width="2"/>
+      ${dots}
+      <line x1="${m.l}" y1="${h-m.b}" x2="${w-m.r}" y2="${h-m.b}" stroke="var(--ink)" stroke-width="1"/>
+      <line x1="${m.l}" y1="${m.t}" x2="${m.l}" y2="${h-m.b}" stroke="var(--ink)" stroke-width="1"/>
+      ${yticks}${xticks}
+      <text x="${m.l}" y="${h-6}" font-family="var(--mono)" font-size="11" fill="var(--muted)">underlying price at settlement</text>
+      <text x="${w-m.r}" y="${h-6}" text-anchor="end" font-family="var(--mono)" font-size="11" fill="var(--muted)">share to the floor claim</text>
+    </svg>
+    <div class="legend">
+      <span>each point is TapeOut's interpreter answering, not a model</span>
+      <span>${faults.some(f=>f) ? '<span class="bad">● a fault at one or more points</span>' : '● no faults at any point'}</span>
+    </div>
+  </div>`;
+}
+
+/* ---- one series ----------------------------------------------------------------------- */
+async function readSeries(addr){
+  const q = k => callReq(addr, SEL[k]);
+  const reqs = [
+    q("processor"), q("circuitId"), q("collateral"), q("observeAt"), q("window"),
+    q("fallbackDelay"), q("fallbackW"), q("authorFeeBps"), q("denomKind"), q("denomConst"),
+    q("denomSource"), q("termsDigest"), q("observedDrift"), q("sourceCount"),
+    callReq(LENS, SEL.health  + addr.slice(2).toLowerCase().padStart(64,"0")),
+    callReq(LENS, SEL.circuit + addr.slice(2).toLowerCase().padStart(64,"0"))
+  ];
+  const r = await callMany(reqs);
+  const g = i => r[i];
+  if (!g(14) || !g(15)) throw new Error("the lens did not answer for "+addr);
+
+  const s = {
+    addr,
+    processor: A(g(0),0), circuitId: U(g(1),0), collateral: A(g(2),0),
+    observeAt: U(g(3),0), window: U(g(4),0), fallbackDelay: U(g(5),0),
+    fallbackW: U(g(6),0), authorFeeBps: U(g(7),0), denomKind: Number(U(g(8),0)),
+    denomConst: U(g(9),0), denomSource: Number(U(g(10),0)), termsDigest: H(g(11),0),
+    observedDrift: U(g(12),0), sourceCount: Number(U(g(13),0))
+  };
+  const H14 = g(14);
+  s.health = {
+    interpreterFrozen: B(H14,0), pinIntact: B(H14,1), phase: Number(U(H14,2)),
+    settledByFallback: B(H14,3), isFinal: B(H14,4), w: U(H14,5),
+    observedTs: U(H14,6), challengeUntil: U(H14,7), seniorSupply: U(H14,8),
+    juniorSupply: U(H14,9), collateralHeld: U(H14,10), solvent: B(H14,11)
+  };
+  const C = g(15);
+  s.circuit = { nIn:Number(U(C,0)), nOut:Number(U(C,1)), nLatch:Number(U(C,2)),
+                nGates:Number(U(C,3)), netlistHash:H(C,4), implementation:A(C,5),
+                netlistBytes:Number(U(C,6)) };
+
+  // the sources, then the collateral's symbol/decimals
+  const srcReqs = [];
+  for (let i=0;i<s.sourceCount;i++)
+    srcReqs.push(callReq(addr, SEL.sourceAt + i.toString(16).padStart(64,"0")));
+  srcReqs.push(callReq(s.collateral, SEL.symbol), callReq(s.collateral, SEL.decimals));
+  const sr = await callMany(srcReqs);
+  s.sources = [];
+  for (let i=0;i<s.sourceCount;i++){
+    const d = sr[i]; if (!d) continue;
+    s.sources.push({ kind:Number(U(d,0)), feedId:H(d,1), feed:A(d,2), bits:Number(U(d,3)),
+                     expo:Number(S(d,4)), cap:U(d,5), offset:Number(S(d,6)) });
+  }
+  const symHex = sr[s.sourceCount];
+  s.symbol = "token";
+  if (symHex && symHex.length > 130){
+    const len = Number(U(symHex,1));
+    s.symbol = new TextDecoder().decode(
+      Uint8Array.from((W(symHex,2).slice(0,len*2).match(/../g)||[]).map(b=>parseInt(b,16))));
+  }
+  s.decimals = sr[s.sourceCount+1] ? Number(U(sr[s.sourceCount+1],0)) : 18;
+  return s;
+}
+
+async function curveFor(s){
+  const src = s.sources[0];
+  if (!src) return "";
+  // Sweep around the feed's live price, so the window shown is the one that matters, and clamp
+  // to what the declared `bits` can actually carry.
+  const rd = (await callMany([callReq(src.feed, SEL.latestRoundData)]))[0];
+  let centre;
+  if (rd){
+    const answer = U(rd,1);
+    const dec = (await callMany([callReq(src.feed, SEL.decimals)]))[0];
+    const fd = dec ? Number(U(dec,0)) : 8;
+    const shift = BigInt(fd + src.expo);
+    centre = answer / (10n ** (shift > 0n ? shift : 0n));
+  } else {
+    centre = src.cap / 2n;
+  }
+  let from = centre * 60n / 100n, to = centre * 140n / 100n;
+  if (to > src.cap) to = src.cap;
+  if (from < 1n) from = 1n;
+  const data = SEL.payoffCurve
+    + s.addr.slice(2).toLowerCase().padStart(64,"0")
+    + from.toString(16).padStart(64,"0")
+    + to.toString(16).padStart(64,"0")
+    + (33).toString(16).padStart(64,"0");
+  const res = (await callMany([callReq(LENS, data)]))[0];
+  if (!res) return `<p class="note">The lens could not evaluate the curve just now.</p>`;
+  const [xs, ws, faults] = uintArrays(res, 3);
+  return drawCurve(xs, ws, faults, src.expo,
+    "Share of the deposit paid to the floor claim, against the underlying price");
+}
+
+function renderSeries(s, curveHtml){
+  const h = s.health;
+  const phase = ["Open","Settled"][h.phase] ?? "?";
+  const ours = s.processor.toLowerCase() === STAMP_CPU.toLowerCase();
+  const denom = s.denomKind === 0
+    ? `constant ${num(s.denomConst)}`
+    : `source #${s.denomSource} (the observation itself)`;
+  const unit = s.decimals ? 10 ** s.decimals : 1;
+  const amt  = v => (Number(v)/unit).toLocaleString(undefined,{maximumFractionDigits:6});
+
+  const srcRows = s.sources.map((x,i)=>`
+    <tr><th>#${i} feed</th><td>${link(x.feed)}</td></tr>
+    <tr><th>#${i} width / exponent</th><td>${x.bits} bits · 10<sup>${x.expo}</sup></td></tr>
+    <tr><th>#${i} clamp</th><td>${num(x.cap)}</td></tr>
+    <tr><th>#${i} appointed at</th><td>${x.offset===0?"the settlement instant":dur(Math.abs(x.offset))+" before"}</td></tr>`
+  ).join("");
+
+  return `
+  <div class="grid">
+    <table class="spec"><caption>Payoff</caption><tbody>
+      <tr><th>Processor</th><td>${link(s.processor)} ${ours
+        ? '<span class="good">ours</span>'
+        : '<span class="dim">a stranger’s</span>'}</td></tr>
+      <tr><th>Circuit</th><td>#${num(s.circuitId)}</td></tr>
+      <tr><th>Shape</th><td>${s.circuit.nIn} in · ${s.circuit.nOut} out · ${s.circuit.nLatch} latches</td></tr>
+      <tr><th>Gates</th><td>${num(s.circuit.nGates)}</td></tr>
+      <tr><th>Netlist</th><td>${num(s.circuit.netlistBytes)} bytes</td></tr>
+      <tr><th>Netlist hash</th><td>${short(s.circuit.netlistHash)}</td></tr>
+      <tr><th>Interpreter</th><td>${link(s.circuit.implementation)}</td></tr>
+      <tr><th>Interpreter frozen</th><td>${yn(h.interpreterFrozen,"yes · beacon renounced","NO")}</td></tr>
+      <tr><th>Circuit pin intact</th><td>${yn(h.pinIntact,"yes","NO — refuses to settle")}</td></tr>
+    </tbody></table>
+
+    <table class="spec"><caption>Terms</caption><tbody>
+      <tr><th>Collateral</th><td>${esc(s.symbol)} ${link(s.collateral)}</td></tr>
+      <tr><th>Denominator</th><td>${denom}</td></tr>
+      <tr><th>Observe at</th><td>${ts(s.observeAt)}</td></tr>
+      <tr><th>Window</th><td>± ${dur(s.window)}</td></tr>
+      <tr><th>Fallback opens</th><td>${dur(s.fallbackDelay)} after</td></tr>
+      <tr><th>Fallback weight</th><td>${fmtW(s.fallbackW)}</td></tr>
+      <tr><th>Author fee</th><td>${s.authorFeeBps===0n?"none":num(s.authorFeeBps)+" bp"}</td></tr>
+      <tr><th>Terms digest</th><td>${short(s.termsDigest)}</td></tr>
+      ${srcRows}
+    </tbody></table>
+
+    <table class="spec"><caption>State</caption><tbody>
+      <tr><th>Phase</th><td>${phase}${h.isFinal?" · final":""}</td></tr>
+      <tr><th>Settled by fallback</th><td>${h.phase===1
+        ? yn(!h.settledByFallback,"no — a real observation","yes")
+        : '<span class="dim">—</span>'}</td></tr>
+      <tr><th>Weight <span class="dim">w</span></th><td>${h.phase===1?fmtW(h.w):'<span class="dim">—</span>'}</td></tr>
+      <tr><th>Floor share</th><td>${h.phase===1?bps(h.w)+" bp":'<span class="dim">—</span>'}</td></tr>
+      <tr><th>Observation drift</th><td>${h.phase===1?dur(s.observedDrift):'<span class="dim">—</span>'}</td></tr>
+      <tr><th>Observed at</th><td>${ts(h.observedTs)}</td></tr>
+      <tr><th>Floor claims out</th><td>${amt(h.seniorSupply)}</td></tr>
+      <tr><th>Upside claims out</th><td>${amt(h.juniorSupply)}</td></tr>
+      <tr><th>Held in the vault</th><td>${amt(h.collateralHeld)} ${esc(s.symbol)}</td></tr>
+      <tr><th>Can pay what it owes</th><td>${yn(h.solvent,"yes","NO")}</td></tr>
+    </tbody></table>
+  </div>
+  ${curveHtml}`;
+}
+
+/* ---- the component library ------------------------------------------------------------ */
+async function renderLib(){
+  const ids = [3,4,5];
+  const reqs = ids.map(i => callReq(STAMP_CPU, SEL.circuitInfo + i.toString(16).padStart(64,"0")));
+  const res = await callMany(reqs);
+  const names = {3:"#3 cmp24 &mdash; a &lt; b", 4:"#4 mux24 &mdash; s ? a : b",
+                 5:"#5 min24 &mdash; composed, no gates of its own"};
+  const body = document.querySelector("#lib tbody");
+  body.innerHTML = ids.map((id,k)=>{
+    const d = res[k];
+    if (!d) return `<tr><td>${names[id]}</td><td colspan="4" class="dim">no answer</td></tr>`;
+    return `<tr${id===5?' class="hero"':''}><td>${names[id]}</td>
+      <td>${num(U(d,0))}</td><td>${num(U(d,1))}</td><td>${num(U(d,2))}</td>
+      <td>${num(U(d,3))}</td></tr>`;
+  }).join("");
+}
+
+/* ---- boot ----------------------------------------------------------------------------- */
+let loaded = [];
+function selectTab(i){
+  document.querySelectorAll("#tabs .tab").forEach((t,k)=>
+    t.setAttribute("aria-selected", String(k===i)));
+  document.getElementById("series").innerHTML = loaded[i]?.html ?? "";
+  const s = loaded[i]?.s;
+  if (s) document.getElementById("cmds").innerHTML =
+`<b>cast call</b> ${LENS} \\
+  'health(address)' ${s.addr} --rpc-url https://xlayerrpc.okx.com
+<b>cast call</b> ${LENS} 'circuit(address)' ${s.addr} --rpc-url https://xlayerrpc.okx.com
+<b>cast call</b> ${s.processor} 'eval(uint256,bytes)' ${s.circuitId} 0x… --rpc-url https://xlayerrpc.okx.com`;
+}
+
+(async function main(){
+  document.getElementById("lensAddr").textContent = short(LENS);
+  try{
+    setStatus("", "reading X Layer");
+    const [bn] = await rpc([{jsonrpc:"2.0",id:rpcId++,method:"eth_blockNumber",params:[]}]);
+    if (!bn || !bn.result) throw new Error("the node did not return a block number");
+    document.getElementById("blk").textContent = BigInt(bn.result).toString();
+
+    const [cntHex] = await callMany([callReq(FACTORY, SEL.seriesCount)]);
+    if (!cntHex) throw new Error("the factory did not answer");
+    const count = Number(U(cntHex,0));
+
+    const addrs = (await callMany(
+      Array.from({length:count}, (_,i) =>
+        callReq(FACTORY, SEL.seriesAt + i.toString(16).padStart(64,"0")))
+    )).map(h => h && A(h,0)).filter(Boolean);
+
+    const tabs = document.getElementById("tabs");
+    tabs.innerHTML = addrs.map((a,i)=>
+      `<button class="tab" role="tab" aria-selected="false" data-i="${i}">Series #${i+1}</button>`).join("");
+    tabs.querySelectorAll(".tab").forEach(b =>
+      b.addEventListener("click", ()=>selectTab(Number(b.dataset.i))));
+
+    let anyOk = false;
+    for (let i=0;i<addrs.length;i++){
+      try{
+        const s = await readSeries(addrs[i]);
+        let curve = "";
+        try { curve = await curveFor(s); }
+        catch { curve = `<p class="note">The curve could not be drawn for this instrument.</p>`; }
+        loaded[i] = {s, html: renderSeries(s, curve)};
+        anyOk = true;
+      }catch(e){
+        loaded[i] = {s:null, html:`<p class="note">Series ${i+1} at ${addrs[i]} could not be read: `
+          + esc(e && e.message ? e.message : e) + `</p>`};
+      }
+      if (i===0) selectTab(0);
+    }
+    try { await renderLib(); } catch { /* the library is its own panel; leave it blank */ }
+    if (anyOk) setStatus("live", "live from the chain");
+    else throw new Error("no instrument could be read");
+  }catch(e){
+    fail("Could not read X Layer: " + (e && e.message ? e.message : e) +
+         ". Every figure on this page comes from the chain, so nothing is shown rather than " +
+         "showing a number that might be stale.");
+  }
+})();
+</script>
+</body>
+</html>

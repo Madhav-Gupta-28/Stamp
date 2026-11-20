@@ -120,6 +120,36 @@ a Uniswap v3 pool holding 2,734 BEM against 227 WOKB — 130 swaps in 3,000 bloc
 [§16.30](./ARCHITECTURE.md#1630-bem-cannot-be-bought-on-x-layer-wrong-and-both-measurements-that-said-so-were-the-same-broken-measurement),
 because *two measurements agreeing is not corroboration when they share a failure mode.*
 
+## Read it in a browser
+
+**<https://stamp-xlayer.vercel.app>**
+
+One static file. No backend, no keys, no wallet, no account — every figure on it is an `eth_call`
+made from your own browser against a public X Layer node. It finds the instruments by asking the
+factory, reads them through the deployed lens, and plots each payoff curve by sweeping the circuit
+around the feed's live price. Put the two side by side and you can see the lens is not flattering
+anything: series #2's curve is a clean collar, series #1's is jagged.
+
+## A component library, paid for once
+
+`cmp24` (circuit #3, 312 gates) and `mux24` (circuit #4, 73 gates) are on the Stamp processor, and
+circuit #5 is `min(a, b)` over 24-bit operands **composed from them as two references and nothing
+else** — 353 bytes, no gates of its own.
+
+```
+tapeout(composed, 48, 24)   ->  circuit #5
+transistors burned                0      a reference burns nothing
+BEM spent                         0      no mint was required
+circuitInfo(5).gateCount        385      resolved through both references, not 0
+```
+
+Zero is what the author of a composed instrument pays, so a library's cost falls on whoever
+published the components and on nobody after. 385 is what a counterparty is shown, so composition
+cannot be used to understate how large a payoff function really is.
+
+All 385 transistors were minted in one transaction for a single 0.01 BEM protocol fee, because
+`mintPrice` is a parameter of `createCPU` and on our own processor we set it to zero.
+
 ## Check it yourself, in one command
 
 ```sh
@@ -134,7 +164,7 @@ still pins an ownerless interpreter and an intact circuit, that both claim suppl
 **exactly one unit of dust** remains, and that the lens still evaluates the payoff curve without
 faults.
 
-**73 checks, and it passes** (76 with `--full`). It exits non-zero on any divergence, so the claims in
+**77 checks, and it passes** (80 with `--full`). It exits non-zero on any divergence, so the claims in
 the specification are assertions rather than prose: that the contracts fit the EVM,
 that the suite passes, that every circuit computes what it claims on **every one of
 its 16,777,216 inputs**, that the committed netlists are still the bytes the

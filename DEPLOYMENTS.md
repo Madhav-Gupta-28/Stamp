@@ -266,6 +266,32 @@ and it is now joined rather than replaced.
 
 ---
 
+### The component library — circuits 3, 4 and 5
+
+| Circuit | Shape | Gates | What it is |
+| --- | --- | --- | --- |
+| **#3** `cmp24` | 48 in, 1 out | 312 | `a < b` for two 24-bit operands |
+| **#4** `mux24` | 49 in, 24 out | 73 | `s ? a : b`, bitwise |
+| **#5** `min24` | 48 in, 24 out | **385 reported** | composed from #3 and #4 — 353 bytes, no gates of its own |
+
+| Step | Cost | Transaction |
+| --- | --- | --- |
+| Mint 385 transistors (one transaction, `mintPrice` 0) | 0.01 BEM | `0x54cdf2dae5c7794871883ac0ec458e022ca85207d03a3a4beba1f366101c000a` |
+| Tape out `cmp24` | 0.0013 OKB | `0x887cf34e56316cccff90d744134e9067da768ba922b0692b89d3636231f8dad1` |
+| Tape out `mux24` | 0.0013 OKB | `0x469df7bf1eb2e923133e840ec3aecbe3baec0445f3e53637b8fe9e934e383a48` |
+| Tape out the **composed** `min24` | 0.0013 OKB, **0 transistors, 0 BEM** | `0xab54a5cbf0b62e6b08194314bec3aca07b30e9eb05ad2ab95c6ac344a419adff` |
+
+`circuitInfo(5)` reports **385** — the fully resolved count through both references, not the local
+zero — and X Layer's own interpreter computes `min(a, b)` at every probe including both 24-bit
+extremes. Composition is free only at full generality, though: a composed *collar* runs 385 gates
+against a monolithic 112, which is why series #2 settles against circuit #2 and not circuit #5.
+
+### The site
+
+**<https://stamp-xlayer.vercel.app>** — `site/index.html`, one static file with no backend. It
+discovers the instruments from the factory, reads them through the deployed lens, and plots each
+payoff curve from the circuit's own answers. Nothing on it requires a wallet or an account.
+
 ## Dependencies — live, and re-checked by `./verify.sh` on every run
 
 These are not ours. They are the contracts the design rests on, and the reason the

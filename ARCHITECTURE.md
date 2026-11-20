@@ -1450,6 +1450,95 @@ Setting this up also produced [§16.31](#1631-the-lens-will-expose-a-mis-declare
 which is the more useful finding: a mis-declared exponent settles *plausibly*, and the
 lens cannot catch it.
 
+
+---
+### 3.21 The component library on mainnet: 385 gates, paid for once
+
+The economic claim behind a component library is not that composition is tidy. It is
+that **the gates are paid for once**. [§6.5](#65-the-component-library--built-measured-and-narrower-than-it-looked)
+measured that on a fork; this is it on chain.
+
+| Circuit | Shape | Gates | What it is |
+| --- | --- | --- | --- |
+| **#3** `cmp24` | 48 in, 1 out | **312** | `a < b` for two 24-bit operands |
+| **#4** `mux24` | 49 in, 24 out | **73** | `s ? a : b`, bitwise |
+| **#5** `min24` | 48 in, 24 out | **385 reported** | `mux(a < b, a, b)` — **two REF records, 353 bytes, no gates of its own** |
+
+All 385 transistors were minted in **one** transaction for a single **0.01 BEM**
+protocol fee — `mintPrice` is a parameter of `createCPU`, so on our own processor it is
+zero ([§3.19](#319-the-stamp-processor-bought-created-and-taped-out-on-mainnet)) — and
+#3 and #4 burned every one of them. Then:
+
+```
+tapeout(composed, 48, 24)   ->  circuit #5
+transistors burned                0        (a REF burns nothing)
+BEM spent                         0        (no mint was required)
+circuitInfo(5).gateCount        385        (resolved through both REFs, not 0)
+```
+
+Two things make that the right pair of numbers. **Zero** is what the author of a
+composed instrument pays, so a library's cost falls on whoever published the
+components and on nobody afterwards. **385** is what a counterparty is shown, so
+composition cannot be used to understate how large a payoff function really is — the
+chain resolves the references and reports the true size.
+
+And it computes the function:
+
+```
+min(0,0)=0   min(50,000, 49,999)=49,999   min(16,777,215, 1)=1
+min(7,9)=7   min(5,000,000, 5,000,001)=5,000,000   min(16,777,215, 16,777,215)=16,777,215
+```
+
+**The caveat from [§16.22](#1622-a-component-library-is-a-pure-win-wrong-it-is-a-trade-and-for-the-collar-a-bad-one) still stands and is not softened here.**
+Composition is free only at full generality. A composed *collar* runs 385 gates and
+1.18 M gas against a monolithic 112 and 283 k, because a generic comparator cannot
+specialise against a constant strike — which is why series #2 settles against the
+**monolithic** collar (circuit #2) and not against circuit #5. The components exist for
+the instruments that genuinely need two variable operands, and `min24` is exactly that
+instrument.
+
+
+---
+### 3.22 The site: a stranger reads an instrument with no wallet
+
+Build-order step 9b. **<https://stamp-xlayer.vercel.app>** — one static HTML file,
+`site/index.html`, served from anywhere. It holds no keys, sends no transactions, and
+has no backend of ours: every figure on it is an `eth_call` made from the reader's own
+browser against a public X Layer node, which is why
+[§5.9](#59-stamplens--the-payoff-curve-is-the-circuit-not-a-model)'s "no account needed"
+is a property and not a slogan.
+
+It discovers the instruments from `StampFactory.seriesCount()` / `seriesAt(i)` rather
+than hard-coding them, reads the terms, the sources, the state and the circuit through
+the deployed `StampLens`, and plots the payoff curve by sweeping the lens around the
+feed's **live** price — each point being TapeOut's interpreter answering, not a model of
+it. Put the two series side by side and the §5.9 claim shows in both directions at once:
+series #2's curve is a clean collar, flat at the floor and then `50,000 / price`, while
+series #1's is **jagged**, because circuit 16 is a logic circuit and not a payoff.
+
+**Three limits of X Layer's public nodes had to be handled, and all three were measured
+rather than assumed.** They are written here because any front end on this chain meets
+them:
+
+| Limit | What it does if you miss it |
+| --- | --- |
+| `eth_getLogs` spans at most **100 blocks** | the error reads as "no events" if stderr is discarded — this is what produced [§16.30](#1630-bem-cannot-be-bought-on-x-layer-wrong-and-both-measurements-that-said-so-were-the-same-broken-measurement) |
+| a batch holds at most **10 calls** (11 fails) | `too many RPC calls in batch request`, and the whole batch is lost, not truncated |
+| a batch reply omits the `id` field | an id-keyed lookup matches nothing, so **every** value silently reads as missing |
+
+The page therefore chunks at ten, keys by `id` when ids are present and by position when
+they are not, and renders a call that did not come back as **nothing** rather than as a
+zero. A missing number must not be able to look like a measured one — the same rule
+[§16.30](#1630-bem-cannot-be-bought-on-x-layer-wrong-and-both-measurements-that-said-so-were-the-same-broken-measurement)
+and [§12.4](#124-the-reproduction-script-is-part-of-the-deliverable) are built on.
+
+One bug there is worth keeping, because it is the sort that reaches production. A
+negative `int8` is ABI-encoded **sign-extended across the whole 32-byte word**, so
+reading only its low 8 bits turned `expo = -2` into an enormous positive number. It did
+not render as a wrong exponent; it blew up `10n ** shift`. Reading a signed value as if
+it were narrow is a mistake that usually *does* fail quietly, and the only reason this
+one did not is that the number was then used as an exponent.
+
 ## 4. System architecture
 
 ```
@@ -3041,7 +3130,7 @@ manager, a named test fails and this document is wrong.
 ### 12.4 The reproduction script is part of the deliverable
 
 `./verify.sh` re-checks every claim this project makes and exits non-zero on any
-divergence. **73 checks, and it passes** — 76 with `--full`. Twenty-four re-check the two live
+divergence. **77 checks, and it passes** — 80 with `--full`. Twenty-four re-check the two live
 mainnet series, five re-check our own processor and the route that bought it, and one of those
 compares the netlist **on chain** against the fixture **in this repository**, byte for byte.
 
@@ -3080,7 +3169,7 @@ CHAIN -- every fact section 3 and section 17 assert about X Layer
   [ok] the BTC/USD feed still describes itself as BTC / USD, with 8 decimals
   [ok] a nonexistent Chainlink round answers with a zero price and does not revert
 
-[ok] 73 checks, none failed.
+[ok] 77 checks, none failed.
 ```
 
 Three modes. `--offline` drops the RPC and runs the local proofs alone.
@@ -3155,7 +3244,7 @@ that harder than anything else.
 | **8c** | **20 Nov** | *(done)* **Mainnet:** a second series on **our own** processor and circuit, settled and claimed | **done**: series `0x865a…1cC6` on circuit #2 of the Stamp processor — a **$50,000 BTC floor** — settled at $59,425.28 → `w = 0.841392754060224873`, identical to the fork rehearsal to the last digit, then both legs claimed for 84,139,275 + 15,860,724 with one unit of dust. The on-chain netlist is **byte-identical** to the committed fixture ([§3.20](#320-the-second-series-a-collar-on-our-own-circuit)) |
 | **9a** | **19 Nov** | *(done)* `StampLens`: terms, health with a live solvency check, circuit, raw netlist, the offer book, both payoff curves, and `checkQuote` | **done**: 9 fork tests + 14 unit. The curve is **the circuit's own answer** at every point, not a model of it ([§5.9](#59-stamplens--the-payoff-curve-is-the-circuit-not-a-model)) |
 | **G** | **19–20 Nov** | *(done)* **Gap audit**: every line of `src/` read against this document, and every promise in it re-checked. Closed: the two untested settlement paths, the four document defects, `verify.sh`, the `Makefile`, `DEPLOYMENTS.md`, the gate-count assertion, **REF composition**, the Data Streams properties, and **the barrier** — which turned out to need no latch at all | **done**: 287 tests, and `./verify.sh` passes 42 checks, 45 with `--full` ([§12.4](#124-the-reproduction-script-is-part-of-the-deliverable)). Six circuits added — the digital, `minof2`, the `cmp`/`mux` components and the **barrier** — each verified on every input it can be given, or sampled through TAP-02's own evaluator where 2⁶⁸ inputs cannot be enumerated. Five claims corrected ([§16.20](#1620-a-nonexistent-chainlink-round-returns-160-bytes-of-zero-wrong-in-detail)–[§16.24](#1624-the-barrier-needs-nlatch--1-wrong-and-it-was-hiding-a-worse-problem)), the last of which was hiding a live bug in `challenge`. Left as a design boundary rather than a gap: latched circuits ([§14 item 12](#14-open-items-and-known-limits)) |
-| 9b | 29–30 Nov | The site, on top of the lens: the term sheet rendered live, the curve plotted, the offer book | a stranger can read an instrument with no wallet |
+| **9b** | ~~29–30 Nov~~ **20 Nov** | *(done)* The site, on top of the lens: the terms rendered live, both curves plotted, the component library | **done**: <https://stamp-xlayer.vercel.app> — one static file, no backend, instruments discovered from the factory and every figure an `eth_call` from the reader's own browser ([§3.22](#322-the-site-a-stranger-reads-an-instrument-with-no-wallet)) |
 | 10 | 1 Dec | **Mainnet:** settle that series and claim both legs | `Settled` and two `Claimed` transactions on chain |
 | 11 | 2 Dec | Data Streams path, **if** credentials have arrived; otherwise skip — the `AggregatorV3` path already settled a real series | a second series settled against a signed report |
 | 12 | 3 Dec | PR to TAP-02: the X Layer conformance run and the beacon-renouncement finding | PR number recorded in `README.md` |
@@ -3196,7 +3285,7 @@ In order. Decided now, while it is cheap, rather than at midnight on 4 December:
 | 3b | An oracle-free local-TWAP observation source is impossible on X Layer today. | It would have been the strongest version of "no oracle". | **VERIFIED and closed.** Killed by the 0.311 NVDAx measurement, not by argument. [§2.4](#24-the-oracle-is-a-property-of-the-instrument-not-of-the-protocol) states what is actually claimed instead. |
 | 4 | Component gate counts in [§6.5](#65-the-component-library--built-measured-and-narrower-than-it-looked) are **estimated**. | They set the tape-out cost table. | **Half closed.** The three instruments the compiler actually emits are now measured and asserted by `test_componentGateCounts_areUnchanged` — collar 112 gates, digital 73, `minof2` 193, with the netlist bytes pinned too, so the cost table cannot drift in silence. The *component* counts stay estimated, and must, because a component's gate count only means anything once something REF-references it — which is item 11. |
 | 11 | ~~REF composition does not exist.~~ | — | **CLOSED, and it changed the conclusion.** Two parameter-free components (`cmp`, `mux`) are built and exhaustively verified; `min` composes from them with **zero gates of its own**, and a collar composes from `min` with the strike wired to TAP-02's constant signals. Measured on real contracts in `test/fork/RefComposition.t.sol`: a composed circuit burns **0 transistors** while `circuitInfo` reports the full resolved gate count. But a composed collar runs **385 gates / 1,184,682 gas** against a monolithic **112 / 283,231** — **4.18×** — because a generic comparator cannot specialise against a constant. So composition is free only at full generality (`minof2` composes to exactly its monolithic 193 gates) and expensive otherwise. See [§6.5](#65-the-component-library--built-measured-and-narrower-than-it-looked), [§16.21](#1621-the-component-gate-counts-in-65-were-estimates-and-they-were-wrong-by-4), [§16.22](#1622-a-component-library-is-a-pure-win-wrong-it-is-a-trade-and-for-the-collar-a-bad-one), [§16.23](#1623-a-ref-costs-about-35000-gas-wrong--62412). |
-| 11b | **No component is taped out on mainnet**, so no instrument references one in production. | The library's economics only accrue to a real author once the components exist on chain. | **OPEN, and now cheap.** Proven end to end on a fork. The blocker was never the transistors; it was not owning a processor. We now do ([§3.19](#319-the-stamp-processor-bought-created-and-taped-out-on-mainnet)), with `mintPrice == 0` and a cap of 1,000,000, so taping `cmp24` and `mux24` out for real costs the 0.01 BEM protocol fee per mint plus 0.0013 OKB per tape-out — about **0.003 OKB and 0.02 BEM in total**, both already in the wallet. Given [§16.22](#1622-a-component-library-is-a-pure-win-wrong-it-is-a-trade-and-for-the-collar-a-bad-one), the reference collar should stay **monolithic**, and the components exist for the two-observation instruments. |
+| 11b | **No component is taped out on mainnet**, so no instrument references one in production. | The library's economics only accrue to a real author once the components exist on chain. | **CLOSED on mainnet, 20 Nov.** `cmp24` is **circuit #3** (48 in, 1 out, 312 gates) and `mux24` is **circuit #4** (49 in, 24 out, 73 gates) on the Stamp processor, and **circuit #5** is `min(a, b)` over 24-bit operands composed from them as **two REF records and nothing else** — 353 bytes, no gates of its own. All 385 transistors were minted in **one** transaction for a single 0.01 BEM protocol fee (because `mintPrice` is ours and is zero) and burned by #3 and #4. The composition then cost **zero transistors and zero BEM**, while `circuitInfo(5)` reports **385** — the fully resolved count, not the local one — and X Layer's own interpreter computes `min(a, b)` at every probe including both 24-bit extremes. See [§3.21](#321-the-component-library-on-mainnet-385-gates-paid-for-once). Given [§16.22](#1622-a-component-library-is-a-pure-win-wrong-it-is-a-trade-and-for-the-collar-a-bad-one), the reference collar should stay **monolithic**, and the components exist for the two-observation instruments. |
 | 12 | **Latched (sequential) circuits are refused at registration.** | It used to read as four missing instruments. It is not. | **CLOSED as a gap, and kept as a boundary.** The four path-dependent rows of [§6.4](#64-the-instruments-this-makes-possible-without-touching-the-vault) — barrier, Asian, autocallable, range accrual — are **`nLatch = 0`** over a declared schedule, and the barrier is **built and settled on a real four-point BTC path** ([§6.6](#66-a-barrier-needs-no-latch-it-needs-a-declared-schedule)). A latch buys only *unbounded* history, which requires something watching the price, which is the keeper [§4.5](#45-why-there-is-no-keeper) exists to refuse. So the gate stays as a design boundary rather than a size accident ([§16.24](#1624-the-barrier-needs-nlatch--1-wrong-and-it-was-hiding-a-worse-problem)). |
 | 14 | **`StampSeries` has 153 bytes of growth left** before `SeriesDeployer`, which embeds its creation code, exceeds EIP-170. | Any future change to the vault -- including a bug fix -- could make it undeployable, and a passing test suite would not say so. | **OPEN, and watched.** `./verify.sh` prints the margin on every run, and `make sizes` fails the build if it goes negative. The structural fix is to move the creation code into a data-only contract read with `EXTCODECOPY`, which would raise the margin to about 4.4 KB; it is deliberately **not** done here, because it changes the path that deploys every contract holding money and nothing currently needs the room ([§3.17](#317-what-sequential-support-costs-measured-not-estimated)). It is the first thing to do if the vault must grow. |
 | 15 | **A tight observation window is a bet that the feed publishes in a particular hour**, and on X Layer's BTC/USD that bet loses often. | It sets how tight an instrument's schedule can be, and it is what makes a four-point barrier hard to settle in practice ([§16.29](#1629-every-fork-test-chose-an-observation-schedule-mainnet-cannot-choose)). | **OPEN, and inherent to a push feed.** Measured gaps between rounds run from minutes to three hours. An author chooses between tight instants and settleability; a series that cannot be observed takes its declared fallback rather than mis-settling. The real fix is [item 1](#14-open-items-and-known-limits): with Data Streams the settler fetches a report for the instant they want instead of hoping a round exists near it. |

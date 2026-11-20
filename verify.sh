@@ -267,6 +267,16 @@ assert "circuit 1 is combinational with the 112 gates the compiler emitted" \
   "24 24 0 112" \
   "$(rpc_retry cast call $stamp_cpu 'circuitInfo(uint256)(uint256,uint256,uint256,uint256)' 1 --rpc-url "$RPC" | tr '\n' ' ' | sed 's/  *$//')"
 
+# Section 3.21: the component library. The claim is economic, so the numbers that matter are
+# the gate counts -- 385 reported for a circuit with no gates of its own is what stops
+# composition being used to understate the size of a payoff.
+assert "cmp24 is circuit 3 (48 in, 1 out, 312 gates)" "48 1 0 312" \
+  "$(rpc_retry cast call $stamp_cpu 'circuitInfo(uint256)(uint256,uint256,uint256,uint256)' 3 --rpc-url "$RPC" | tr '\n' ' ' | sed 's/  *$//')"
+assert "mux24 is circuit 4 (49 in, 24 out, 73 gates)" "49 24 0 73" \
+  "$(rpc_retry cast call $stamp_cpu 'circuitInfo(uint256)(uint256,uint256,uint256,uint256)' 4 --rpc-url "$RPC" | tr '\n' ' ' | sed 's/  *$//')"
+assert "circuit 5 is composed from them and reports the RESOLVED 385 gates, not 0" "48 24 0 385" \
+  "$(rpc_retry cast call $stamp_cpu 'circuitInfo(uint256)(uint256,uint256,uint256,uint256)' 5 --rpc-url "$RPC" | tr '\n' ' ' | sed 's/  *$//')"
+
 stamp_probes_ok=1
 for probe in 0:0 1:1 21999:21999 22000:22000 22001:22000 19000:19000 16777215:22000 ; do
   x="${probe%%:*}"; want="${probe##*:}"
@@ -377,6 +387,20 @@ onchain=$(rpc_retry cast call $LENS 'netlist(address)(bytes)' $SERIES2 --rpc-url
 committed=$(python3 -I -c "import json;print(json.load(open('tools/collar_btc_vectors.json'))['netlist'])")
 assert "the netlist on chain is byte-identical to the committed fixture" \
   "$(printf '%s' "$committed" | tr 'A-F' 'a-f')" "$(printf '%s' "$onchain" | tr 'A-F' 'a-f')"
+
+# The site is a claim in the README, so it is checked like any other: reachable, and serving the
+# page that is in this repository rather than an older deploy.
+if command -v curl >/dev/null 2>&1; then
+  code=$(curl -s -o /tmp/stamp-site.$$ -w '%{http_code}' --max-time 20 https://stamp-xlayer.vercel.app || echo 000)
+  if [ "$code" = "200" ] && cmp -s /tmp/stamp-site.$$ site/index.html; then
+    ok "the site is live and serving this repository's site/index.html byte for byte"
+  elif [ "$code" = "200" ]; then
+    bad "the site is live but differs from site/index.html -- redeploy"
+  else
+    bad "the site did not answer 200 (got ${code})"
+  fi
+  rm -f /tmp/stamp-site.$$
+fi
 
 curve=$(rpc_retry cast call $LENS "payoffCurve(address,uint256,uint256,uint256)(uint256[],uint256[],uint8[])" \
   $SERIES 50000 74000 7 --rpc-url "$RPC" | tail -1)
