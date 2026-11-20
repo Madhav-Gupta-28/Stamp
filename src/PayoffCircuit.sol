@@ -119,8 +119,21 @@ library PayoffCircuit {
         return (Math.mulDiv(Math.min(num, den), ONE, den), Fault.None);
     }
 
-    /// @notice The conservation envelope. Exact by construction: the junior claim is the
-    ///         remainder, so no rounding dust is created or destroyed at any `w`.
+    /// @notice The two-leg split as one exact pair, where the junior leg is the remainder, so
+    ///         nothing is created or destroyed at any `w`.
+    ///
+    /// @dev **The vault deliberately does not use this, and must not be changed to.** It is here
+    ///      for callers that genuinely hold both legs at one instant -- a front end pricing a
+    ///      matched pair, or `redeem`, which pays `amount` at par and needs no arithmetic at all.
+    ///
+    ///      `StampSeries._claim` instead floors **each** leg independently with
+    ///      `mulDiv(amount, weight, ONE)`, because the two legs are burned by different people
+    ///      at different times. There is no instant at which both are in hand, so neither payout
+    ///      can be computed as the other's remainder. That is exactly why one unit of dust can
+    ///      remain -- observed on both live mainnet series -- and why section 16.27 retracted the
+    ///      claim that the junior payout *is* the remainder. The divergence is pinned by
+    ///      `test_theVaultDoesNotSplitTheWayThisLibraryDoes` so that nobody closes the gap by
+    ///      "fixing" the vault to match this function.
     function split(uint256 collateral, uint256 w) public pure returns (uint256 senior, uint256 junior) {
         senior = Math.mulDiv(collateral, w, ONE);
         junior = collateral - senior;

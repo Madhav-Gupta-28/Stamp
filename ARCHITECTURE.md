@@ -3290,6 +3290,7 @@ In order. Decided now, while it is cheap, rather than at midnight on 4 December:
 | 14 | **`StampSeries` has 153 bytes of growth left** before `SeriesDeployer`, which embeds its creation code, exceeds EIP-170. | Any future change to the vault -- including a bug fix -- could make it undeployable, and a passing test suite would not say so. | **OPEN, and watched.** `./verify.sh` prints the margin on every run, and `make sizes` fails the build if it goes negative. The structural fix is to move the creation code into a data-only contract read with `EXTCODECOPY`, which would raise the margin to about 4.4 KB; it is deliberately **not** done here, because it changes the path that deploys every contract holding money and nothing currently needs the room ([§3.17](#317-what-sequential-support-costs-measured-not-estimated)). It is the first thing to do if the vault must grow. |
 | 15 | **A tight observation window is a bet that the feed publishes in a particular hour**, and on X Layer's BTC/USD that bet loses often. | It sets how tight an instrument's schedule can be, and it is what makes a four-point barrier hard to settle in practice ([§16.29](#1629-every-fork-test-chose-an-observation-schedule-mainnet-cannot-choose)). | **OPEN, and inherent to a push feed.** Measured gaps between rounds run from minutes to three hours. An author chooses between tight instants and settleability; a series that cannot be observed takes its declared fallback rather than mis-settling. The real fix is [item 1](#14-open-items-and-known-limits): with Data Streams the settler fetches a report for the instant they want instead of hoping a round exists near it. |
 | 16 | **A mis-declared `expo` settles plausibly instead of failing loudly**, and the lens cannot catch it. | `Observation._scale` divides by `10 ** (decimals() + expo)` and then clamps to `cap` without reverting, by design. Declare the exponent wrong and a real BTC price pins to `cap`, so the series settles at `min(cap, strike) / cap` -- 0.298 for the reference collar -- which is an entirely plausible weight. The author of this document got it wrong on the first attempt ([§16.31](#1631-the-lens-will-expose-a-mis-declared-exponent-wrong-it-cannot-and-that-is-worth-knowing)). | **OPEN, and mitigated by disclosure rather than detection.** `StampLens` sweeps the **already-scaled** value, so its payoff curve is identical whichever exponent is declared -- pinned by `test_theLensCannotCatchAMisdeclaredExponent_butTheTermsDo`. What does protect a counterparty is that `expo` is in `StampTerms.canonical`, hence in the digest, hence in the **address**: a mis-scaled instrument is a different instrument that nobody can silently re-point, and `tools/termsheet.py` prints the exponent. The real fix is a lens view that sweeps the **feed's** domain and shows the scaled value beside the price, so an author sees "$59,425.28 → 5,942,528" before anyone trades. Small, and not done here. |
+| 17 | **Claims can be held shut for about 25 days by repeated, individually legitimate challenges.** | `challenge` only has to *strictly* reduce `observedDrift`, and each one sets `challengeUntil = block.timestamp + CHALLENGE_WINDOW` with no cap on how often. Measured in `test/unit/ChallengeGrief.t.sol`: a 600-second window carrying one round per second of lateness allows **599** improving challenges and **598 extra hours** of delay. | **ACCEPTED, and bounded.** Two things bound it, both tested: the extension is measured from `block.timestamp`, so challenges inside one block buy nothing and the attack costs one transaction *per hour, sustained*; and the floor is reachable by anyone, so whoever is owed money ends it in **one** transaction by posting the best-placed reading, after which no further challenge is possible. The worst case is therefore **one hour per distinct improving reading the feed can supply inside the window** — so a tight window is not only harder to settle ([§16.29](#1629-every-fork-test-chose-an-observation-schedule-mainnet-cannot-choose)) but cheaper to grief. A cap would have to live in `StampSeries`, which has [153 bytes](#14-open-items-and-known-limits) left, and would be spent slowing down the mechanism converging on the truth. Written up in [AUDIT.md](./AUDIT.md) A-1. |
 | 13 | The **challenge window is 1 hour** and the number is a judgement call. | Too short invites a badly-timed report; too long delays claims. | **ASSUMPTION.** One hour is ~3,600 X Layer blocks and comfortably longer than any observed reorg. Revisit with data. |
 
 ---
@@ -3793,6 +3794,38 @@ independently and demand equality. The series-2 rehearsal can do that — it kno
 circuit is `min(x, 50,000)` and asserts the vault agrees to the wei — which is a check
 the series-1 rehearsal structurally cannot make, because nobody has a closed form for
 circuit 16.
+
+### 16.32 "`PayoffCircuit.split` is the conservation envelope, and no rounding dust is created." **Wrong twice, and it was sitting in `src/`.**
+
+The function carried this comment:
+
+> *The conservation envelope. Exact by construction: the junior claim is the remainder, so no
+> rounding dust is created or destroyed at any `w`.*
+
+[§16.27](#1627-the-junior-payout-is-the-remainder-and-fill-rounding-does-not-compound-wrong-twice)
+had already retracted "the junior payout is the remainder" as a description of the **vault**. What
+the 21 November audit found is that the retraction never reached the source: the sentence was
+still in `PayoffCircuit.sol`, and `grep` shows `split` is called **only by tests** — no path in
+`src/` uses it.
+
+So a reader auditing that file alone would conclude two false things: that the vault pays the
+junior leg as a remainder, and that dust cannot exist. The dust does exist — **one unit, on both
+live mainnet series** — because `_claim` floors each leg independently, and it must, since the two
+legs are burned by different people at different times and there is no instant at which both are
+in hand.
+
+The comment now says the vault deliberately diverges and why, and
+`test_theVaultDoesNotSplitTheWayThisLibraryDoes` pins the divergence against series #2's real
+weight so that nobody closes the gap from the wrong end:
+
+```
+split(100,000,000, w)  ->  84,139,275 + 15,860,725 = 100,000,000   exact
+the vault pays         ->  84,139,275 + 15,860,724 =  99,999,999   one unit short
+```
+
+**The generalisable part.** A retraction that lands in the specification but not in the code
+leaves the code lying, and the code is what the next person reads. When a claim is corrected,
+every place that states it has to be found — `grep` for the claim, not just for the function.
 
 ### 16.1 "`circuitInfo`'s fourth field is an *element* count, not a gate count." **Wrong.**
 

@@ -2,6 +2,7 @@
 pragma solidity 0.8.28;
 
 import {Test} from "forge-std/Test.sol";
+import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {PayoffCircuit} from "../../src/PayoffCircuit.sol";
 
 /// @notice The conservation envelope is the only thing standing between an arbitrary netlist
@@ -130,5 +131,31 @@ contract EnvelopeTest is Test {
         w = bound(w, 0, ONE);
         (uint256 senior, uint256 junior) = PayoffCircuit.split(amount, w);
         assertEq(senior + junior, amount, "one of each is always exactly one unit of collateral");
+    }
+
+    /// @notice `PayoffCircuit.split` and the vault disagree by design, and that must stay true.
+    ///
+    /// `split` makes the junior leg the remainder, so the two legs sum to the collateral exactly.
+    /// The vault cannot do that: the legs are burned by different people at different times, so
+    /// it floors each one independently and the sum can fall one unit short. Section 16.27
+    /// retracted the opposite claim, and one unit of dust was then observed on **both** live
+    /// mainnet series. This test exists so that nobody reconciles the two by changing the vault.
+    function test_theVaultDoesNotSplitTheWayThisLibraryDoes() public pure {
+        uint256 amount = 100_000_000;
+        uint256 w = 841_392_754_060_224_873; // series #2's live weight
+
+        (uint256 exactSenior, uint256 exactJunior) = PayoffCircuit.split(amount, w);
+        assertEq(exactSenior + exactJunior, amount, "split is exact: the junior leg is a remainder");
+
+        // What the vault actually pays: each leg floored on its own.
+        uint256 paidSenior = Math.mulDiv(amount, w, ONE);
+        uint256 paidJunior = Math.mulDiv(amount, ONE - w, ONE);
+        assertEq(paidSenior, 84_139_275, "the floor leg, as paid on chain");
+        assertEq(paidJunior, 15_860_724, "the upside leg, as paid on chain");
+        assertEq(paidSenior + paidJunior, amount - 1, "one unit short -- the dust that is really there");
+
+        // The senior legs agree; the whole divergence is in the junior leg.
+        assertEq(paidSenior, exactSenior, "both floor the senior leg identically");
+        assertEq(exactJunior - paidJunior, 1, "and the remainder keeps the unit the vault leaves");
     }
 }

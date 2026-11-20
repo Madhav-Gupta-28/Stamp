@@ -123,7 +123,7 @@ contract StampFactory {
             pin: pin,
             beacon: beacon,
             frozen: frozen,
-            container: opener.accountOf(ins.processor, ins.circuitId),
+            container: _containerOf(ins.processor, ins.circuitId),
             instrumentHash: ih,
             termsDigest: StampTerms.digest(ins, address(collateral), pin.netlistHash),
             seniorName: string.concat("Stamp floor ", sym, " ", tag),
@@ -184,6 +184,26 @@ contract StampFactory {
 
     /// @dev `decimals()` is optional in ERC-20. A token that will not answer is not usable as
     ///      collateral here, because the claim tokens have to match it one for one.
+    /// @dev The circuit's DeWEB container, or zero if the opener will not say.
+    ///
+    /// `container` is **metadata**: it is stored on the series and read back by the lens, and no
+    /// settlement, claim or accounting path touches it. A plain `opener.accountOf(...)` therefore
+    /// put a third party on the protocol's critical path for a decorative field -- and `opener`
+    /// is `immutable`, so an opener that began reverting would have stopped **every** new series
+    /// on this factory, permanently.
+    ///
+    /// `StampSeries` already refuses that trade twice, in `_authorOrZero` and `_tryPay`: fetch
+    /// with a raw call, decode strictly, and let a broken counterparty degrade the feature
+    /// instead of blocking the vault. This is the same rule applied one contract up. Covered by
+    /// `test/unit/OpenerDependency.t.sol`, which fails against the plain call.
+    function _containerOf(address processor, uint256 circuitId) private view returns (address) {
+        (bool ok, bytes memory ret) =
+            address(opener).staticcall(abi.encodeCall(IContainerOpener.accountOf, (processor, circuitId)));
+        if (!ok) return address(0);
+        (bool decoded, address a) = Decode.asAddress(ret);
+        return decoded ? a : address(0);
+    }
+
     function _decimalsOf(address token) private view returns (uint8) {
         (bool ok, bytes memory ret) = token.staticcall(abi.encodeCall(IERC20Metadata.decimals, ()));
         if (!ok) revert CollateralNotAToken(token);

@@ -150,6 +150,15 @@ cannot be used to understate how large a payoff function really is.
 All 385 transistors were minted in one transaction for a single 0.01 BEM protocol fee, because
 `mintPrice` is a parameter of `createCPU` and on our own processor we set it to zero.
 
+## The paperwork
+
+| | |
+| --- | --- |
+| [ARCHITECTURE.md](./ARCHITECTURE.md) | the specification, the reasoning, and every claim this project got wrong (§16) |
+| [EVIDENCE.md](./EVIDENCE.md) | every claim mapped to the mainnet transaction or test that proves it |
+| [AUDIT.md](./AUDIT.md) | the two audit passes: what was attacked, what was found, what was accepted and why |
+| [DEPLOYMENTS.md](./DEPLOYMENTS.md) | the live record: addresses, settlements, costs, caveats |
+
 ## Check it yourself, in one command
 
 ```sh

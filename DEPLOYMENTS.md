@@ -132,7 +132,7 @@ because a sweep would be a privileged withdrawal and this protocol does not have
 | Two tape-out fees (circuits #1 and #2) | 0.002600 OKB |
 | Gas, everything else | **0.000158 OKB** |
 | **Total for the processor, both circuits and the whole second lifecycle** | **0.019958 OKB ≈ $1.56** |
-| BEM left | 0.0175 |
+| BEM left at that point | 0.0175 (0.0075 after the component mints that followed — see [EVIDENCE.md](./EVIDENCE.md)) |
 | Taker's spend, of a 0.003 float | **0.000004 OKB** |
 
 Setting this up produced the more useful finding, recorded as
@@ -291,6 +291,20 @@ against a monolithic 112, which is why series #2 settles against circuit #2 and 
 **<https://stamp-xlayer.vercel.app>** — `site/index.html`, one static file with no backend. It
 discovers the instruments from the factory, reads them through the deployed lens, and plots each
 payoff curve from the circuit's own answers. Nothing on it requires a wallet or an account.
+
+### One divergence between this repository and the chain, stated
+
+The deployed `StampFactory` predates finding **A-2** in [AUDIT.md](./AUDIT.md): `src/` now wraps
+the container-opener call so a broken opener cannot block series creation, and the live factory
+still calls it plainly. It is **not** being redeployed, and the reason is measurable rather than
+convenient: the live opener `0x536adD8F30f03b69f6fbF29d425A816A0dC50106` is 2,604 bytes, is not an
+ERC-1967 proxy (its implementation slot reads zero) and exposes no `owner()`, so its code is fixed
+and cannot begin reverting. The two live series are unaffected either way — `container` is
+metadata that no settlement or claim path touches.
+
+`./verify.sh` checks the deployed factory's size and its bindings but **not** that its bytecode
+matches `src/`, so nothing automated detects this. Closing that properly needs reproducible
+builds; until then it is written here.
 
 ## Dependencies — live, and re-checked by `./verify.sh` on every run
 
