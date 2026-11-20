@@ -57,6 +57,7 @@ library Instruments {
     error BadSourceCount(uint256 n);
     error BadSource(uint256 index);
     error BadOffset(uint256 index, int32 offset);
+    error OverlappingInstants(uint256 i, uint256 j, uint256 gap, uint32 window);
     error ObservationWidthMismatch(uint256 declared, uint256 nIn);
     error BadOutputWidth(uint256 nOut);
     error BadDenominator();
@@ -208,6 +209,35 @@ library Instruments {
             declared += s.bits;
         }
         if (declared != pin.nIn) revert ObservationWidthMismatch(declared, pin.nIn);
+
+        // 4c. two appointed instants on the SAME source must not be reachable by one reading.
+        //
+        // Each source accepts a round within `window` of its own instant, so if two instants on
+        // the same feed are closer together than `2 * window` there is a round that satisfies
+        // both -- and a settler can answer several points of a declared path with ONE reading.
+        // The readings are all genuine, which is what makes it plausible: `min(path)` simply
+        // collapses to fewer samples than the terms advertise, and a barrier that should have
+        // knocked out may not.
+        //
+        // The drift rule would expose it (a collapsed path is badly placed, so a challenger can
+        // replace it with the honest one), but that makes the distinctness of a path depend on
+        // somebody watching. Here it is structural: a path of n points is n readings or the
+        // instrument does not exist. Verified by
+        // `test_ATTACK_aSingleRoundCannotServeTwoPointsOfAPath`.
+        //
+        // Different feeds at the same instant are untouched -- that is an ordinary spread.
+        for (uint256 i; i < n; ++i) {
+            for (uint256 j = i + 1; j < n; ++j) {
+                if (ins.sources[i].feed != ins.sources[j].feed) continue;
+                if (ins.sources[i].feedId != ins.sources[j].feedId) continue;
+                uint256 gap = ins.sources[i].offset >= ins.sources[j].offset
+                    ? uint256(int256(ins.sources[i].offset) - int256(ins.sources[j].offset))
+                    : uint256(int256(ins.sources[j].offset) - int256(ins.sources[i].offset));
+                if (gap <= 2 * uint256(ins.window)) {
+                    revert OverlappingInstants(i, j, gap, ins.window);
+                }
+            }
+        }
 
         // 5. the output is a numerator this vault can hold
         if (pin.nOut == 0 || pin.nOut > MAX_OUT_BITS) revert BadOutputWidth(pin.nOut);

@@ -382,8 +382,21 @@ contract StampSeries is ReentrancyGuardTransient {
             address author = _authorOrZero();
             if (author == address(0) || author == address(this)) {
                 fee = 0;
-            } else if (fee != 0) {
-                collateral.safeTransfer(author, fee);
+            } else if (fee != 0 && !_tryPay(author, fee)) {
+                // The author could not be paid, so they are not paid, and the deposit proceeds.
+                //
+                // This is not politeness. `authorFeeBps` pays whoever holds the circuit NFT, the
+                // NFT trades on TapeOut's own market, and the holder is therefore an address a
+                // third party chooses. A `safeTransfer` here would let that third party brick
+                // every deposit on every series using the circuit, permanently, by moving the
+                // NFT to an address the collateral refuses to pay -- which needs no hostile
+                // token, only USDC's or USDT's ordinary blocklist. Availability of the vault is
+                // a property of this protocol; the author's revenue is not.
+                //
+                // The fee stays in the vault and backs the depositor's own claims, so the
+                // incidence falls on the author rather than on the person depositing, and
+                // `Minted.fee` reports zero so the skip is observable.
+                fee = 0;
             }
         }
 
@@ -443,6 +456,21 @@ contract StampSeries is ReentrancyGuardTransient {
         PayoffCircuit.Fault wf;
         (weight, wf) = PayoffCircuit.weigh(num, den);
         if (wf != PayoffCircuit.Fault.None) revert CircuitFaulted(uint8(wf));
+    }
+
+    /// @dev Pay the author without letting a failure fail the deposit. Mirrors SafeERC20's
+    ///      success rule -- empty returndata, or a single word equal to one -- but reports
+    ///      instead of reverting, and decodes raw so a dirty bool word cannot panic here.
+    function _tryPay(address author, uint256 fee) private returns (bool) {
+        (bool ok, bytes memory ret) = address(collateral).call(abi.encodeCall(IERC20.transfer, (author, fee)));
+        if (!ok) return false;
+        if (ret.length == 0) return true;
+        if (ret.length < 32) return false;
+        uint256 v;
+        assembly {
+            v := mload(add(ret, 32))
+        }
+        return v == 1;
     }
 
     /// @dev The circuit's current holder, or zero if the processor will not say. Strictly

@@ -29,7 +29,9 @@ import {MockBeacon, MockFeed, MockInterpreter, MockOpener, MockTapeOutFactory, M
 contract DriftTest is Test {
     uint256 constant ONE = PayoffCircuit.ONE;
     uint64 constant OBSERVE_AT = 1_800_000_000;
-    uint32 constant WINDOW = 3600;
+    /// @dev 600s, so the two instants 1,800s apart keep disjoint windows -- registration rule
+    ///      4c refuses anything closer than `2 * window`.
+    uint32 constant WINDOW = 600;
     uint32 constant FALLBACK_DELAY = WINDOW + 2 hours;
     uint24 constant CAP12 = uint24((1 << 12) - 1);
     int32 constant EARLY = -1800; // the first point, half an hour before settlement
@@ -59,11 +61,13 @@ contract DriftTest is Test {
             StampDeploy.deployStamp(ITapeOutFactory(address(tapeOut)), IContainerOpener(address(new MockOpener())));
 
         // one feed, read at two different appointed instants
-        feed.setRound(1, 1_000e8, uint256(uint64(uint256(int256(uint256(OBSERVE_AT)) + EARLY))) + 300); // 300s late
-        feed.setRound(2, 1_000e8, uint256(OBSERVE_AT) - 100); //                                           100s early
-        feed.setRound(3, 1_000e8, uint256(uint64(uint256(int256(uint256(OBSERVE_AT)) + EARLY))) + 50); //   50s late
-        feed.setRound(4, 1_000e8, uint256(OBSERVE_AT) - 900); //                                           900s early
-        feed.setRound(5, 1_000e8, uint256(OBSERVE_AT)); //                                                 exact
+        uint256 early = uint256(uint64(uint256(int256(uint256(OBSERVE_AT)) + EARLY)));
+        feed.setRound(1, 1_000e8, early + 300); //            300s late, for the early instant
+        feed.setRound(2, 1_000e8, uint256(OBSERVE_AT) - 100); // 100s early, for the late instant
+        feed.setRound(3, 1_000e8, early + 50); //              50s late, for the early instant
+        feed.setRound(4, 1_000e8, uint256(OBSERVE_AT) - 500); // 500s early, for the late instant
+        feed.setRound(5, 1_000e8, uint256(OBSERVE_AT)); //     exactly on the late instant
+        feed.setRound(6, 1_000e8, early); //                   exactly on the early instant
 
         series = factory.create(IERC20(address(collateral)), _instrument());
         collateral.mint(maker, 1_000e18);
@@ -135,7 +139,6 @@ contract DriftTest is Test {
 
     /// @notice And the floor is reachable: both readings exactly on their instants.
     function test_theBestAttainableDriftIsZero() public {
-        feed.setRound(6, 1_000e8, uint256(uint64(uint256(int256(uint256(OBSERVE_AT)) + EARLY))));
         vm.warp(OBSERVE_AT + 1);
         series.observe(_p(1, 2));
         series.challenge(_p(6, 5));
@@ -166,23 +169,24 @@ contract DriftTest is Test {
     function test_anEqualMaximumIsRefused() public {
         vm.warp(OBSERVE_AT + 1);
         series.observe(_p(1, 2)); // max 300
-        // round 4 is 900s early for the late point -- worse -- and round 1 unchanged.
+        // round 4 is 500s early for the late point -- worse than 300 -- and round 1 unchanged.
         vm.expectRevert();
         series.challenge(_p(1, 4));
         assertEq(series.observedDrift(), 300);
     }
 
-    /// @notice A reading outside the window around its OWN instant is refused, not accepted
-    ///         because it happens to be near `observeAt`.
-    function test_aReadingNearSettlementIsStillWrongForAnEarlierInstant() public {
+    /// @notice A reading near `observeAt` cannot stand in for an earlier appointed instant. It
+    ///         is refused outright, not merely out-competed -- which is registration rule 4c
+    ///         doing its job, since disjoint windows mean one round serves exactly one point.
+    function test_aReadingNearSettlementCannotStandInForAnEarlierInstant() public {
         vm.warp(OBSERVE_AT + 1);
-        // round 5 sits exactly at observeAt, which is 1,800s from the early point's instant --
-        // inside the 3,600s window, so it is accepted but badly placed.
+        // round 5 sits exactly at observeAt, 1,800s from the early point's instant and far
+        // outside its 600s window. Fault.OutsideWindow == 5.
+        vm.expectRevert(abi.encodeWithSelector(StampSeries.ObservationFaulted.selector, uint256(0), uint8(5)));
         series.observe(_p(5, 5));
-        assertEq(series.observedDrift(), 1800, "accepted, and recorded as badly placed");
 
-        // and the properly-placed path beats it
-        series.challenge(_p(3, 5));
+        // the properly-placed path settles
+        series.observe(_p(3, 5));
         assertEq(series.observedDrift(), 50);
     }
 

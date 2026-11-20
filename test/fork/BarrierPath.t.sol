@@ -56,6 +56,7 @@ contract BarrierPathTest is Test {
     uint8 constant BITS = 17; // dollars; 131,071 is the cap, and BTC fits
     uint24 constant CAP = uint24((1 << BITS) - 1);
     uint32 constant POINTS = 4;
+    uint32 constant WINDOW = 300;
     uint256 constant STRIKE = 50_000;
     uint256 constant B_ALIVE = 45_000; // below every reading, so the floor survives
     uint256 constant B_KO = 62_700; // above the lowest reading, so it is knocked out
@@ -75,15 +76,28 @@ contract BarrierPathTest is Test {
     function setUp() public {
         vm.createSelectFork("xlayer");
 
-        // Four consecutive real rounds, oldest first. The path they describe is what settles.
+        // Four real rounds, oldest first, chosen so that consecutive appointed instants are
+        // more than `2 * WINDOW` apart. Registration rule 4c requires that: closer together,
+        // one reading would satisfy two points and the path would lose a sample
+        // (`test_ATTACK_aSingleRoundCannotServeTwoPointsOfAPath`). Real feed rounds are
+        // irregularly spaced -- the gaps here run from minutes to hours -- so the path is
+        // selected by walking backwards and keeping only rounds that clear the spacing.
         (uint80 latest,,,,) = BTC_USD.latestRoundData();
+        uint256 found;
+        uint64 lastKept;
+        for (uint80 back; back < 60 && found < 4; ++back) {
+            (, int256 answer,, uint256 updatedAt,) = BTC_USD.getRoundData(latest - back);
+            if (updatedAt == 0 || answer <= 0) continue;
+            if (found != 0 && lastKept - uint64(updatedAt) <= 2 * uint64(WINDOW) + 1) continue;
+            // fill newest-first, then reverse
+            rounds[3 - found] = latest - back;
+            times[3 - found] = uint64(updatedAt);
+            prices[3 - found] = uint256(answer) / 1e8;
+            lastKept = uint64(updatedAt);
+            ++found;
+        }
+        require(found == 4, "not enough well-spaced rounds on the feed");
         for (uint256 i; i < 4; ++i) {
-            uint80 id = latest - uint80(3 - i);
-            (, int256 answer,, uint256 updatedAt,) = BTC_USD.getRoundData(id);
-            require(updatedAt != 0, "a round in the path does not exist");
-            rounds[i] = id;
-            times[i] = uint64(updatedAt);
-            prices[i] = uint256(answer) / 1e8; // whole dollars; expo 0 against an 8-decimal feed
             emit log_named_uint(string.concat("path[", vm.toString(i), "] $"), prices[i]);
         }
         require(times[0] < times[3], "the path must run forwards");
@@ -146,8 +160,8 @@ contract BarrierPathTest is Test {
                 denomConst: 0,
                 denomSource: uint8(POINTS - 1), // the settlement reading is the denominator
                 observeAt: observeAt,
-                window: 3600,
-                fallbackDelay: 3600 + 2 hours,
+                window: WINDOW,
+                fallbackDelay: WINDOW + 2 hours,
                 fallbackW: ONE,
                 authorFeeBps: 0
             })
@@ -247,6 +261,73 @@ contract BarrierPathTest is Test {
         }
     }
 
+    /// @notice ATTACK, now refused structurally. A reading inside two appointed instants would
+    ///         let a settler answer several points of a declared path with ONE round: every
+    ///         reading genuine, `min(path)` collapsed to fewer samples than the terms advertise,
+    ///         and a barrier that should have knocked out quietly not knocking out.
+    ///
+    /// The drift rule would expose it -- a collapsed path is badly placed, so a challenger could
+    /// replace it -- but that makes the distinctness of a path depend on somebody watching.
+    /// Registration rule 4c makes it structural instead: instants on one feed must be more than
+    /// `2 * window` apart, so no round can serve two, and a path of n points is n readings or
+    /// the instrument cannot be created at all.
+    function test_ATTACK_aSingleRoundCannotServeTwoPointsOfAPath() public {
+        // 1. the schedule this series actually has keeps every window disjoint
+        for (uint256 i; i < 4; ++i) {
+            for (uint256 j = i + 1; j < 4; ++j) {
+                uint256 gap = uint256(int256(sourcesOf()[j].offset) - int256(sourcesOf()[i].offset));
+                assertGt(gap, 2 * uint256(WINDOW), "rule 4c holds for the live schedule");
+            }
+        }
+
+        // 2. so a duplicated reading is refused at settlement, not merely out-competed
+        StampSeries s = _series(_tapeout("tools/barrier_ko_vectors.json"));
+        _fund(s);
+        vm.warp(observeAt + 1);
+
+        bytes[] memory collapsed = new bytes[](4);
+        collapsed[0] = abi.encode(uint256(rounds[0]));
+        collapsed[1] = abi.encode(uint256(rounds[1]));
+        collapsed[2] = abi.encode(uint256(rounds[1])); // round 1 offered for point 2 as well
+        collapsed[3] = abi.encode(uint256(rounds[3]));
+        vm.expectRevert(abi.encodeWithSelector(StampSeries.ObservationFaulted.selector, uint256(2), uint8(5)));
+        s.observe(collapsed);
+    }
+
+    /// @notice An instrument whose appointed instants overlap cannot be registered at all, so
+    ///         the author finds out rather than a holder. Exactly `2 * window` apart is still
+    ///         refused: a round at the midpoint would sit on both boundaries.
+    function test_registrationRefusesOverlappingInstants() public {
+        uint256 cid = _tapeout("tools/barrier_alive_vectors.json");
+        Source[] memory tight = _sources();
+        tight[1].offset = tight[0].offset + int32(uint32(2 * WINDOW)); // exactly at the bound
+        uint256 gap = uint256(int256(tight[1].offset) - int256(tight[0].offset));
+        vm.expectRevert(
+            abi.encodeWithSignature(
+                "OverlappingInstants(uint256,uint256,uint256,uint32)", uint256(0), uint256(1), gap, WINDOW
+            )
+        );
+        factory.create(IERC20(WBTC), _instrumentWith(cid, tight));
+
+        // one second clear of the bound is accepted
+        tight[1].offset += 1;
+        factory.create(IERC20(WBTC), _instrumentWith(cid, tight));
+    }
+
+    /// @notice Two DIFFERENT feeds may share an instant -- that is an ordinary spread, not a
+    ///         collapsed path, because one reading cannot answer for two feeds.
+    function test_differentFeedsMayShareAnInstant() public {
+        uint256 cid = _tapeout("tools/barrier_alive_vectors.json");
+        Source[] memory src = _sources();
+        src[1].feed = address(new SecondFeed());
+        src[1].offset = src[0].offset; // the same moment, a different feed
+        factory.create(IERC20(WBTC), _instrumentWith(cid, src));
+    }
+
+    function sourcesOf() internal view returns (Source[] memory) {
+        return _sources();
+    }
+
     // ================================================================== the rules that make it safe
 
     /// @notice A schedule reaching before the instrument existed is refused. Without this an
@@ -312,7 +393,10 @@ contract BarrierPathTest is Test {
         // Appoint the oldest point slightly off its round, so a drift exists to improve on.
         uint256 cid = _tapeout("tools/barrier_alive_vectors.json");
         Source[] memory src = _sources();
-        src[0].offset += 120; // its appointed instant is now 120s after its round
+        // Shift the oldest instant 120s EARLIER, so its own round is 120s late relative to it.
+        // Earlier rather than later, because moving it towards its neighbour would breach the
+        // disjointness rule 4c requires.
+        src[0].offset -= 120;
         StampSeries s = factory.create(IERC20(WBTC), _instrumentWith(cid, src));
         vm.prank(maker);
         IERC20(WBTC).approve(address(s), type(uint256).max);
@@ -333,6 +417,7 @@ contract BarrierPathTest is Test {
         uint64 appointed = uint64(uint256(int256(uint256(observeAt)) + src[0].offset));
         uint64 dOld = appointed > times[0] ? appointed - times[0] : times[0] - appointed;
         uint64 dNew = appointed > uint64(t2) ? appointed - uint64(t2) : uint64(t2) - appointed;
+        emit log_named_uint("appointed instant drift of the recorded path", dOld);
         if (a2 > 0 && t2 != 0 && dNew < dOld) {
             bytes[] memory better = _proofs();
             better[0] = abi.encode(uint256(rounds[0] + 1));
@@ -369,11 +454,23 @@ contract BarrierPathTest is Test {
             denomConst: 0,
             denomSource: uint8(POINTS - 1),
             observeAt: observeAt,
-            window: 3600,
-            fallbackDelay: 3600 + 2 hours,
+            window: WINDOW,
+            fallbackDelay: WINDOW + 2 hours,
             fallbackW: ONE,
             authorFeeBps: 0
         });
+    }
+}
+
+/// @dev A second AggregatorV3, so a spread can be registered without two Chainlink feeds --
+///      X Layer has only one usable push feed today (see the note at the top of this file).
+contract SecondFeed {
+    function decimals() external pure returns (uint8) {
+        return 8;
+    }
+
+    function getRoundData(uint80 id) external view returns (uint80, int256, uint256, uint256, uint80) {
+        return (id, 60_000e8, block.timestamp, block.timestamp, id);
     }
 }
 

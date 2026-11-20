@@ -2659,6 +2659,8 @@ test, the test is missing, not the invariant.
 | # | Invariant | Enforced by |
 | --- | --- | --- |
 | **I-1** | `senior.totalSupply() == junior.totalSupply() == collateral.balanceOf(series)` **until the first claim** | `mint` mints the measured delta; `redeem` burns both legs equally. The qualifier is load-bearing: after a senior claim at `w = 0.88` the senior supply falls by `x` while the balance falls by only `0.88x`, so the junior supply legitimately exceeds the balance. The statement true in every state is I-18, not this one. |
+| **I-19** | A deposit never fails because of the author | [§16.25](#1625-the-author-fee-could-brick-every-deposit-on-a-series-a-live-dos-found-by-audit); `_tryPay` reports instead of reverting |
+| **I-20** | A path of *n* points is *n* distinct readings | registration rule 4c; [§16.26](#1626-a-declared-path-could-be-answered-with-one-reading-found-by-audit-fixed-structurally) |
 | **I-2** | `senior + junior` paid for the same `amount` is never more than `amount`, and never less than `amount − 1` | [§8.2](#82-the-solvency-proof); both legs floor independently, because they are burned separately ([§8.3](#83-rounding-has-exactly-one-safe-direction)) |
 | **I-3** | `w <= ONE` always | `min(num, den)` before the division |
 | **I-4** | `redeem` is callable in every phase, forever | no phase check in `redeem`, no pause, no owner |
@@ -3234,6 +3236,71 @@ from each reading to the instant *it* was appointed to, maximised over the path,
 a challenge required to strictly reduce that maximum. Fixing a documentation error
 is how the bug got in, which is an argument for testing the fix and not only the
 claim.
+
+### 16.25 The author fee could brick every deposit on a series. **A live DoS, found by audit.**
+
+`_pullAndMint` paid `authorFeeBps` to the circuit's owner with `safeTransfer`, so a
+failed fee transfer reverted the whole deposit.
+
+`authorFeeBps` pays **whoever holds the circuit NFT**, read at deposit time, and that
+NFT trades on TapeOut's own market. So the fee recipient is an address a **third
+party chooses**. Buy the circuit, move it to an address the collateral will not pay,
+and `mint` and `open` revert forever on every series using that circuit. It needs no
+hostile token either — USDC's and USDT's ordinary blocklists do it, and so does an
+issuer freezing the holder for unrelated reasons.
+
+Nothing was stealable and nothing was trapped: `redeem`, `claimSenior` and
+`claimJunior` never touch the author, so existing positions stay whole. But the
+primary path dies permanently, which for a protocol with no owner and no upgrade is
+as close to fatal as an availability bug gets.
+
+**The fix.** The fee is now best-effort: `_tryPay` mirrors SafeERC20's success rule
+but reports instead of reverting, and a failure sets `fee = 0` so the deposit
+proceeds. The skipped fee stays in the vault backing the depositor's own claims, so
+the incidence falls on the author rather than on the person depositing, and
+`Minted.fee` reports zero so the skip is observable. Availability of the vault is a
+property of this protocol; the author's revenue is not.
+
+**How it was caught.** By asking who chooses each address the contract sends money
+to. The author is the only recipient this contract does not transact with at the
+request of the recipient — and it was the only one reached with a reverting call.
+`test/unit/AuthorFee.t.sol`, four cases, including the blocklist shape that needs no
+attacker at all.
+
+### 16.26 A declared path could be answered with one reading. **Found by audit, fixed structurally.**
+
+Each source accepts a round within `window` of its own appointed instant. Nothing
+required those windows to be **disjoint** — so when two instants on the same feed
+sat closer together than `2 × window`, one round satisfied both, and a settler could
+answer several points of a declared path with a **single reading**.
+
+Every reading is genuine, which is what makes it plausible. What collapses is the
+sample count: `min(path)` over four points answered by two readings is a different
+and more favourable function than the terms advertise, and a barrier that should
+have knocked out quietly does not. Measured on the live feed, two of the four points
+in the reference instrument were 2,612 seconds apart against a 3,600-second window —
+comfortably exploitable.
+
+The drift rule would have exposed it: a collapsed path is badly placed, so a
+challenger could replace it with the honest one. But that makes the **distinctness
+of a path** depend on somebody watching, and a path that is only honest when
+observed is not what [§6.6](#66-a-barrier-needs-no-latch-it-needs-a-declared-schedule)
+claims.
+
+**The fix.** Registration rule 4c: for two sources reading the same feed, the
+appointed instants must be **more than `2 × window` apart**. No round can then serve
+two points, so a path of *n* points is *n* readings or the instrument cannot be
+created. Different feeds at one instant are untouched, because that is an ordinary
+spread and one reading cannot answer for two feeds.
+
+The cost is a real constraint on instrument design, and it should be stated plainly:
+a four-point path with a one-hour window now needs its observations more than two
+hours apart. The reference barrier uses a **300-second** window instead, and selects
+rounds from the feed that clear the spacing.
+
+**How it was caught.** By writing the attack as a test rather than reasoning that
+the challenge game would cover it. It very nearly does, which is exactly why it
+needed to be written down and run.
 
 ### 16.1 "`circuitInfo`'s fourth field is an *element* count, not a gate count." **Wrong.**
 
