@@ -3053,6 +3053,7 @@ In order. Decided now, while it is cheap, rather than at midnight on 4 December:
 | 11b | **No component is taped out on mainnet**, so no instrument references one in production. | The library's economics only accrue to a real author once the components exist on chain. | **OPEN.** Proven end to end on a fork; it needs the mainnet session and about 385 extra transistors (≈0.004 OKB) to tape `cmp24` and `mux24` out for real. Given [§16.22](#1622-a-component-library-is-a-pure-win-wrong-it-is-a-trade-and-for-the-collar-a-bad-one), the reference collar should stay **monolithic**, and the components exist for the two-observation instruments. |
 | 12 | **Latched (sequential) circuits are refused at registration.** | It used to read as four missing instruments. It is not. | **CLOSED as a gap, and kept as a boundary.** The four path-dependent rows of [§6.4](#64-the-instruments-this-makes-possible-without-touching-the-vault) — barrier, Asian, autocallable, range accrual — are **`nLatch = 0`** over a declared schedule, and the barrier is **built and settled on a real four-point BTC path** ([§6.6](#66-a-barrier-needs-no-latch-it-needs-a-declared-schedule)). A latch buys only *unbounded* history, which requires something watching the price, which is the keeper [§4.5](#45-why-there-is-no-keeper) exists to refuse. So the gate stays as a design boundary rather than a size accident ([§16.24](#1624-the-barrier-needs-nlatch--1-wrong-and-it-was-hiding-a-worse-problem)). |
 | 14 | **`StampSeries` has 153 bytes of growth left** before `SeriesDeployer`, which embeds its creation code, exceeds EIP-170. | Any future change to the vault -- including a bug fix -- could make it undeployable, and a passing test suite would not say so. | **OPEN, and watched.** `./verify.sh` prints the margin on every run, and `make sizes` fails the build if it goes negative. The structural fix is to move the creation code into a data-only contract read with `EXTCODECOPY`, which would raise the margin to about 4.4 KB; it is deliberately **not** done here, because it changes the path that deploys every contract holding money and nothing currently needs the room ([§3.17](#317-what-sequential-support-costs-measured-not-estimated)). It is the first thing to do if the vault must grow. |
+| 15 | **A tight observation window is a bet that the feed publishes in a particular hour**, and on X Layer's BTC/USD that bet loses often. | It sets how tight an instrument's schedule can be, and it is what makes a four-point barrier hard to settle in practice ([§16.29](#1629-every-fork-test-chose-an-observation-schedule-mainnet-cannot-choose)). | **OPEN, and inherent to a push feed.** Measured gaps between rounds run from minutes to three hours. An author chooses between tight instants and settleability; a series that cannot be observed takes its declared fallback rather than mis-settling. The real fix is [item 1](#14-open-items-and-known-limits): with Data Streams the settler fetches a report for the instant they want instead of hoping a round exists near it. |
 | 13 | The **challenge window is 1 hour** and the number is a judgement call. | Too short invites a badly-timed report; too long delays claims. | **ASSUMPTION.** One hour is ~3,600 X Layer blocks and comfortably longer than any observed reorg. Revisit with data. |
 
 ---
@@ -3419,6 +3420,50 @@ where the naive form overflows.
 **How it was caught.** By grepping for every arithmetic expression in the read-only
 contract and comparing it, line by line, against the write path it claims to mirror.
 "Mirrors X" is a claim, and a claim gets checked.
+
+### 16.29 Every fork test chose an observation schedule mainnet cannot choose.
+
+The reference collar in [§3.16](#316-the-full-trade-rehearsed-on-real-wbtc-and-the-real-feed)
+settles with `window = 3600` and `observeAt = roundTime + 60`. That works on a fork
+and it cannot work on mainnet, and the reason is a line in every one of those tests:
+
+```solidity
+vm.warp(roundTime - 1 hours);          // put the clock next to a known round
+observeAt = roundTime + 60;            // then appoint an instant beside it
+```
+
+A fork can place the appointed instant next to a round because it knows where the
+rounds are and can move the clock. **On mainnet the clock moves by itself and the
+next round has not happened yet.** The live session set `observeAt` fifteen minutes
+out, and when settlement opened the newest round on the feed was **73 minutes old**
+— outside a one-hour window, so `observe` reverted with `OutsideWindow`. The
+instrument had to be created with `window = 1 days`, the protocol maximum, before it
+could settle at all.
+
+Nothing is broken: a two-sided declared tolerance is the design
+([§5.7](#57-observation--the-settler-names-it-this-library-checks-it)), `observedDrift`
+reported the 4,399-second gap honestly, and the fallback was always there. What was
+wrong is the impression the fork suite gave about how **tight** a window can be in
+practice. BTC/USD on X Layer publishes irregularly — the gaps measured here run from
+minutes to three hours — so a one-hour window is a bet that a round lands in a
+particular hour, and that bet loses often.
+
+**The consequence for the barrier is sharper and is stated here rather than
+discovered later.** Registration rule 4c requires a path's instants to be more than
+`2 × window` apart, which pushes an author towards a *small* window — the reference
+barrier uses 300 seconds. But each of those four instants then needs a round within
+300 seconds of it, and on a feed with three-hour gaps most four-point schedules will
+have at least one instant with no round near it. Such a series does not mis-settle;
+it takes its declared fallback. But a barrier that usually falls back is not a
+barrier, so a real one on this feed needs its instants hours apart and its window
+wide, and the author is choosing between **tight instants** and **settleability**.
+That trade is inherent to a push feed that publishes when it feels like it, and it is
+the strongest practical argument for the Data Streams path in
+[§14 item 1](#14-open-items-and-known-limits), where the settler fetches a report for
+an instant of their choosing instead of hoping one exists.
+
+**How it was caught.** By running it on mainnet. Nothing else would have: the fork
+tests all passed, and they passed because they chose the one schedule that works.
 
 ### 16.1 "`circuitInfo`'s fourth field is an *element* count, not a gate count." **Wrong.**
 
