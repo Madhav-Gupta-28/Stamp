@@ -32,6 +32,7 @@ people who disagree about a price, and a chip that settles between them.
 | **`StampFactory`** | [`0x162942242A8DFED144fD7a756AA8c6c6849f999C`](https://www.okx.com/web3/explorer/xlayer/address/0x162942242A8DFED144fD7a756AA8c6c6849f999C) |
 | `SeriesDeployer` | [`0x58a446b2D88eD67ac4151C50756E80E64D5D8fE4`](https://www.okx.com/web3/explorer/xlayer/address/0x58a446b2D88eD67ac4151C50756E80E64D5D8fE4) |
 | **Series #1** | [`0x752706fF54C93C2Bd699578b31D58c459138a903`](https://www.okx.com/web3/explorer/xlayer/address/0x752706fF54C93C2Bd699578b31D58c459138a903) |
+| `StampLens` (read it with no wallet) | [`0xeC6dD80879aC41aDbC2e3c9d7a6f5DE4Fa669De7`](https://www.okx.com/web3/explorer/xlayer/address/0xeC6dD80879aC41aDbC2e3c9d7a6f5DE4Fa669De7) |
 
 One complete lifecycle has run on it: a series created, a **two-party trade** between two
 distinct wallets, a settlement against the **live Chainlink BTC/USD round**, and both legs
@@ -46,6 +47,12 @@ because the pin and the conservation envelope make reviewing it unnecessary. Tha
 [§4.2](./ARCHITECTURE.md#42-the-separation-that-makes-an-open-instrument-set-safe), and settling
 against a stranger's silicon demonstrates a permissionless instrument set better than settling
 against our own would.
+
+`StampLens` is deployed too, so the whole instrument is readable from the chain with **no
+account at all** — terms, health, the circuit's pinout, and the payoff curve with each point
+evaluated by TapeOut's own interpreter. The curve on series #1 comes back **jagged**, and that is
+the honest result: circuit 16 is a logic circuit, not a financial payoff, so it has no business
+looking like a collar. A lens that smoothed it into something plausible would be lying.
 
 **The whole thing cost about three cents** (~23.7 M gas at 0.02 gwei). Two caveats are stated
 plainly in [DEPLOYMENTS.md](./DEPLOYMENTS.md): the collateral is an openly-mintable stand-in,
@@ -64,7 +71,7 @@ It re-checks the **live deployment** too: that the factory and deployer are boun
 and to the real TapeOut factory, that a series is registered, and that series #1 still pins an
 ownerless interpreter and an intact circuit.
 
-**44 checks, and it passes** (47 with `--full`). It exits non-zero on any divergence, so the claims in
+**54 checks, and it passes** (57 with `--full`). It exits non-zero on any divergence, so the claims in
 the specification are assertions rather than prose: that the contracts fit the EVM,
 that the suite passes, that every circuit computes what it claims on **every one of
 its 16,777,216 inputs**, that the committed netlists are still the bytes the

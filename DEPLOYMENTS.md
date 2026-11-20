@@ -17,7 +17,10 @@ below. `./verify.sh` re-checks every dependency against the chain on every run.
 | --- | --- | --- |
 | **`StampFactory`** | **`0x162942242A8DFED144fD7a756AA8c6c6849f999C`** | 20 Nov 2026 |
 | `SeriesDeployer` | `0x58a446b2D88eD67ac4151C50756E80E64D5D8fE4` | 20 Nov 2026 |
-| `StampLens` | — | not yet |
+| **`StampLens`** | **`0xeC6dD80879aC41aDbC2e3c9d7a6f5DE4Fa669De7`** | 20 Nov 2026 |
+| `CircuitPin` (library) | `0x062e3353Dc346d4E9E8218747212166f6F5D1DA9` | 20 Nov 2026 |
+| `Observation` (library) | `0x0C100601F9fDD570bdc8e3206F3BaB5279453db2` | 20 Nov 2026 |
+| `PayoffCircuit` (library) | `0xC16dbB9a2a95D46555266e84ac6AC6eAa33449da` | 20 Nov 2026 |
 
 The factory and the deployer are bound to each other and to the real TapeOut factory
 (`factory.tapeOut()` = `0x1f09…0761`); `deployer.creator()` is the deploying wallet and `bind` is
@@ -60,6 +63,39 @@ Settling against a stranger's silicon demonstrates a permissionless instrument s
 settling against our own would. 18 bits is exactly enough to carry a BTC price in whole dollars
 without the clamp engaging, so the weight moves with the real price through a function neither
 side of the trade controls.
+
+### Reading it as a stranger, with no wallet
+
+`StampLens` is deployed, so the whole instrument can be read from the chain by anyone with an
+RPC endpoint and no account at all. Against series #1, live:
+
+```
+terms()    collateral sCOLL (6 dec) | processor 0xB04E…93FF | circuit 16
+           denomKind Constant, denomConst 511 | window 86,400 | authorFeeBps 0
+health()   interpreterFrozen true | pinIntact true | phase Settled
+           settledByFallback false | w 0.001956947162426614 | solvent TRUE
+circuit()  nIn 18 | nOut 9 | nLatch 0 | nGates 590 | netlist 4,130 bytes
+           implementation 0x977f2178… — the frozen interpreter
+```
+
+And the payoff curve, each point evaluated by **TapeOut's own interpreter** rather than modelled:
+
+| BTC | `w` |
+| --- | --- |
+| $50,000 | 0.1252 |
+| $54,000 | 0.0020 |
+| $58,000 | 0.0020 |
+| $62,000 | **0.5010** |
+| $66,000 | 0.0020 |
+| $70,000 | 0.0020 |
+| $74,000 | 0.0020 |
+
+No faults at any point. **The curve is jagged, and that is the honest result** — circuit 16 is a
+logic circuit, not a financial payoff, so it has no business looking like a collar. The lens
+reports the function that will actually settle, however strange, which is exactly the property
+[§5.9](./ARCHITECTURE.md#59-stamplens--the-payoff-curve-is-the-circuit-not-a-model) claims: it is
+the circuit, not a model of it. A lens that smoothed this into something plausible would be
+lying.
 
 ### What it settled at
 

@@ -2898,7 +2898,7 @@ manager, a named test fails and this document is wrong.
 ### 12.4 The reproduction script is part of the deliverable
 
 `./verify.sh` re-checks every claim this project makes and exits non-zero on any
-divergence. **44 checks, and it passes** — 47 with `--full`.
+divergence. **54 checks, and it passes** — 57 with `--full`, and ten of them re-check the live mainnet deployment.
 
 ```
 $ ./verify.sh
@@ -2935,11 +2935,11 @@ CHAIN -- every fact section 3 and section 17 assert about X Layer
   [ok] the BTC/USD feed still describes itself as BTC / USD, with 8 decimals
   [ok] a nonexistent Chainlink round answers with a zero price and does not revert
 
-[ok] 44 checks, none failed.
+[ok] 54 checks, none failed.
 ```
 
 Three modes. `--offline` drops the RPC and runs the local proofs alone.
-`--full` adds the two expensive scans and takes **47 checks** to zero failures:
+`--full` adds the two expensive scans and takes **57 checks** to zero failures:
 
 ```
 $ ./verify.sh --full
@@ -2953,7 +2953,7 @@ CHAIN (full) -- the exhaustive scans
        eval matches reference: 280/280
        step matches reference: 16/16
 
-[ok] 47 checks, none failed.
+[ok] 57 checks, none failed.
 ```
 
 Those two take about eight minutes and are the ones a public RPC will rate-limit,

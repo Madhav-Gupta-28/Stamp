@@ -216,6 +216,7 @@ bold "LIVE -- the Stamp deployed on X Layer mainnet, and the series running on i
 FACTORY=0x162942242A8DFED144fD7a756AA8c6c6849f999C
 SDEPLOYER=0x58a446b2D88eD67ac4151C50756E80E64D5D8fE4
 SERIES=0x752706fF54C93C2Bd699578b31D58c459138a903
+LENS=0xeC6dD80879aC41aDbC2e3c9d7a6f5DE4Fa669De7
 
 fsize=$(cast codesize $FACTORY --rpc-url "$RPC" 2>/dev/null)
 if [ "${fsize:-0}" -gt 0 ] 2>/dev/null; then
@@ -244,6 +245,21 @@ assert "series 1 still pins an ownerless interpreter" "true" "$(call $SERIES 'in
 assert "series 1's circuit pin is still intact" "true" "$(call $SERIES 'pinIntact()(bool)')"
 assert "series 1 settles against a processor we do not control" \
   "0xB04EB79D1A5EECaabAAfF7B77d7c27578EE693FF" "$(call $SERIES 'processor()(address)')"
+
+# The lens is the "no wallet needed" claim, so it is checked by actually using it.
+lsize=$(cast codesize $LENS --rpc-url "$RPC" 2>/dev/null)
+if [ "${lsize:-0}" -gt 0 ] 2>/dev/null; then
+  ok "the lens is live at $LENS ($lsize bytes)"
+else
+  bad "no code at the lens address"
+fi
+curve=$(cast call $LENS "payoffCurve(address,uint256,uint256,uint256)(uint256[],uint256[],uint8[])" \
+  $SERIES 50000 74000 7 --rpc-url "$RPC" 2>/dev/null | tail -1)
+if [ "$curve" = "[0, 0, 0, 0, 0, 0, 0]" ]; then
+  ok "the lens evaluates series 1's payoff curve with no faults at any point"
+else
+  bad "the payoff curve reported faults: ${curve:-unreadable}"
+fi
 
 # =============================================================================== full
 
