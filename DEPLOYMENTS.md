@@ -2,11 +2,10 @@
 
 Every address Stamp has on chain, and the transaction that put it there.
 
-**Nothing is deployed yet.** This file is the record the mainnet session fills, and it is
-committed empty-but-structured on purpose: a deployment log written afterwards is a deployment
-log written from memory. The dependencies below are already live and already verified — the
-things this project does not deploy but does depend on — and `./verify.sh` re-checks every one of
-them against the chain on every run.
+**The Stamp is live on X Layer mainnet**, deployed 20 November 2026, and one complete lifecycle
+has been executed on it: a series created, a two-party trade, a settlement against the live
+Chainlink feed through TapeOut's own interpreter, and both legs claimed. Addresses and costs
+below. `./verify.sh` re-checks every dependency against the chain on every run.
 
 ---
 
@@ -14,14 +13,17 @@ them against the chain on every run.
 
 ### Stamp
 
-| What | Address | Transaction | Deployed |
-| --- | --- | --- | --- |
-| `SeriesDeployer` | — | — | — |
-| `StampFactory` | — | — | — |
-| `StampLens` | — | — | — |
-| `Observation` (library) | — | — | — |
-| `CircuitPin` (library) | — | — | — |
-| `PayoffCircuit` (library) | — | — | — |
+| What | Address | Deployed |
+| --- | --- | --- |
+| **`StampFactory`** | **`0x162942242A8DFED144fD7a756AA8c6c6849f999C`** | 20 Nov 2026 |
+| `SeriesDeployer` | `0x58a446b2D88eD67ac4151C50756E80E64D5D8fE4` | 20 Nov 2026 |
+| `StampLens` | — | not yet |
+
+The factory and the deployer are bound to each other and to the real TapeOut factory
+(`factory.tapeOut()` = `0x1f09…0761`); `deployer.creator()` is the deploying wallet and `bind` is
+spent, so no second factory can ever be attached. **Cost: 12,691,419 gas = 0.000193 OKB ($0.017).**
+The three deployed libraries (`Observation`, `CircuitPin`, `PayoffCircuit`) were created in the
+same script run and are linked into the factory's bytecode by address.
 
 ### The processor and its circuits
 
@@ -39,9 +41,38 @@ implementation.
 
 ### Series
 
-| Series | Collateral | Payoff | Observation | `observeAt` | Address |
-| --- | --- | --- | --- | --- | --- |
-| — | — | — | — | — | — |
+| What | Address |
+| --- | --- |
+| **Series #1** | **`0x752706fF54C93C2Bd699578b31D58c459138a903`** |
+| Floor claim (`sCOLL` senior) | `0xa043d6B1e9Eee24442Ac82065d287330dEcc4402` |
+| Upside claim (`sCOLL` junior) | `0x4E333846a16b98cCd7926bdF81ccDA66Cc2C0511` |
+| Stand-in collateral `sCOLL` (6 dec) | `0x9eF22a0cFfBB29766a5AC634B724916afa10eea3` |
+| Stand-in quote `sQUOTE` (6 dec) | `0x2a3074dB80DC6e6B68Ff88EF0E56833Bcea52121` |
+| Maker | `0x3Db269371064CE030856778340E2053a2d77e5fa` |
+| Taker | `0xb5d5bB577EEB7F2Ada9dA72ddf8b6D313934B919` |
+
+**The payoff is Cerebr's circuit 16** — `0xB04EB79D1A5EECaabAAfF7B77d7c27578EE693FF`, 18 inputs,
+9 outputs, no latches. **We did not write it, cannot change it, and have never reviewed it.** The
+vault accepted it anyway, which is the point: the pin and the conservation envelope make
+reviewing it unnecessary, and that is the claim
+[§4.2](./ARCHITECTURE.md#42-the-separation-that-makes-an-open-instrument-set-safe) makes.
+Settling against a stranger's silicon demonstrates a permissionless instrument set better than
+settling against our own would. 18 bits is exactly enough to carry a BTC price in whole dollars
+without the clamp engaging, so the weight moves with the real price through a function neither
+side of the trade controls.
+
+**Two honest caveats, both forced by X Layer's liquidity rather than by the design:**
+
+*The collateral is a stand-in.* WBTC has about **0.002** of liquidity across every Uniswap v4
+pool on X Layer — roughly **$126** — the same problem as NVDAx's 0.311. A real position in it
+would move the market. `sCOLL` and `sQUOTE` are openly mintable and labelled as stand-ins.
+
+*The processor is not ours.* Creating one costs **0.10 BEM**, and BEM recorded **zero transfers
+on X Layer in 22,000 blocks** (about twelve hours) while its only venue is a Uniswap v4 pool
+sitting at a price boundary. It trades properly on BNB Chain — $11.77 against $155,000 of
+PancakeSwap liquidity — so the fix is to buy there and bridge the LayerZero OFT, not to swap on
+X Layer. Cerebr's own transistors cannot substitute: minting them reverts with `"supply cap"`,
+for anyone, at any price.
 
 ---
 
