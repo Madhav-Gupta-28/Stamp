@@ -1263,6 +1263,49 @@ drift comparison that per-source instants required is cheaper code than the two
 distance calls it replaced.
 
 ---
+### 3.18 What X Layer will actually sell you, measured on 20 November
+
+The mainnet session was planned around a cost estimate and ran into a liquidity
+problem instead. Three measurements, all taken before anything was broadcast, and
+all of which changed the plan:
+
+| Asset | Liquidity on X Layer | Consequence |
+| --- | --- | --- |
+| **BEM** (buys a processor) | **zero transfers in 22,000 blocks** (~12 h); its only venue is a Uniswap v4 pool sitting at a price boundary | a processor cannot be bought here |
+| **WBTC** (the collateral the collar wants) | **0.002 WBTC** across every v4 pool — about **$126** | a real position would move the market |
+| USDC | 11,367 in the v4 PoolManager | fine |
+| OKB (native) | 549 in the v4 PoolManager | fine |
+
+**BEM.** Creating a processor costs **0.10 BEM**, and BEM is listed on X Layer but
+not traded on it: 6,534 BEM — 42% of a 15,669 total supply — sits in the Uniswap v4
+PoolManager, and a scan of the last 22,000 blocks found **not one transfer**. The
+pool key that matches reads back at the maximum sqrt price, which is what a
+one-sided pool looks like. It trades properly on **BNB Chain** — $11.77 against
+$155,000 of PancakeSwap liquidity and comparable daily volume — so the route is to
+buy there and bridge the LayerZero OFT, not to swap here.
+
+**And Cerebr's transistors cannot substitute.** The obvious way to skip the 0.10 BEM
+is to tape out onto a processor that already exists. `tapeout` turns out to be
+**open to strangers** — a tape-out from an unrelated address gets as far as the
+transistor burn — but minting that processor's transistors reverts with
+`"supply cap"`, for anyone, at any price. Its supply is exhausted and the cap is
+immutable, so the only way to own transistors is to create a processor with a cap of
+one's own.
+
+**WBTC.** The reference collar wants a BTC-like collateral, and X Layer has $126 of
+it. This is the same shape as the NVDAx finding in
+[§14 item 3](#14-open-items-and-known-limits) — 0.311 tokens across every pool —
+and it generalises: **X Layer today is liquid in OKB and stablecoins and in almost
+nothing else.** A design that needs a specific asset to be purchasable on this chain
+does not work here. The one that does is cash settlement: hold a stablecoin, name
+any feed, and let the circuit do the rest, which is what
+[§6.2](#62-why-a-declared-denominator-rather-than-the-circuit-returning-a-ratio)
+already permits and what the live series does.
+
+The measurements are in `test/fork/MainnetCost.t.sol` and
+`test/fork/CheapCircuit.t.sol`, and the consequences are recorded against the live
+deployment in `DEPLOYMENTS.md` rather than smoothed over.
+
 
 ## 4. System architecture
 
@@ -2863,7 +2906,7 @@ LOCAL -- what this repository proves about itself
   [ok] forge build is clean, with no warnings
   [ok] every contract is inside EIP-170 (24,576) and EIP-3860 (49,152)
        tightest margin: SeriesDeployer, 252 bytes -- it embeds StampSeries' creation code
-  [ok] the whole suite passes (341 tests passed)
+  [ok] the whole suite passes (346 tests passed)
   [ok] every circuit verified exhaustively over a range of widths and parameters
        and the verifier still catches the msb_first comparator bug it was fooled by once
   [ok] --circuit collar  --strike 22000    -- 16,777,216/16,777,216 inputs, bytes unchanged
@@ -2963,7 +3006,7 @@ that harder than anything else.
 | 6 | 26 Nov | **Mainnet:** buy BEM, create the Stamp processor, tape out the collar | **rehearsed in full against the real contracts** ([§3.15](#315-creating-a-processor-and-what-it-costs-rehearsed-against-the-real-contracts)); needs 0.11 BEM, 0.0013 OKB and a funded key |
 | ~~7~~ | — | ~~DeWEB publication~~ — **cut**, see [§2.10](#210-why-the-term-sheet-is-derived-from-the-chain-not-published-to-it). The term sheet is rendered from chain instead, at no cost. The publishing path is kept and tested for v2. | — |
 | **8a** | **19 Nov** | *(done)* `script/DeployXLayer.s.sol`, three phases, and the full trade rehearsed against mainnet state | **done**: 9 fork tests. The rehearsal runs on **real WBTC** and the **real Chainlink BTC/USD feed**, through a collar taped out onto a real TapeOut processor and evaluated by TapeOut's own interpreter ([§3.16](#316-the-full-trade-rehearsed-on-real-wbtc-and-the-real-feed)) |
-| 8b | 27–28 Nov | **Mainnet:** run the three phases; real two-wallet `open` → `take` | transaction hashes in `DEPLOYMENTS.md`; a stranger's wallet holds the upside leg |
+| **8b** | **20 Nov** | *(done)* **Mainnet:** factory deployed, series created, real two-wallet `open` → `take`, settled against the live feed | **done**: factory `0x1629…999C`, series `0x7527…a903`, settled at $61,876 → `w = 0.001956947162426614`, `settledByFallback == false`. Cost about **three cents**. Addresses, the settlement and both caveats in `DEPLOYMENTS.md` |
 | **9a** | **19 Nov** | *(done)* `StampLens`: terms, health with a live solvency check, circuit, raw netlist, the offer book, both payoff curves, and `checkQuote` | **done**: 9 fork tests + 14 unit. The curve is **the circuit's own answer** at every point, not a model of it ([§5.9](#59-stamplens--the-payoff-curve-is-the-circuit-not-a-model)) |
 | **G** | **19–20 Nov** | *(done)* **Gap audit**: every line of `src/` read against this document, and every promise in it re-checked. Closed: the two untested settlement paths, the four document defects, `verify.sh`, the `Makefile`, `DEPLOYMENTS.md`, the gate-count assertion, **REF composition**, the Data Streams properties, and **the barrier** — which turned out to need no latch at all | **done**: 287 tests, and `./verify.sh` passes 42 checks, 45 with `--full` ([§12.4](#124-the-reproduction-script-is-part-of-the-deliverable)). Six circuits added — the digital, `minof2`, the `cmp`/`mux` components and the **barrier** — each verified on every input it can be given, or sampled through TAP-02's own evaluator where 2⁶⁸ inputs cannot be enumerated. Five claims corrected ([§16.20](#1620-a-nonexistent-chainlink-round-returns-160-bytes-of-zero-wrong-in-detail)–[§16.24](#1624-the-barrier-needs-nlatch--1-wrong-and-it-was-hiding-a-worse-problem)), the last of which was hiding a live bug in `challenge`. Left as a design boundary rather than a gap: latched circuits ([§14 item 12](#14-open-items-and-known-limits)) |
 | 9b | 29–30 Nov | The site, on top of the lens: the term sheet rendered live, the curve plotted, the offer book | a stranger can read an instrument with no wallet |

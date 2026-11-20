@@ -25,6 +25,33 @@ people who disagree about a price, and a chip that settles between them.
 > from X Layer mainnet at a pinned block, and §16 lists every claim this project got
 > wrong and how it was caught. Read that, not this.
 
+## Live on X Layer mainnet
+
+| What | Address |
+| --- | --- |
+| **`StampFactory`** | [`0x162942242A8DFED144fD7a756AA8c6c6849f999C`](https://www.okx.com/web3/explorer/xlayer/address/0x162942242A8DFED144fD7a756AA8c6c6849f999C) |
+| `SeriesDeployer` | [`0x58a446b2D88eD67ac4151C50756E80E64D5D8fE4`](https://www.okx.com/web3/explorer/xlayer/address/0x58a446b2D88eD67ac4151C50756E80E64D5D8fE4) |
+| **Series #1** | [`0x752706fF54C93C2Bd699578b31D58c459138a903`](https://www.okx.com/web3/explorer/xlayer/address/0x752706fF54C93C2Bd699578b31D58c459138a903) |
+
+One complete lifecycle has run on it: a series created, a **two-party trade** between two
+distinct wallets, a settlement against the **live Chainlink BTC/USD round**, and both legs
+claimed. It settled at **$61,876 → `w = 0.001956947162426614`** — 19 basis points to the floor,
+the rest to the upside, summing to exactly 1.0. `settledByFallback` is `false`: that was a real
+observation, not the declared fallback.
+
+**The payoff is a circuit we did not write.** Series #1 settles against
+[Cerebr's circuit 16](https://www.okx.com/web3/explorer/xlayer/address/0xB04EB79D1A5EECaabAAfF7B77d7c27578EE693FF)
+— 18 inputs, 9 outputs — which we have never reviewed and cannot change. The vault accepted it
+because the pin and the conservation envelope make reviewing it unnecessary. That is the claim in
+[§4.2](./ARCHITECTURE.md#42-the-separation-that-makes-an-open-instrument-set-safe), and settling
+against a stranger's silicon demonstrates a permissionless instrument set better than settling
+against our own would.
+
+**The whole thing cost about three cents** (~23.7 M gas at 0.02 gwei). Two caveats are stated
+plainly in [DEPLOYMENTS.md](./DEPLOYMENTS.md): the collateral is an openly-mintable stand-in,
+because WBTC has ~$126 of liquidity on this chain, and the processor is Cerebr's, because a
+processor costs 0.10 BEM and BEM has not traded on X Layer in twelve hours.
+
 ## Check it yourself, in one command
 
 ```sh
@@ -32,6 +59,10 @@ people who disagree about a price, and a chip that settles between them.
 ./verify.sh --offline  # the local proofs alone, no RPC
 ./verify.sh --full     # adds the 430-processor census and TAP-02 conformance (~8 min)
 ```
+
+It re-checks the **live deployment** too: that the factory and deployer are bound to each other
+and to the real TapeOut factory, that a series is registered, and that series #1 still pins an
+ownerless interpreter and an intact circuit.
 
 **44 checks, and it passes** (47 with `--full`). It exits non-zero on any divergence, so the claims in
 the specification are assertions rather than prose: that the contracts fit the EVM,
