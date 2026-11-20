@@ -7,7 +7,7 @@
 #
 #   ./verify.sh              local proofs + every pinned chain fact        (~2 min)
 #   ./verify.sh --offline    local proofs only, no RPC                     (~90 s)
-#   ./verify.sh --full       adds the 430-processor census and TAP-02 conformance  (~8 min)
+#   ./verify.sh --full       adds the every-processor census and TAP-02 conformance (~8 min)
 #
 # Two kinds of check live here and the difference matters:
 #
@@ -25,6 +25,9 @@ set -uo pipefail
 cd "$(dirname "$0")"
 
 RPC="${XLAYER_RPC:-https://xlayerrpc.okx.com}"
+# The python tools read XLAYER_RPC themselves, so export it: otherwise the census and the
+# conformance suite silently talk to a different endpoint than every check above them.
+export XLAYER_RPC="$RPC"
 MODE="${1:-}"
 FAIL=0
 CHECKS=0
@@ -70,7 +73,14 @@ bold "LOCAL -- what this repository proves about itself"
 
 if out=$(forge build --force 2>&1); then
   warns=$(printf '%s' "$out" | grep -cE '^(Warning|Error)' || true)
-  assert "forge build is clean, with no warnings" "0" "$warns"
+  assert "forge build reports no compiler warnings" "0" "$warns"
+  # This counted only capitalised `Warning`/`Error`, so it said "no warnings" while forge's own
+  # linter was reporting dozens. The lints are style and typecast advisories rather than
+  # divergences from this document, so they are reported rather than enforced -- but they are
+  # reported, because a check that overstates what it checked is the problem this script exists
+  # to avoid.
+  lints=$(printf '%s' "$out" | grep -c '^warning\[' || true)
+  note "forge lint: $lints advisories (not enforced; $(printf '%s' "$out" | grep -oE '^ *--> src/[^:]+' | wc -l | tr -d ' ') in src/)"
 else
   bad "forge build failed"; printf '%s\n' "$out" | tail -5
 fi
@@ -180,6 +190,7 @@ cpus=$(call 0x1f09DAeFA827f02CBb40967cc91b259763760761 'cpuCount()(uint256)')
 cpus=${cpus%% *}
 if [ "${cpus:-0}" -ge 430 ] 2>/dev/null; then
   ok "the factory reports $cpus processors (section 3.3 enumerated 430 at block 76,251,727)"
+  note "one of them, #436, is Stamp's own (section 3.19)"
 else
   bad "cpuCount() is ${cpus:-unreadable}, below the 430 section 3.3 enumerated"
 fi
@@ -278,6 +289,8 @@ SDEPLOYER=0x58a446b2D88eD67ac4151C50756E80E64D5D8fE4
 SERIES=0x752706fF54C93C2Bd699578b31D58c459138a903
 LENS=0xeC6dD80879aC41aDbC2e3c9d7a6f5DE4Fa669De7
 SCOLL=0x9eF22a0cFfBB29766a5AC634B724916afa10eea3   # series 1's stand-in collateral
+SERIES2=0x865a6a7575fA788e4C591904E694a93F605e1cC6  # the collar on our own processor
+STAMP_CPU=0xCc42b53B967F341534F285010F4ffF67107B958a
 
 fsize=$(codesize $FACTORY)
 if [ "${fsize:-0}" -gt 0 ] 2>/dev/null; then
@@ -324,6 +337,47 @@ assert "series 1's upside claims are all burned" "0" "${jsup:-?}"
 held=$(call $SCOLL "balanceOf(address)(uint256)" $SERIES | awk '{print $1}')
 assert "and exactly one unit of rounding dust is left in it" "1" "${held:-?}"
 
+# Series 2 is the other half of the live claim: the same vault, the same lens, settling against
+# a circuit we compiled and own on a processor we bought (section 3.19). The chain of custody is
+# what gets checked -- that the bytes on chain are the bytes in this repository, and that owning
+# the processor did not buy us the ability to change the interpreter.
+assert "series 2 settles against OUR processor" "$STAMP_CPU" "$(call $SERIES2 'processor()(address)')"
+assert "series 2's interpreter is ownerless too (owning the CPU does not own the beacon)" \
+  "true" "$(call $SERIES2 'interpreterFrozen()(bool)')"
+assert "series 2's circuit pin is still intact" "true" "$(call $SERIES2 'pinIntact()(bool)')"
+# The curve is arithmetic once the circuit is known, so it is asserted rather than eyeballed:
+# flat at ONE at or below the $50,000 floor, and exactly 50,000/price above it. Series 1's curve
+# is jagged because circuit 16 is jagged; this one is smooth because the circuit really is a
+# collar. The lens flatters neither -- that is the whole claim of section 5.9.
+c2=$(rpc_retry cast call $LENS 'payoffCurve(address,uint256,uint256,uint256)(uint256[],uint256[],uint8[])' \
+  $SERIES2 5000000 8000000 4 --rpc-url "$RPC")
+# `cast` annotates big integers as `123 [1.2e2]`, so strip the annotations before comparing.
+w_at=$(printf '%s' "$c2" | sed -n 2p | sed 's/ \[[^]]*\]//g')
+f_at=$(printf '%s' "$c2" | sed -n 3p | sed 's/ \[[^]]*\]//g')
+assert "series 2's curve is a collar: ONE at the floor, then 50,000/price" \
+  "[1000000000000000000, 833333333333333333, 714285714285714285, 625000000000000000]" "${w_at:-unreadable}"
+assert "and the lens reports no fault at any point of it" "[0, 0, 0, 0]" "${f_at:-unreadable}"
+
+# Series 2 also ran to completion, so its conservation is checked against a finished vault too.
+# Both legs were burned from different wallets at different times, which is exactly why a single
+# unit of dust is the bound rather than zero (section 8.3, corrected in section 16.27).
+sen2=$(call $SERIES2 'senior()(address)'); jun2=$(call $SERIES2 'junior()(address)')
+ssup2=$(call "$sen2" 'totalSupply()(uint256)'); ssup2=${ssup2%% *}
+jsup2=$(call "$jun2" 'totalSupply()(uint256)'); jsup2=${jsup2%% *}
+assert "series 2's floor claims are all burned" "0" "${ssup2:-?}"
+assert "series 2's upside claims are all burned" "0" "${jsup2:-?}"
+assert "series 2 settled on a real observation, not the fallback" \
+  "false" "$(call $SERIES2 'settledByFallback()(bool)')"
+held2=$(call $SCOLL "balanceOf(address)(uint256)" $SERIES2 | awk '{print $1}')
+assert "and series 2 kept exactly one unit of rounding dust too" "1" "${held2:-?}"
+assert "series 2's weight is the one in this document" \
+  "841392754060224873" "$(call $SERIES2 'w()(uint256)' | awk '{print $1}')"
+
+onchain=$(rpc_retry cast call $LENS 'netlist(address)(bytes)' $SERIES2 --rpc-url "$RPC" | tr -d '\n')
+committed=$(python3 -I -c "import json;print(json.load(open('tools/collar_btc_vectors.json'))['netlist'])")
+assert "the netlist on chain is byte-identical to the committed fixture" \
+  "$(printf '%s' "$committed" | tr 'A-F' 'a-f')" "$(printf '%s' "$onchain" | tr 'A-F' 'a-f')"
+
 curve=$(rpc_retry cast call $LENS "payoffCurve(address,uint256,uint256,uint256)(uint256[],uint256[],uint8[])" \
   $SERIES 50000 74000 7 --rpc-url "$RPC" | tail -1)
 if [ "$curve" = "[0, 0, 0, 0, 0, 0, 0]" ]; then
@@ -360,7 +414,7 @@ if [ "$MODE" = "--full" ]; then
   fi
 else
   note ""
-  note "run with --full to add the 430-processor census and the TAP-02 conformance suite"
+  note "run with --full to add the every-processor census and the TAP-02 conformance suite"
 fi
 
 # =============================================================================== verdict

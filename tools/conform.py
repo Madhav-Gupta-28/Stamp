@@ -11,7 +11,7 @@ F="0x1f09daefa827f02cbb40967cc91b259763760761"
 def rpc(m,p,t=5):
     for _ in range(t):
         try:
-            req=urllib.request.Request(R,data=json.dumps({"jsonrpc":"2.0","id":1,"method":m,"params":p}).encode(),headers={"content-type":"application/json"})
+            req=urllib.request.Request(R,data=json.dumps({"jsonrpc":"2.0","id":1,"method":m,"params":p}).encode(),headers={"content-type": "application/json", "user-agent": "stamp-verify/1"})
             o=json.load(urllib.request.urlopen(req,timeout=60))
             if "result" in o: return o["result"]
             return ("ERR",o.get("error",{}).get("message"))

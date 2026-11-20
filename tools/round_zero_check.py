@@ -44,7 +44,7 @@ GET_ROUND_DATA = "0x9a6fc8f5"  # getRoundData(uint80)
 def call(data):
     body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "eth_call",
                        "params": [{"to": FEED, "data": data}, "latest"]}).encode()
-    req = urllib.request.Request(RPC, data=body, headers={"content-type": "application/json"})
+    req = urllib.request.Request(RPC, data=body, headers={"content-type": "application/json", "user-agent": "stamp-verify/1"})
     out = json.load(urllib.request.urlopen(req, timeout=40))
     return out.get("result"), (out.get("error") or {}).get("message")
 

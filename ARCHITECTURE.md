@@ -674,7 +674,8 @@ build this on X Layer rather than BSC.
 ### 3.3 All 430 processors, exhaustively
 
 Not a sample. Every processor the factory has ever created, enumerated with
-`cpuCount()` / `cpuAt(i)` and its code fetched:
+`cpuCount()` / `cpuAt(i)` and its code fetched. At the pinned block 76,251,727 there
+were 430 of them:
 
 ```
 resolved                        430 / 430
@@ -685,7 +686,28 @@ distinct executable prefixes    1
 anomalies                       []
 ```
 
-Reproduce with `tools/census.py` ([§12.4](#124-the-reproduction-script-is-part-of-the-deliverable)).
+**And re-run at `latest` after we created our own, the same result holds over 437** —
+identical byte length, the identical renounced beacon, and the identical prefix hash:
+
+```
+cpuCount at latest = 437
+resolved                        437 / 437
+code sizes                      {295: 437}
+embedded beacon at bytes 36..55 {0xf70d1ed4f62cf3780157b0b421b7e2f45bd0991c: 437}
+distinct executable prefixes    1
+  keccak256(code[0:242]) = 0xf5c0b3bf...0f29dc6c   (the same hash)
+```
+
+That is not a decoration. It means the **Stamp processor**
+([§3.19](#319-the-stamp-processor-bought-created-and-taped-out-on-mainnet)) embeds the
+same ownership-renounced beacon as every other processor on the chain, so
+[§3.2](#32-the-interpreter-is-immutable--and-this-is-new)'s frozen-interpreter claim
+covers our own circuit **by measurement rather than by assumption**.
+
+Reproduce with `tools/census.py`, which takes its bound from `cpuCount()` at the block
+being censused rather than from a constant — a census of a fixed 430 stops being a
+census of *every* processor the moment someone creates the 431st, and we created the
+437th ([§12.4](#124-the-reproduction-script-is-part-of-the-deliverable)).
 
 Two structural facts fall out of this, and both are used by the design:
 
@@ -1327,7 +1349,8 @@ declared impossible.
 | `createCPU("Stamp", "STMP", …, cap 1,000,000, mintPrice 0)` | **0.10 BEM** | `0x89a7bccd…3e1f` |
 | `mint(0, 112)` — one transistor per gate | **0.01 BEM** | `0xf23f530c…d608` |
 | `tapeout(netlist, 24, 24)` | **0.0013 OKB** | `0xfdfd9001…a4f5` |
-| Gas, all four | ~1.55 M ≈ 0.000031 OKB | |
+| Gas, all six transactions (the four above plus two `approve`s) | 1,642,932 ≈ **0.000033 OKB** | |
+| **Total** | **0.018533 OKB** and 0.11 BEM | |
 
 | What | Address |
 | --- | --- |
@@ -1357,6 +1380,75 @@ So the payoff a Stamp instrument names is now a circuit **we compiled, exhaustiv
 verified, and own**, on a processor whose interpreter cannot be swapped
 ([§3.2](#32-the-interpreter-is-immutable--and-this-is-new)) — and it is reachable by anyone,
 because `eval` is a `view` call on a public contract.
+
+
+---
+### 3.20 The second series: a collar on our own circuit
+
+Series 1 settles against **Cerebr's circuit 16** and is left exactly as it is: a
+stranger's silicon is the sharper demonstration of
+[§4.2](#42-the-separation-that-makes-an-open-instrument-set-safe). Series 2 is the other half, and it is the
+half a reader can follow all the way down.
+
+| | |
+| --- | --- |
+| **Series #2** | `0x865a6a7575fA788e4C591904E694a93F605e1cC6` |
+| senior / junior | `0x7237dC2f9485D94e9D1f7F8311A98c9760C74079` / `0x00e9467F477e43b657739CC15b8Fb34A902Ec503` |
+| payoff | **circuit #2 on the Stamp processor** — `min(x, 5,000,000)`, i.e. a **$50,000.00 floor** |
+| source | BTC/USD, `bits 24`, `expo -2` (cents), `cap 16,777,215` → $167,772.15 |
+| denominator | `DenomKind.Source`, index 0 — the observation is its own denominator |
+
+**The chain of custody closes here.** The deployed lens reports the netlist stored on
+chain as **byte-identical** to `tools/collar_btc_vectors.json` in this repository, and
+names the implementation behind it as `0x977f2178…` — the same frozen interpreter series
+1 pins. So the same 784 bytes were compiled by `tools/compile_instruments.py`, proved
+correct on **all 16,777,216 inputs** against TAP-02's reference implementation, stored
+on chain unchanged, and are evaluated by an interpreter whose beacon has had its
+ownership renounced. `interpreterFrozen()` is `true` on our own processor too:
+**owning the CPU does not own the beacon**, which [§3.3](#33-all-430-processors-exhaustively)'s
+437-processor census shows directly, since ours embeds the same renounced beacon as the
+other 436.
+
+**The settlement.**
+
+```
+BTC/USD            5,942,528 cents  ($59,425.28)
+w                  841392754060224873        = min(5,000,000, 5,942,528) / 5,942,528
+floor share                   8,413 bp
+observedDrift                   925 s
+```
+
+That weight is *identical* to the one the fork rehearsal produced before any money
+moved, to the last digit — which is the point of rehearsing. Both legs were then burned
+by the people holding them, from different wallets at different times:
+
+```
+floor   100,000,000 burned  ->  84,139,275 paid   (maker)
+upside  100,000,000 burned  ->  15,860,724 paid   (taker)
+                                99,999,999   against a 100,000,000 deposit, one unit of dust
+```
+
+The processor, both circuits and the whole second lifecycle came to **0.019958 OKB**,
+of which 0.0172 was buying the BEM and 0.000158 was gas.
+
+**And the curve, read from the chain by the deployed lens with no account at all:**
+
+| BTC | weight | floor | upside |
+| --- | --- | --- | --- |
+| $40,000 | 1.000000 | 100.00% | 0.00% |
+| $50,000 | 1.000000 | 100.00% | 0.00% |
+| $60,000 | 0.833333 | 83.33% | 16.67% |
+| $80,000 | 0.625000 | 62.50% | 37.50% |
+
+Flat at the floor, then exactly `50,000 / price`, with no fault at any point. Series 1's
+curve over the same lens comes back **jagged** — 0.125, 0.002, 0.501 — because circuit
+16 is a logic circuit and not a payoff. **The lens flatters neither**, which is what
+[§5.9](#59-stamplens--the-payoff-curve-is-the-circuit-not-a-model) claims, and having
+both series live demonstrates it in both directions instead of asserting it in one.
+
+Setting this up also produced [§16.31](#1631-the-lens-will-expose-a-mis-declared-exponent-wrong-it-cannot-and-that-is-worth-knowing),
+which is the more useful finding: a mis-declared exponent settles *plausibly*, and the
+lens cannot catch it.
 
 ## 4. System architecture
 
@@ -2949,7 +3041,9 @@ manager, a named test fails and this document is wrong.
 ### 12.4 The reproduction script is part of the deliverable
 
 `./verify.sh` re-checks every claim this project makes and exits non-zero on any
-divergence. **57 checks, and it passes** — 60 with `--full`, and thirteen of them re-check the live mainnet deployment.
+divergence. **73 checks, and it passes** — 76 with `--full`. Twenty-four re-check the two live
+mainnet series, five re-check our own processor and the route that bought it, and one of those
+compares the netlist **on chain** against the fixture **in this repository**, byte for byte.
 
 ```
 $ ./verify.sh
@@ -2986,7 +3080,7 @@ CHAIN -- every fact section 3 and section 17 assert about X Layer
   [ok] the BTC/USD feed still describes itself as BTC / USD, with 8 decimals
   [ok] a nonexistent Chainlink round answers with a zero price and does not revert
 
-[ok] 57 checks, none failed.
+[ok] 73 checks, none failed.
 ```
 
 Three modes. `--offline` drops the RPC and runs the local proofs alone.
@@ -3058,6 +3152,7 @@ that harder than anything else.
 | ~~7~~ | — | ~~DeWEB publication~~ — **cut**, see [§2.10](#210-why-the-term-sheet-is-derived-from-the-chain-not-published-to-it). The term sheet is rendered from chain instead, at no cost. The publishing path is kept and tested for v2. | — |
 | **8a** | **19 Nov** | *(done)* `script/DeployXLayer.s.sol`, three phases, and the full trade rehearsed against mainnet state | **done**: 9 fork tests. The rehearsal runs on **real WBTC** and the **real Chainlink BTC/USD feed**, through a collar taped out onto a real TapeOut processor and evaluated by TapeOut's own interpreter ([§3.16](#316-the-full-trade-rehearsed-on-real-wbtc-and-the-real-feed)) |
 | **8b** | **20 Nov** | *(done)* **Mainnet:** factory deployed, series created, real two-wallet `open` → `take`, settled against the live feed | **done**: factory `0x1629…999C`, series `0x7527…a903`, settled at $61,876 → `w = 0.001956947162426614`, `settledByFallback == false`. Cost about **three cents**. Addresses, the settlement and both caveats in `DEPLOYMENTS.md` |
+| **8c** | **20 Nov** | *(done)* **Mainnet:** a second series on **our own** processor and circuit, settled and claimed | **done**: series `0x865a…1cC6` on circuit #2 of the Stamp processor — a **$50,000 BTC floor** — settled at $59,425.28 → `w = 0.841392754060224873`, identical to the fork rehearsal to the last digit, then both legs claimed for 84,139,275 + 15,860,724 with one unit of dust. The on-chain netlist is **byte-identical** to the committed fixture ([§3.20](#320-the-second-series-a-collar-on-our-own-circuit)) |
 | **9a** | **19 Nov** | *(done)* `StampLens`: terms, health with a live solvency check, circuit, raw netlist, the offer book, both payoff curves, and `checkQuote` | **done**: 9 fork tests + 14 unit. The curve is **the circuit's own answer** at every point, not a model of it ([§5.9](#59-stamplens--the-payoff-curve-is-the-circuit-not-a-model)) |
 | **G** | **19–20 Nov** | *(done)* **Gap audit**: every line of `src/` read against this document, and every promise in it re-checked. Closed: the two untested settlement paths, the four document defects, `verify.sh`, the `Makefile`, `DEPLOYMENTS.md`, the gate-count assertion, **REF composition**, the Data Streams properties, and **the barrier** — which turned out to need no latch at all | **done**: 287 tests, and `./verify.sh` passes 42 checks, 45 with `--full` ([§12.4](#124-the-reproduction-script-is-part-of-the-deliverable)). Six circuits added — the digital, `minof2`, the `cmp`/`mux` components and the **barrier** — each verified on every input it can be given, or sampled through TAP-02's own evaluator where 2⁶⁸ inputs cannot be enumerated. Five claims corrected ([§16.20](#1620-a-nonexistent-chainlink-round-returns-160-bytes-of-zero-wrong-in-detail)–[§16.24](#1624-the-barrier-needs-nlatch--1-wrong-and-it-was-hiding-a-worse-problem)), the last of which was hiding a live bug in `challenge`. Left as a design boundary rather than a gap: latched circuits ([§14 item 12](#14-open-items-and-known-limits)) |
 | 9b | 29–30 Nov | The site, on top of the lens: the term sheet rendered live, the curve plotted, the offer book | a stranger can read an instrument with no wallet |
@@ -3105,6 +3200,7 @@ In order. Decided now, while it is cheap, rather than at midnight on 4 December:
 | 12 | **Latched (sequential) circuits are refused at registration.** | It used to read as four missing instruments. It is not. | **CLOSED as a gap, and kept as a boundary.** The four path-dependent rows of [§6.4](#64-the-instruments-this-makes-possible-without-touching-the-vault) — barrier, Asian, autocallable, range accrual — are **`nLatch = 0`** over a declared schedule, and the barrier is **built and settled on a real four-point BTC path** ([§6.6](#66-a-barrier-needs-no-latch-it-needs-a-declared-schedule)). A latch buys only *unbounded* history, which requires something watching the price, which is the keeper [§4.5](#45-why-there-is-no-keeper) exists to refuse. So the gate stays as a design boundary rather than a size accident ([§16.24](#1624-the-barrier-needs-nlatch--1-wrong-and-it-was-hiding-a-worse-problem)). |
 | 14 | **`StampSeries` has 153 bytes of growth left** before `SeriesDeployer`, which embeds its creation code, exceeds EIP-170. | Any future change to the vault -- including a bug fix -- could make it undeployable, and a passing test suite would not say so. | **OPEN, and watched.** `./verify.sh` prints the margin on every run, and `make sizes` fails the build if it goes negative. The structural fix is to move the creation code into a data-only contract read with `EXTCODECOPY`, which would raise the margin to about 4.4 KB; it is deliberately **not** done here, because it changes the path that deploys every contract holding money and nothing currently needs the room ([§3.17](#317-what-sequential-support-costs-measured-not-estimated)). It is the first thing to do if the vault must grow. |
 | 15 | **A tight observation window is a bet that the feed publishes in a particular hour**, and on X Layer's BTC/USD that bet loses often. | It sets how tight an instrument's schedule can be, and it is what makes a four-point barrier hard to settle in practice ([§16.29](#1629-every-fork-test-chose-an-observation-schedule-mainnet-cannot-choose)). | **OPEN, and inherent to a push feed.** Measured gaps between rounds run from minutes to three hours. An author chooses between tight instants and settleability; a series that cannot be observed takes its declared fallback rather than mis-settling. The real fix is [item 1](#14-open-items-and-known-limits): with Data Streams the settler fetches a report for the instant they want instead of hoping a round exists near it. |
+| 16 | **A mis-declared `expo` settles plausibly instead of failing loudly**, and the lens cannot catch it. | `Observation._scale` divides by `10 ** (decimals() + expo)` and then clamps to `cap` without reverting, by design. Declare the exponent wrong and a real BTC price pins to `cap`, so the series settles at `min(cap, strike) / cap` -- 0.298 for the reference collar -- which is an entirely plausible weight. The author of this document got it wrong on the first attempt ([§16.31](#1631-the-lens-will-expose-a-mis-declared-exponent-wrong-it-cannot-and-that-is-worth-knowing)). | **OPEN, and mitigated by disclosure rather than detection.** `StampLens` sweeps the **already-scaled** value, so its payoff curve is identical whichever exponent is declared -- pinned by `test_theLensCannotCatchAMisdeclaredExponent_butTheTermsDo`. What does protect a counterparty is that `expo` is in `StampTerms.canonical`, hence in the digest, hence in the **address**: a mis-scaled instrument is a different instrument that nobody can silently re-point, and `tools/termsheet.py` prints the exponent. The real fix is a lens view that sweeps the **feed's** domain and shows the scaled value beside the price, so an author sees "$59,425.28 → 5,942,528" before anyone trades. Small, and not done here. |
 | 13 | The **challenge window is 1 hour** and the number is a judgement call. | Too short invites a badly-timed report; too long delays claims. | **ASSUMPTION.** One hour is ~3,600 X Layer blocks and comfortably longer than any observed reorg. Revisit with data. |
 
 ---
@@ -3559,6 +3655,55 @@ transfers in it. It found 14.
 **How it was caught.** By the user pasting the token's address and saying "swap it
 with okb" — that is, by refusing to accept the conclusion and asking for the trade to
 be attempted. The first command run against the real pool contradicted the document.
+
+### 16.31 "The lens will expose a mis-declared exponent." **Wrong, it cannot, and that is worth knowing.**
+
+Setting up series 2 ([§3.20](#320-the-second-series-a-collar-on-our-own-circuit)) I declared
+`expo: -6` for "the price in cents". The rehearsal settled at **0.298** instead of
+0.841, and 0.298 is exactly `5,000,000 / 16,777,215` — the strike over `cap`. The
+reading had clamped.
+
+`Observation._scale` computes `shift = decimals() + expo` and divides by
+`10 ** shift`. An 8-decimal feed read in cents needs `shift = 6`, so **`expo = -2`**.
+At `-6` the shift is 2, the price lands in hundred-millionths, and `cap` clamps it.
+Clamping **never reverts** — that is deliberate, the liveness half of
+[§5.7](#57-observation--the-settler-names-it-this-library-checks-it) — so the series
+settles anyway, at a weight that looks like a perfectly ordinary collar.
+
+**The correction is the second mistake, not the first.** I then asserted that
+`StampLens` would expose this as a flat payoff curve: a source pinned at `cap` is a
+constant, so the curve should go flat, and a flat collar is visibly not a collar. The
+test failed, and it was right to. `StampLens._at` sweeps the **already-scaled** source
+value and applies only `cap`, never `expo`:
+
+```solidity
+values[j] = x > srcs[j].cap ? srcs[j].cap : x;   // no expo anywhere
+```
+
+So the curve is a function of the circuit's **input domain**, not of the feed's price,
+and it is identical whichever exponent is declared.
+[§5.9](#59-stamplens--the-payoff-curve-is-the-circuit-not-a-model) claims the lens
+reports the function that will settle; it never claimed to report what a price will be
+scaled *to*, and the difference is exactly the gap a mis-declared exponent falls
+through. Both halves are now pinned by
+`test_theLensCannotCatchAMisdeclaredExponent_butTheTermsDo`.
+
+What does protect a counterparty is that `expo` is in `StampTerms.canonical`, so it is
+in the digest, so it is in the **address**. A mis-scaled instrument is a different
+instrument at a different address, disclosed in its own term sheet, and nobody can
+re-point a live series onto it. That is protection by disclosure, not by detection, and
+the distinction is now [§14 item 16](#14-open-items-and-known-limits) rather than a
+sentence nobody wrote down.
+
+**How it was caught.** By rehearsing on a fork before spending, and then by not
+believing the first explanation of the failure. The generalisable part is the one
+[§16.30](#1630-bem-cannot-be-bought-on-x-layer-wrong-and-both-measurements-that-said-so-were-the-same-broken-measurement)
+also turns on: **a wrong answer that looks reasonable is more dangerous than one that
+looks broken**, and the way to tell them apart is to compute the expected value
+independently and demand equality. The series-2 rehearsal can do that — it knows the
+circuit is `min(x, 50,000)` and asserts the vault agrees to the wei — which is a check
+the series-1 rehearsal structurally cannot make, because nobody has a closed form for
+circuit 16.
 
 ### 16.1 "`circuitInfo`'s fourth field is an *element* count, not a gate count." **Wrong.**
 

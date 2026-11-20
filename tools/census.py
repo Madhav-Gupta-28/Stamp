@@ -1,17 +1,25 @@
 import json,os,sys,urllib.request,time,collections,subprocess
 R=os.environ.get("XLAYER_RPC","https://rpc.xlayer.tech")
-BLK=hex(int(sys.argv[1])) if len(sys.argv)>1 else hex(76251727)   # the block ARCHITECTURE.md pins
+# Default to `latest`, so the census covers every processor that exists now -- including
+# Stamp's own (section 3.19), whose interpreter prefix must match the other 436. Pass the block
+# ARCHITECTURE.md pins (76251727) to reproduce section 3.3's numbers exactly.
+BLK=hex(int(sys.argv[1])) if len(sys.argv)>1 else "latest"
 OUT=os.path.dirname(os.path.abspath(__file__))
 F="0x1f09daefa827f02cbb40967cc91b259763760761"
 def rpc(m,p,tries=4):
     for _ in range(tries):
         try:
-            req=urllib.request.Request(R,data=json.dumps({"jsonrpc":"2.0","id":1,"method":m,"params":p}).encode(),headers={"content-type":"application/json"})
+            req=urllib.request.Request(R,data=json.dumps({"jsonrpc":"2.0","id":1,"method":m,"params":p}).encode(),headers={"content-type": "application/json", "user-agent": "stamp-verify/1"})
             o=json.load(urllib.request.urlopen(req,timeout=40))
             if "result" in o: return o["result"]
         except Exception: time.sleep(0.4)
     return None
-N=430
+# Derived from the factory, not hard-coded: a census of a fixed 430 stops being a census of
+# "every processor" the moment someone creates the 431st, and we just created one ourselves.
+cnt=rpc("eth_call",[{"to":F,"data":"0xa94da8a7"},BLK])
+if cnt is None: sys.exit("could not read cpuCount() -- refusing to census a guessed count")
+N=int(cnt,16)
+print("cpuCount at",BLK,"=",N)
 procs=[]
 for i in range(N):
     d="0x4bc7cbbd"+hex(i)[2:].rjust(64,'0')

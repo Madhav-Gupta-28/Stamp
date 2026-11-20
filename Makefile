@@ -18,7 +18,7 @@ help:
 	@echo
 	@echo '  check            build, suite, sizes, and every circuit proved exhaustively  (default)'
 	@echo '  verify           ./verify.sh -- the above plus every pinned X Layer fact'
-	@echo '  verify-full      adds the 430-processor census and TAP-02 conformance'
+	@echo '  verify-full      adds the every-processor census and TAP-02 conformance'
 	@echo '  verify-offline   local proofs only, no RPC'
 	@echo
 	@echo '  build test fmt sizes      the usual foundry steps'

@@ -64,6 +64,83 @@ settling against our own would. 18 bits is exactly enough to carry a BTC price i
 without the clamp engaging, so the weight moves with the real price through a function neither
 side of the trade controls.
 
+### Series #2 — the same vault, settling against our own circuit
+
+| What | Address |
+| --- | --- |
+| **Series #2** | **`0x865a6a7575fA788e4C591904E694a93F605e1cC6`** |
+| Floor claim (senior) | `0x7237dC2f9485D94e9D1f7F8311A98c9760C74079` |
+| Upside claim (junior) | `0x00e9467F477e43b657739CC15b8Fb34A902Ec503` |
+| Payoff | **circuit #2 on the Stamp processor** — `min(x, 5,000,000)`, a **$50,000.00 BTC floor** |
+| Source | BTC/USD, `bits 24`, `expo -2` (cents), `cap 16,777,215` → $167,772.15 |
+| Denominator | `DenomKind.Source` index 0 — the observation is its own denominator |
+
+It reuses series #1's stand-in tokens rather than deploying new ones: they are openly mintable and
+already labelled as stand-ins, and two fewer deployments is two fewer transactions of real money
+for no extra proof.
+
+**What makes this the half a reader can check all the way down.** The deployed lens reports the
+netlist stored on chain as **byte-identical** to `tools/collar_btc_vectors.json` in this
+repository, and names its implementation as `0x977f217887E085D298Cb3819cDAD5A0ee35F29B2` — the
+same frozen interpreter series #1 pins. The same 784 bytes were compiled here, proved correct on
+**all 16,777,216 inputs** against TAP-02's reference implementation, stored on chain unchanged,
+and are evaluated by an interpreter whose beacon ownership has been renounced. `interpreterFrozen()`
+is `true` on our own processor too: **owning the CPU does not own the beacon.**
+
+```
+BTC/USD      5,942,528 cents   ($59,425.28)
+w            841392754060224873   = min(5,000,000, 5,942,528) / 5,942,528
+floor share  8,413 bp
+drift          925 s
+```
+
+That weight is identical, to the last digit, to the one the fork rehearsal produced before any
+money moved.
+
+**Its payoff curve, from the deployed lens, with no account:**
+
+| BTC | weight | floor | upside | fault |
+| --- | --- | --- | --- | --- |
+| $40,000 | 1.000000 | 100.00% | 0.00% | 0 |
+| $50,000 | 1.000000 | 100.00% | 0.00% | 0 |
+| $60,000 | 0.833333 | 83.33% | 16.67% | 0 |
+| $80,000 | 0.625000 | 62.50% | 37.50% | 0 |
+
+Flat at the floor, then exactly `50,000 / price`. Series #1's curve over the same lens comes back
+jagged because circuit 16 is a logic circuit, not a payoff. **The lens flatters neither.**
+
+**How it ended.** Both legs were burned by the people who held them, at different times, from
+different wallets:
+
+```
+floor   100,000,000 burned  ->  84,139,275 paid   (maker)
+upside  100,000,000 burned  ->  15,860,724 paid   (taker)
+                               ------------
+                                 99,999,999   against a 100,000,000 deposit
+left behind    1 unit        both supplies zero, settledByFallback false
+```
+
+One unit of dust, the same bound as series #1 and for the same reason: the two legs are burned
+independently, so neither payout can be the other's remainder and both floor. There is no sweep,
+because a sweep would be a privileged withdrawal and this protocol does not have one.
+
+**What series #2 cost**
+
+| | |
+| --- | --- |
+| Buying 0.1375 BEM | 0.017200 OKB |
+| Two tape-out fees (circuits #1 and #2) | 0.002600 OKB |
+| Gas, everything else | **0.000158 OKB** |
+| **Total for the processor, both circuits and the whole second lifecycle** | **0.019958 OKB ≈ $1.56** |
+| BEM left | 0.0175 |
+| Taker's spend, of a 0.003 float | **0.000004 OKB** |
+
+Setting this up produced the more useful finding, recorded as
+[§16.31](./ARCHITECTURE.md#1631-the-lens-will-expose-a-mis-declared-exponent-wrong-it-cannot-and-that-is-worth-knowing):
+a mis-declared `expo` settles **plausibly** rather than failing loudly, and the lens cannot catch
+it, because it sweeps the already-scaled value. What protects a counterparty is that `expo` is in
+the terms digest and therefore in the address — disclosure, not detection.
+
 ### Reading it as a stranger, with no wallet
 
 `StampLens` is deployed, so the whole instrument can be read from the chain by anyone with an
@@ -136,13 +213,12 @@ remainder and both floor independently — which is exactly the bound
 corrected. There is no sweep function for that unit, because a sweep would be a privileged
 withdrawal and this protocol does not have one. It stays there forever.
 
-### What the whole thing cost
+### What series #1 cost
 
 | | |
 | --- | --- |
 | Gas across every transaction | **~24.2 M** |
 | Real spend | **0.000444 OKB ≈ $0.038** |
-| Of the 0.1 OKB funded | **0.0966 left** |
 
 Twelve transactions: three libraries, the deployer, the factory, the bind, the lens, two stand-in
 tokens, the series, a mint, an approve, `open`, `take`, `observe`, and two claims. The taker
@@ -177,6 +253,8 @@ of BEM** and the reference collar is taped out on it. The full account is in
 | `createCPU` | 0.10 BEM | `0x89a7bccd4eec0d019a5878b4799d5a0434e5adffb5c031d9f708208088bd3e1f` |
 | `mint(0, 112)` | 0.01 BEM | `0xf23f530c8d9677f20e3156b620745c7c9b962698474465cee7b201bd2e47d608` |
 | `tapeout(netlist, 24, 24)` | 0.0013 OKB | `0xfdfd9001532fcc624d1623a9cc5a9ed421dc9c025d831faaa80d9a81b578a4a5` |
+| Gas, all six transactions (the four above plus two `approve`s) | 1,642,932 ≈ 0.000033 OKB | |
+| **Total** | **0.018533 OKB** and **0.11 BEM** | matches the wallet delta to the wei |
 
 All 112 transistors were burned by the tape-out, one per gate, leaving a balance of zero. Asked
 on X Layer's own interpreter, circuit #1 returns `min(x, 22,000)` at all eleven probes the

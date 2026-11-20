@@ -905,7 +905,7 @@ def cmd_verify(args):
 
 def _rpc(method: str, params: list):
     body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
-    req = urllib.request.Request(RPC, data=body, headers={"content-type": "application/json"})
+    req = urllib.request.Request(RPC, data=body, headers={"content-type": "application/json", "user-agent": "stamp-verify/1"})
     return json.load(urllib.request.urlopen(req, timeout=60))
 
 

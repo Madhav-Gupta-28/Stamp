@@ -86,6 +86,33 @@ interpreter**, which agrees at every probe. Total cost: 0.10 BEM for the process
 112 transistors (all of them burned by the tape-out, one per gate), 0.0013 OKB for the tape-out
 — and 0.0172 OKB to buy the BEM.
 
+**And a second series settles against it.** Circuit #2 on the same processor is the same collar at
+a **$50,000 BTC floor**, and series `0x865a6a7575fA788e4C591904E694a93F605e1cC6` settled at
+$59,425.28 → `w = 0.841392754060224873` — the floor leg worth 84.13% of the collateral, the upside
+leg the rest. That weight is identical to the one the fork rehearsal produced before any money
+moved, to the last digit. Both legs were then claimed by the people who held them —
+84,139,275 to the floor and 15,860,724 to the upside, against a 100,000,000 deposit, leaving the
+same single unit of dust the design predicts.
+
+The deployed lens reports that series' netlist as **byte-identical to the fixture in this
+repository**, behind the same interpreter whose beacon has had its ownership renounced. So the
+bytes you can read here are the bytes that settled, evaluated by something nobody can swap — and
+`interpreterFrozen()` is still true on a processor we own, because owning the CPU does not own the
+beacon.
+
+Its payoff curve, read from the chain with no account:
+
+| BTC | weight | floor | upside |
+| --- | --- | --- | --- |
+| $40,000 | 1.000000 | 100.00% | 0.00% |
+| $50,000 | 1.000000 | 100.00% | 0.00% |
+| $60,000 | 0.833333 | 83.33% | 16.67% |
+| $80,000 | 0.625000 | 62.50% | 37.50% |
+
+Flat at the floor, then exactly `50,000 / price`. Series #1's curve over the same lens comes back
+jagged, because circuit 16 really is jagged. **The lens flatters neither** — which is the claim,
+now shown in both directions rather than asserted in one.
+
 That last number is a correction. This README used to say a processor was unbuyable here because
 BEM had not traded on X Layer in twelve hours. The scan behind that claim was broken: X Layer's
 RPCs cap `eth_getLogs` at 100 blocks, and the error was being discarded as a zero. BEM trades in
@@ -107,7 +134,7 @@ still pins an ownerless interpreter and an intact circuit, that both claim suppl
 **exactly one unit of dust** remains, and that the lens still evaluates the payoff curve without
 faults.
 
-**57 checks, and it passes** (60 with `--full`). It exits non-zero on any divergence, so the claims in
+**73 checks, and it passes** (76 with `--full`). It exits non-zero on any divergence, so the claims in
 the specification are assertions rather than prose: that the contracts fit the EVM,
 that the suite passes, that every circuit computes what it claims on **every one of
 its 16,777,216 inputs**, that the committed netlists are still the bytes the

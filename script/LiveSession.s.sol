@@ -17,10 +17,15 @@ interface IFeed {
 /// @notice A stand-in collateral, openly mintable and labelled as a stand-in.
 ///
 /// WBTC on X Layer has about 0.002 of liquidity -- roughly $126 across every Uniswap v4 pool --
-/// and BEM, which a processor costs, has not traded on this chain in half a day. Rather than
-/// pretend otherwise, the live session uses a token that anyone can mint and says so. What is
-/// real in the session is everything that matters: the deployed factory, a payoff circuit
-/// written by a stranger, the Chainlink feed, TapeOut's interpreter, and the settlement.
+/// so a real position in it would move the market. Rather than pretend otherwise, the live
+/// session uses a token that anyone can mint and says so. What is real in the session is
+/// everything that matters: the deployed factory, a payoff circuit written by a stranger, the
+/// Chainlink feed, TapeOut's interpreter, and the settlement.
+///
+/// This comment used to add that BEM, which a processor costs, had not traded on X Layer in half
+/// a day. That was wrong -- the scan behind it silently reported an RPC refusal as a zero -- and
+/// ARCHITECTURE.md section 16.30 records it. `LiveCollar.s.sol` settles against a processor we
+/// bought and a circuit we compiled.
 contract LiveToken is ERC20 {
     uint8 private immutable _d;
 

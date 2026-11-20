@@ -50,7 +50,7 @@ DENOM_KIND = {0: "a constant fixed by the author", 1: "one of the instrument's o
 
 def rpc(method: str, params: list) -> object:
     body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
-    req = urllib.request.Request(RPC, data=body, headers={"content-type": "application/json"})
+    req = urllib.request.Request(RPC, data=body, headers={"content-type": "application/json", "user-agent": "stamp-verify/1"})
     out = json.load(urllib.request.urlopen(req, timeout=40))
     if "error" in out:
         raise RuntimeError(f"{method} failed: {out['error']}")
