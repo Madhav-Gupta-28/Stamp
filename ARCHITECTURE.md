@@ -2477,16 +2477,33 @@ uint256 cost = Math.mulDiv(amount, askPerLeg, claimScale);   // floor
 The rounding direction here is the one place in this protocol where flooring
 favours the **taker** rather than the vault, and that is correct rather than an
 oversight: the cost is what the taker pays, and a vault that rounds a *payment to
-a third party* up would be charging for its own precision. The maximum error is
-one unit of the quote token on a fill, the maker can see it before posting, and
-`take` reverts if `cost == 0` so dust fills cannot drain an offer for free.
+a third party* up would be charging for its own precision.
 
-| Quantity | Rounds | In whose favour |
-| --- | --- | --- |
-| `cost` on a fill | down | the taker |
-| `senior` payout | down | the vault (dust stays) |
-| `junior` payout | remainder | exact |
-| `redeem` | exact | exact |
+| Quantity | Rounds | In whose favour | Measured |
+| --- | --- | --- | --- |
+| `cost` on a fill | down | the taker | `test_splittingAFillSavesOneUnitPerExtraFill` |
+| `senior` payout | down | the vault (dust stays) | `test_theJuniorClaimFloorsItIsNotARemainder` |
+| `junior` payout | **down** | the vault (dust stays) | the same test |
+| `redeem` | exact | exact | one-for-one, no scaling |
+
+**Flooring compounds across fills, and an earlier version of this section said it
+did not.** The error on a *single* fill is at most one unit of the quote, but each
+fill floors independently, so a taker who splits one fill into `n` pays up to
+`n − 1` units less. Measured: ten fills of one satoshi at an ask of 333,333,333
+cost **30** against **33** for one fill of ten — a saving of 3. What bounds it is
+not the arithmetic but `take` reverting when `cost == 0`, which forces every fill
+to be economically real, and the gas of each extra call, which exceeds the saving
+by orders of magnitude. The maker can see the ask they posted and the taker cannot
+manufacture a free leg, so this is a disclosed rounding, not a leak.
+
+**And the junior payout floors; it is not a remainder.** The table above used to say
+"remainder, exact". That is true of `PayoffCircuit.split`, which is the model, and
+false of the **claim path**: `claimSenior` and `claimJunior` burn separately, at
+different times, in different amounts, so neither can be the other's remainder and
+both floor. The consequence is in [§8.3](#83-rounding-has-exactly-one-safe-direction)
+and the dust is bounded at one unit per claim — measured at one satoshi for a
+matched pair. Recorded in
+[§16.27](#1627-the-junior-payout-is-the-remainder-and-fill-rounding-does-not-compound-wrong-twice).
 
 ### 8.5 Decimals, written out
 
@@ -2725,6 +2742,10 @@ end-to-end test behind it:
 | `test/fork/DataStreams.t.sol` | [§3.9](#39-chainlink-data-streams-on-x-layer-live-free-and-permissionless) asserted the verifier was live, free and permissionless in prose. Now each is a test, and what is still unproven is a test too. | 8 |
 | `test/fork/BarrierPath.t.sol` | **The barrier was listed as needing a latch, and it does not.** Two series read the same four real Chainlink rounds and differ only in the barrier level; one survives and pays, the other is knocked out ([§6.6](#66-a-barrier-needs-no-latch-it-needs-a-declared-schedule)). | 9 |
 | `test/unit/Drift.t.sol` | Per-source instants silently broke `challenge`, which compared every reading to the global settlement instant. The max-drift rule is pinned here, including the sideways-walk attack it refuses. | 7 |
+| `test/fork/Adversarial.t.sol` | **The audit suite.** Three-way interleaved lifecycle with solvency re-asserted after *every* state change, cross-maker escrow isolation, self-take, donation, three reentrancy shapes through a hostile quote token, every timing boundary to the second, fallback races, and a pin that breaks after settlement. | 19 |
+| `test/unit/AuthorFee.t.sol` | The fee recipient is an address a third party chooses, and a failed payment used to revert the deposit ([§16.25](#1625-the-author-fee-could-brick-every-deposit-on-a-series-a-live-dos-found-by-audit)). | 4 |
+| `test/unit/HostileCollateral.t.sol` | Fee-on-transfer, silently-failing, zero-decimal and 36-decimal collateral, against the full lifecycle. The balance-delta design holds I-1 exactly against a token that steals 1% per transfer. | 7 |
+| `test/fork/Economics.t.sol` | Which way every rounding actually goes, and a gas census of every entry point. Produced the two corrections in [§16.27](#1627-the-junior-payout-is-the-remainder-and-fill-rounding-does-not-compound-wrong-twice). | 5 |
 
 ### 12.1 Unit — Foundry, both 18- and 6-decimal collateral
 
@@ -2842,7 +2863,7 @@ LOCAL -- what this repository proves about itself
   [ok] forge build is clean, with no warnings
   [ok] every contract is inside EIP-170 (24,576) and EIP-3860 (49,152)
        tightest margin: SeriesDeployer, 252 bytes -- it embeds StampSeries' creation code
-  [ok] the whole suite passes (303 tests passed)
+  [ok] the whole suite passes (341 tests passed)
   [ok] every circuit verified exhaustively over a range of widths and parameters
        and the verifier still catches the msb_first comparator bug it was fooled by once
   [ok] --circuit collar  --strike 22000    -- 16,777,216/16,777,216 inputs, bytes unchanged
@@ -2988,6 +3009,7 @@ In order. Decided now, while it is cheap, rather than at midnight on 4 December:
 | 11 | ~~REF composition does not exist.~~ | — | **CLOSED, and it changed the conclusion.** Two parameter-free components (`cmp`, `mux`) are built and exhaustively verified; `min` composes from them with **zero gates of its own**, and a collar composes from `min` with the strike wired to TAP-02's constant signals. Measured on real contracts in `test/fork/RefComposition.t.sol`: a composed circuit burns **0 transistors** while `circuitInfo` reports the full resolved gate count. But a composed collar runs **385 gates / 1,184,682 gas** against a monolithic **112 / 283,231** — **4.18×** — because a generic comparator cannot specialise against a constant. So composition is free only at full generality (`minof2` composes to exactly its monolithic 193 gates) and expensive otherwise. See [§6.5](#65-the-component-library--built-measured-and-narrower-than-it-looked), [§16.21](#1621-the-component-gate-counts-in-65-were-estimates-and-they-were-wrong-by-4), [§16.22](#1622-a-component-library-is-a-pure-win-wrong-it-is-a-trade-and-for-the-collar-a-bad-one), [§16.23](#1623-a-ref-costs-about-35000-gas-wrong--62412). |
 | 11b | **No component is taped out on mainnet**, so no instrument references one in production. | The library's economics only accrue to a real author once the components exist on chain. | **OPEN.** Proven end to end on a fork; it needs the mainnet session and about 385 extra transistors (≈0.004 OKB) to tape `cmp24` and `mux24` out for real. Given [§16.22](#1622-a-component-library-is-a-pure-win-wrong-it-is-a-trade-and-for-the-collar-a-bad-one), the reference collar should stay **monolithic**, and the components exist for the two-observation instruments. |
 | 12 | **Latched (sequential) circuits are refused at registration.** | It used to read as four missing instruments. It is not. | **CLOSED as a gap, and kept as a boundary.** The four path-dependent rows of [§6.4](#64-the-instruments-this-makes-possible-without-touching-the-vault) — barrier, Asian, autocallable, range accrual — are **`nLatch = 0`** over a declared schedule, and the barrier is **built and settled on a real four-point BTC path** ([§6.6](#66-a-barrier-needs-no-latch-it-needs-a-declared-schedule)). A latch buys only *unbounded* history, which requires something watching the price, which is the keeper [§4.5](#45-why-there-is-no-keeper) exists to refuse. So the gate stays as a design boundary rather than a size accident ([§16.24](#1624-the-barrier-needs-nlatch--1-wrong-and-it-was-hiding-a-worse-problem)). |
+| 14 | **`StampSeries` has 153 bytes of growth left** before `SeriesDeployer`, which embeds its creation code, exceeds EIP-170. | Any future change to the vault -- including a bug fix -- could make it undeployable, and a passing test suite would not say so. | **OPEN, and watched.** `./verify.sh` prints the margin on every run, and `make sizes` fails the build if it goes negative. The structural fix is to move the creation code into a data-only contract read with `EXTCODECOPY`, which would raise the margin to about 4.4 KB; it is deliberately **not** done here, because it changes the path that deploys every contract holding money and nothing currently needs the room ([§3.17](#317-what-sequential-support-costs-measured-not-estimated)). It is the first thing to do if the vault must grow. |
 | 13 | The **challenge window is 1 hour** and the number is a judgement call. | Too short invites a badly-timed report; too long delays claims. | **ASSUMPTION.** One hour is ~3,600 X Layer blocks and comfortably longer than any observed reorg. Revisit with data. |
 
 ---
@@ -3301,6 +3323,59 @@ rounds from the feed that clear the spacing.
 **How it was caught.** By writing the attack as a test rather than reasoning that
 the challenge game would cover it. It very nearly does, which is exactly why it
 needed to be written down and run.
+
+### 16.27 "The junior payout is the remainder, and fill rounding does not compound." **Wrong twice.**
+
+[§8.4](#84-the-ask-and-which-way-it-rounds) carried two quantitative claims and both
+were wrong in the same direction — understating how much is lost to flooring.
+
+**One.** The table said the junior payout rounds by "remainder, exact". It floors.
+`PayoffCircuit.split` takes a remainder and is exact, but that is the *model*; the
+**claim path** burns the two legs separately, at different times and in different
+amounts, so neither can be the other's remainder. [§8.3](#83-rounding-has-exactly-one-safe-direction)
+had already been corrected for exactly this and the table beside it had not, which
+is the ordinary way a document goes stale: the prose gets fixed and the table does
+not.
+
+**Two.** It said "the maximum error is one unit of the quote token on a fill". True
+of one fill, and each fill floors independently — so splitting one fill into `n`
+saves the taker up to `n − 1` units. Measured on the real contracts: ten fills of
+one satoshi at an ask of 333,333,333 cost **30** against **33** for one fill of ten.
+A 10% saving on a tiny fill, and unbounded in *count* if the arithmetic were the
+only bound.
+
+It is not the only bound, which is why this is a disclosed rounding rather than a
+leak: `take` reverts when `cost == 0`, so every fill must be economically real, and
+the gas of each extra call exceeds the saving by orders of magnitude. But the
+protection comes from the `ZeroCost` guard and from gas, not from the error being
+one unit, and the section claimed the latter.
+
+**How it was caught.** By writing the measurement instead of the assertion. Both
+claims had numbers in them, and a claim with a number in it should be produced by a
+test. `test/fork/Economics.t.sol` now produces both.
+
+### 16.28 The lens could refuse to describe a trade the vault would accept.
+
+`StampLens` quoted a fill with `(amount * askPerLeg) / claimScale` and computed the
+solvency bound with `(supply * w) / ONE`, where `StampSeries` uses `Math.mulDiv` for
+both. Plain multiplication overflows at values `mulDiv` handles, so at a large ask
+the lens **reverted** while `take` would have succeeded, and `health` could revert on
+a settled vault the contract could still pay out.
+
+Nothing was at risk — the lens holds no money and has no authority — but
+[§5.9](#59-stamplens--the-payoff-curve-is-the-circuit-not-a-model) makes a specific
+claim: that this cannot disagree with the chain. A view that refuses to describe a
+position the vault can settle disagrees with the chain, and a front end built on it
+would show a working offer as unavailable.
+
+Fixed by using `Math.mulDiv` in all three places, so the lens's arithmetic is the
+vault's arithmetic down to the rounding and the overflow behaviour.
+`test_theLensQuotesExactlyWhatTheVaultCharges` pins it at an ask of `2**128 - 1`,
+where the naive form overflows.
+
+**How it was caught.** By grepping for every arithmetic expression in the read-only
+contract and comparing it, line by line, against the write path it claims to mirror.
+"Mirrors X" is a claim, and a claim gets checked.
 
 ### 16.1 "`circuitInfo`'s fourth field is an *element* count, not a gate count." **Wrong.**
 

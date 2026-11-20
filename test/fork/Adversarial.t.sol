@@ -62,17 +62,17 @@ contract ReenteringQuote {
         tried = true;
         if (mode == 1) {
             try target.cancel(1) {}
-                catch {
+            catch {
                 reverted = true;
             }
         } else if (mode == 2) {
             try target.redeem(1, address(this)) {}
-                catch {
+            catch {
                 reverted = true;
             }
         } else if (mode == 3) {
             try target.take(address(this), 1, type(uint256).max) {}
-                catch {
+            catch {
                 reverted = true;
             }
         }

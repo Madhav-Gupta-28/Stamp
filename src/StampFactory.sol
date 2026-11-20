@@ -96,10 +96,20 @@ contract StampFactory {
     function _prepare(IERC20 collateral, Instrument calldata ins) private view returns (SeriesInit memory init) {
         (Pin memory pin, IBeacon beacon, bool frozen) = Instruments.validate(ins, tapeOut);
 
-        // Build-order step 11 removes this. A latched circuit needs observations spread over the
-        // instrument's life, which needs a schedule this version does not have; stepping it once
-        // from the zero state at settlement would be a barrier that never knocks out. Refusing
-        // registration beats shipping a payoff that silently does not work.
+        // A design boundary, not a missing feature. A latch buys memory across an UNBOUNDED
+        // sequence of inputs, so a latched circuit has to be stepped as the price moves --
+        // which means something has to be watching the price, which is the keeper
+        // ARCHITECTURE.md section 4.5 exists to refuse.
+        //
+        // The path-dependent instruments do not need one. An instrument's observation dates are
+        // terms, terms are immutable, and over a finite set of named moments a barrier, an
+        // average, a range count or an unrolled state machine is a pure function of the readings
+        // at those moments. `Source.offset` declares the schedule and the circuit stays
+        // combinational -- see section 6.6, and `test/fork/BarrierPath.t.sol` for a barrier
+        // settling on a real four-point path with nLatch == 0.
+        //
+        // What is refused here is therefore only genuinely unbounded history, which this
+        // protocol will not support because it cannot without a keeper.
         if (pin.nLatch != 0) revert SequentialNotYetSupported(pin.nLatch);
 
         bytes32 ih = Instruments.hash(ins);

@@ -187,6 +187,31 @@ contract LensTest is Test {
         series.take(maker, net, type(uint256).max);
     }
 
+    /// @notice The lens must quote what the vault would charge, including at values where naive
+    ///         `a * b / c` overflows and `mulDiv` does not. Section 5.9 claims the lens cannot
+    ///         disagree with the chain; plain multiplication could.
+    function test_theLensQuotesExactlyWhatTheVaultCharges() public {
+        uint256 huge = type(uint128).max; // a * b here exceeds 2**256 without mulDiv
+        vm.prank(maker);
+        uint256 net = series.open(1e8, huge, IERC20(USDC));
+
+        (,,, uint256 quoted,) = lens.offer(series, maker, net);
+        assertEq(quoted, Math_mulDiv(net, huge, series.claimScale()), "mulDiv, not * then /");
+        assertGt(quoted, 0, "and it answers rather than reverting");
+
+        // and `health` survives a settled vault whose supply times the weight overflows a naive
+        // multiplication
+        vm.warp(uint256(series.observeAt()) + series.fallbackDelay());
+        series.settleFallback();
+        StampLens.Health memory h = lens.health(series);
+        assertTrue(h.solvent);
+        assertEq(h.seniorSupply, net);
+    }
+
+    function Math_mulDiv(uint256 a, uint256 b, uint256 d) internal pure returns (uint256) {
+        return (a / d) * b + ((a % d) * b) / d;
+    }
+
     /// @notice Everything a term sheet needs, in three calls, with no wallet and nothing stored.
     function test_aStrangerCanReadTheWholeInstrument() public view {
         StampLens.Terms memory t = lens.terms(series);

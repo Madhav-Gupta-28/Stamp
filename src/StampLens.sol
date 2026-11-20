@@ -2,6 +2,7 @@
 pragma solidity 0.8.28;
 
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
 
 import {CircuitPin, Pin} from "./CircuitPin.sol";
@@ -161,7 +162,11 @@ contract StampLens {
         // The bound of ARCHITECTURE.md section 8.2, computed live so anyone can check it.
         uint256 ONE = s.ONE();
         uint256 owed = h.phase == 1
-            ? (h.seniorSupply * h.w) / ONE + (h.juniorSupply * (ONE - h.w)) / ONE
+            // `mulDiv`, not `*` then `/`, because that is what `StampSeries._claim` uses. A
+            // lens that overflows where the vault does not would refuse to describe a position
+            // the vault can settle, and section 5.9's claim is that this cannot disagree with
+            // the chain.
+            ? Math.mulDiv(h.seniorSupply, h.w, ONE) + Math.mulDiv(h.juniorSupply, ONE - h.w, ONE)
             : (h.seniorSupply < h.juniorSupply ? h.seniorSupply : h.juniorSupply);
         h.solvent = h.collateralHeld >= owed;
     }
@@ -308,7 +313,9 @@ contract StampLens {
     {
         (escrowed, askPerLeg, quote) = s.offers(maker);
         if (escrowed == 0 || amount == 0 || amount > escrowed) return (escrowed, askPerLeg, quote, 0, false);
-        cost = (amount * askPerLeg) / s.claimScale();
+        // Identical arithmetic to `StampSeries.take`, down to the rounding and the overflow
+        // behaviour, so a quote here is the cost there.
+        cost = Math.mulDiv(amount, askPerLeg, s.claimScale());
         takeable = cost != 0 && block.timestamp < s.observeAt() && uint8(s.phase()) == 0;
     }
 
@@ -323,7 +330,7 @@ contract StampLens {
     {
         (escrowed, askPerLeg, quote) = s.offers(maker);
         if (escrowed != 0 && amount != 0 && amount <= escrowed) {
-            cost = (amount * askPerLeg) / s.claimScale();
+            cost = Math.mulDiv(amount, askPerLeg, s.claimScale());
             takeable = cost != 0 && block.timestamp < s.observeAt() && uint8(s.phase()) == 0;
         }
         if (quote != address(0)) q = checkQuote(quote);
