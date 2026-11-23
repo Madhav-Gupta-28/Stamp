@@ -19,7 +19,7 @@ function el(id) {
       set textContent(v) { this._t = String(v); },
       get innerHTML() { return this._h; },
       set innerHTML(v) { this._h = String(v); },
-      setAttribute() {}, addEventListener() {},
+      setAttribute() {}, addEventListener(ev, fn) { (this._ls || (this._ls = {}))[ev] = fn; },
       querySelectorAll() { return []; },
       querySelector() { return el(id + "q"); }
     });
@@ -141,6 +141,87 @@ chk("the quote asset was read from the chain",
   WAL.s.quote.toLowerCase() === "0x2a3074db80dc6e6b68ff88ef0e56833bcea52121");
 chk("the offer is takeable", WAL.offer.takeable === true);
 chk("claimScale was read, not assumed", WAL.s.claimScale === 1000000n);
+
+// ---------------------------------------------------------------------------------------
+// The take path, driven for real against the live chain with a wallet that records instead
+// of signing. Every check below is a bug that was actually in this file and is not any more.
+// ---------------------------------------------------------------------------------------
+console.log("\n== the take path, with a recording wallet ==");
+const FAKE = "0x1111111111111111111111111111111111111111";
+const sent = [];
+sandbox.__eth = {
+  request: async ({ method, params }) => {
+    if (method === "eth_chainId") return "0xc4";
+    if (method === "eth_requestAccounts") return [FAKE];
+    if (method === "eth_sendTransaction") { sent.push(params[0]); return "0x" + "ab".repeat(32); }
+    return null;
+  },
+  on() {}
+};
+sandbox.window.ethereum = sandbox.__eth;
+vm.runInContext("waitFor = async () => ({ status: '0x1' });", ctx);   // the fake hash has no receipt
+g("wireDesk")();
+await el("wConnect")._ls.click();
+
+// A successful connect must leave the button saying so. `guard` used to restore the label it
+// captured on entry, which turned "Connected" back into an invitation to connect again.
+chk("the connect button stops inviting a connection", el("wConnect").textContent === "Connected");
+chk("the account is shown", /on X Layer$/.test(el("wWho").textContent));
+
+// A leg count is a quantity somebody typed, not a numeric literal. `BigInt()` accepted "0x2"
+// as two and threw its own internal text onto the page for "1.5".
+const press = () => el("wTake")._ls.click();
+for (const bad of ["1.5", "1e3", "abc", "0x2", "0b11", "-1", "", "0", "."]) {
+  el("takeAmt").value = bad;
+  sent.length = 0;
+  await press();
+  chk(`a leg count of ${JSON.stringify(bad)} signs nothing`, sent.length === 0);
+  chk(`  ...and says why in this page's own words, not BigInt's`,
+    !/BigInt/.test(el("wLog").innerHTML));
+}
+
+// The calldata for a real take, checked field by field.
+el("takeAmt").value = "3";
+sent.length = 0;
+await press();
+chk("three legs builds exactly one transaction", sent.length === 1);
+if (sent.length === 1) {
+  const d = sent[0].data.replace(/^0x/, "");
+  chk("it goes to the series, not the lens",
+    sent[0].to.toLowerCase() === WAL.s.addr.toLowerCase());
+  chk("the selector is take()", "0x" + d.slice(0, 8) === SEL.take);
+  chk("the maker is the one resting the offer",
+    "0x" + d.slice(32, 72) === g("MAKER").toLowerCase());
+  chk("the amount is 3 x claimScale",
+    BigInt("0x" + d.slice(72, 136)) === 3n * WAL.s.claimScale);
+  chk("maxCost is the quote for 3, not a blank cheque",
+    BigInt("0x" + d.slice(136, 200)) === WAL.offer.cost &&
+    BigInt("0x" + d.slice(136, 200)) !== (1n << 256n) - 1n);
+  chk("the calldata is exactly 4 + 32*3 bytes", d.length / 2 === 100);
+}
+
+// If the quote cannot be refreshed, the page must not sign. It used to spend a `maxCost` from
+// an older, smaller quote, which reverts on chain and costs the viewer gas for nothing.
+el("takeAmt").value = "1";
+await g("deskRead")();
+el("takeAmt").value = "500";
+const realFetch = sandbox.fetch;
+sandbox.fetch = async () => { throw new Error("network down"); };
+sent.length = 0;
+await press();
+sandbox.fetch = realFetch;
+chk("a quote that cannot be refreshed signs nothing", sent.length === 0);
+chk("  ...and says so rather than failing silently",
+  /could not be re-read/.test(el("wLog").innerHTML));
+
+// Money must not be formatted by the viewer's locale: de-DE groups with "." and would render
+// 1,234,567.89 as "1.234.567.890000", where grouping and decimal point are the same character.
+console.log("\n== number formatting is the same everywhere ==");
+const fromUnits = g("fromUnits");
+chk("grouping uses a comma regardless of locale",
+  fromUnits(1234567890123n, 6) === "1,234,567.890123");
+chk("no locale separator leaks in", !/\u00a0|\u202f/.test(fromUnits(1234567890123n, 6)));
+chk("num() groups with a comma too", g("num")(1234567n) === "1,234,567");
 
 console.log(fails ? "\n" + fails + " FAILED" : "\nall live checks passed");
 process.exit(fails ? 1 : 0);

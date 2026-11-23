@@ -410,8 +410,13 @@ const fmtW = w => {                       // exact, not via float: w has 18 deci
   const d = w.toString().padStart(19,"0");
   return d.slice(0, d.length-18) + "." + d.slice(d.length-18);
 };
-const bps  = w => (Number(w*10000n/ONE)).toLocaleString();
-const num  = n => Number(n).toLocaleString();
+/* Group digits with an explicit comma rather than `toLocaleString()`. The locale version is
+   whatever the viewer's browser is set to: in de-DE it returns "1.234.567", so a balance of
+   1,234,567.89 renders as "1.234.567.890000" and the grouping separator is indistinguishable
+   from the decimal point. A money readout must not depend on where the reader happens to be. */
+const group = d => d.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+const bps  = w => group(String(Number(w*10000n/ONE)));
+const num  = n => group(BigInt(n).toString());
 const ts   = t => t===0n ? "—" : new Date(Number(t)*1000).toISOString().replace("T"," ").slice(0,19)+"Z";
 const dur  = s => { s=Number(s); if(!s) return "0 s";
   const d=Math.floor(s/86400), h=Math.floor(s%86400/3600), m=Math.floor(s%3600/60);
@@ -446,8 +451,16 @@ function fromUnits(v, decimals, maxFrac){
   let frac = d.slice(d.length-decimals);
   if (maxFrac !== undefined) frac = frac.slice(0, maxFrac);
   frac = frac.replace(/0+$/, "");
-  const whole = BigInt(d.slice(0, d.length-decimals)).toLocaleString();
+  const whole = group(BigInt(d.slice(0, d.length-decimals)).toString());
   return frac ? whole + "." + frac : whole;
+}
+/* A whole count, parsed exactly. `BigInt()` is not usable here: it throws a raw internal
+   message ("Cannot convert 1.5 to a BigInt") straight onto the page, and it silently accepts
+   "0x2", "0b11" and "0o7" as numbers -- a leg count is a quantity a person typed, not a numeric
+   literal. Returns null on anything that is not plain digits. */
+function toCount(str){
+  const t = String(str).trim();
+  return /^\d+$/.test(t) ? BigInt(t) : null;
 }
 /* mulDiv, floored -- the same direction StampSeries._claim rounds. */
 const mulDiv = (a,b,c) => (BigInt(a) * BigInt(b)) / BigInt(c);
@@ -847,7 +860,9 @@ async function send(to, data, label){
 }
 
 function deskFind(){
-  // The series that is still open AND has a resting offer from the maker. Found, not assumed.
+  // The newest series still in phase Open. Whether an offer is actually resting on it is not
+  // known until the lens is asked, which `deskRead` does -- so this finds a candidate and the
+  // readout, not this function, is what decides the desk is usable.
   for (let i = loaded.length - 1; i >= 0; i--){
     const s = loaded[i] && loaded[i].s;
     if (s && s.health && s.health.phase === 0) return s;
@@ -858,8 +873,12 @@ function deskFind(){
 async function deskRead(){
   const s = WAL.s;
   if (!s) return;
-  const legs = BigInt(document.getElementById("takeAmt").value || "0");
-  const amount = legs > 0n ? legs * s.claimScale : s.claimScale;
+  const legs = toCount(document.getElementById("takeAmt").value);
+  const amount = legs && legs > 0n ? legs * s.claimScale : s.claimScale;
+  // The quote about to be fetched is for THIS amount. Drop the previous one first: a quote that
+  // has gone stale must not be able to survive a failed refresh and be spent on the next take.
+  WAL.offer = null;
+  WAL.quotedFor = null;
 
   const reqs = [callReq(LENS, SEL.offerWithQuote + eAdr(s.addr) + eAdr(MAKER) + eU(amount))];
   // Only read balances once the quote asset has actually been resolved from the chain. The
@@ -875,11 +894,21 @@ async function deskRead(){
   if (r[0]){
     const escrowed = U(r[0],0), ask = U(r[0],1), quote = A(r[0],2), cost = U(r[0],3), takeable = B(r[0],4);
     WAL.offer = {escrowed, ask, quote, cost, takeable};
+    WAL.quotedFor = amount;          // what `cost` is the price of, checked again before signing
     s.quote = quote;
     document.getElementById("balE").textContent = fromUnits(escrowed / s.claimScale, 0);
     document.getElementById("takeCost").textContent =
       fromUnits(cost, s.quoteDecimals) + " " + (s.quoteSymbol || "quote");
-    document.getElementById("wTake").disabled = !takeable || !WAL.acct;
+    document.getElementById("wTake").disabled = !takeable || !WAL.acct || escrowed < amount;
+    // No wlog here. `deskRead` runs on every keystroke, so writing to the shared log from a
+    // read would step on whatever the last action said. "legs still on offer" going to 0 and
+    // Take going grey is the disclosure.
+  } else {
+    // The quote did not come back. Show nothing rather than the last answer: a number left on
+    // screen from a previous leg count reads as current, and `take` must not be built on it.
+    document.getElementById("balE").textContent = "—";
+    document.getElementById("takeCost").textContent = "—";
+    document.getElementById("wTake").disabled = true;
   }
   if (haveQuote && r.length > 1){
     const qd = s.quoteDecimals;
@@ -956,14 +985,17 @@ async function deskConnect(){
 
 async function guard(fn, btn){
   const b = document.getElementById(btn);
-  const was = b.textContent;
   b.disabled = true;
   try { await fn(); }
   catch(e){
     const m = (e && (e.message || e.data && e.data.message)) || String(e);
     wlog('<span class="bad">' + esc(m.slice(0, 300)) + '</span>');
   }
-  finally { b.disabled = false; b.textContent = was; await deskRead().catch(()=>{}); }
+  // The label is NOT restored here. `deskConnect` sets it to "Connected" on success, and
+  // putting back the text captured on entry turned that into "Connect a wallet" again -- the
+  // button then invited a connection it had already made. Nothing in `guard` changes the label,
+  // so there is nothing for it to put back.
+  finally { b.disabled = false; await deskRead().catch(()=>{}); }
 }
 
 function wireDesk(){
@@ -984,12 +1016,21 @@ function wireDesk(){
   }, "wApprove"));
 
   document.getElementById("wTake").addEventListener("click", () => guard(async () => {
-    await deskRead();
-    const o = WAL.offer;
-    if (!o || !o.takeable) throw new Error("the offer is not takeable right now");
-    const legs = BigInt(document.getElementById("takeAmt").value || "0");
+    const legs = toCount(document.getElementById("takeAmt").value);
+    if (legs === null) throw new Error("the number of legs must be plain digits");
     if (legs <= 0n) throw new Error("buy at least one leg");
     const amount = legs * WAL.s.claimScale;
+
+    await deskRead();
+    const o = WAL.offer;
+    // `deskRead` nulls the quote before asking and only sets it back on an answer, so a null
+    // here means the chain did not answer -- not that the offer is gone. Signing anyway would
+    // spend `maxCost` from an older, smaller quote and revert, costing gas for nothing.
+    if (!o) throw new Error("the offer could not be re-read just now, so nothing was signed. " +
+                            "Press Take again.");
+    if (WAL.quotedFor !== amount)
+      throw new Error("the quote on screen is for a different size than the one being bought");
+    if (!o.takeable) throw new Error("the offer is not takeable right now");
     if (amount > o.escrowed) throw new Error("the offer only has " +
       (o.escrowed / WAL.s.claimScale).toString() + " legs left");
     // maxCost is the exact quoted cost, not a blank cheque: if the maker has changed the ask
