@@ -154,8 +154,8 @@ export function Frozen() {
 
       <Box x={602} y={70} w={238} h={90} fill="var(--card)" />
       <text x={721} y={62} textAnchor="middle" style={mono}>the interpreter</text>
-      <text x={721} y={110} textAnchor="middle" style={label}>the same one for all</text>
-      <text x={721} y={134} textAnchor="middle" style={big}>437 processors</text>
+      <text x={721} y={110} textAnchor="middle" style={label}>the same one for</text>
+      <text x={721} y={134} textAnchor="middle" style={big}>every processor</text>
 
       {/* the thing that cannot happen */}
       <line x1={411} y1={168} x2={411} y2={196} stroke={bad} strokeWidth={1.4} strokeDasharray="4 3" />

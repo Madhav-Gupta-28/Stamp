@@ -204,7 +204,7 @@ All 385 transistors were minted in one transaction for a single 0.01 BEM protoco
 ```sh
 ./verify.sh            # the repository's own proofs, plus every pinned X Layer fact
 ./verify.sh --offline  # the local proofs alone, no RPC
-./verify.sh --full     # adds the 430-processor census and TAP-02 conformance (~8 min)
+./verify.sh --full     # adds the every-processor census and TAP-02 conformance (~8 min)
 ```
 
 It re-checks the **live deployment** too — thirteen of those checks are against mainnet: that the
@@ -247,20 +247,21 @@ Writing it falsified one of our own claims within the hour; that is in
 | `script/DeployXLayer.s.sol` | The mainnet deployment in three phases, each returning what the next needs. Refuses any chain but 196. | 5 fork tests |
 | `test/invariant/` | 16,384 random call sequences per invariant, in two suites: one from before the observation instant, one from a settled fixture with the legs split across actors. | 10 invariants |
 | `test/fork/Immutability.t.sol` | The chain facts the design rests on, so they cannot rot quietly. | 13 fork tests |
-| `tools/census.py` | All 430 processors: code size, embedded beacon, distinct code prefixes. | 430/430 |
+| `tools/census.py` | Every processor the factory lists — code size, embedded beacon, distinct code prefixes. The count is read from `cpuCount()`, never hard-coded. | all of them, 437/437 when last run |
 | `tools/conform.py` | The TAP-02 conformance run, on X Layer, for the first time. | 37/37 |
 
 ```
 forge test
-211 passed, 0 failed          # against real X Layer mainnet state, nothing mocked
+357 passed, 0 failed          # against real X Layer mainnet state, nothing mocked
                              # except the tamper cases, which exist to prove the pins fire
                              # 69 of them are an audit of the libraries: see ARCHITECTURE.md 12.0
 ```
 
-The vault exists and settles a real collar: at `S = $250` against a `$220` strike it
-records `w = 0.88`, and the floor and upside claims pay `0.88` and `0.12` of the
-collateral with nothing stranded. Still to come is the on-chain deployment and the
-DeWEB term sheet.
+The vault settles a real collar: at `S = $250` against a `$220` strike it records
+`w = 0.88`, and the floor and upside claims pay `0.88` and `0.12` of the collateral
+with nothing stranded. That path has since run twice on mainnet, above. The one
+thing still outstanding is the **DeWEB term sheet**, which is built and unpublished
+— blocked on about 0.01 OKB of gas, and on nothing else.
 [§13](./ARCHITECTURE.md#13-build-order) is the order the rest goes in.
 
 ## The security model, in one line
@@ -313,7 +314,7 @@ interpreter behind the beacon can be replaced.
 **On X Layer that stopped being true on 22 October 2026.** Both circuit beacons had
 their ownership renounced in one deliberate transaction, and the beacon address
 inside every processor proxy is a bytecode immutable rather than a storage slot. So
-the interpreter is frozen for all 430 processors, nobody can change it, and TAP-02's
+the interpreter is frozen for every processor on the chain, nobody can change it, and TAP-02's
 one remaining open question — when stored netlists become immutable — is already
 answered here, by a mechanism the specification does not mention.
 

@@ -113,7 +113,7 @@ export default function How() {
             <strong>On X Layer that stopped being true on 22 October 2026.</strong> Both circuit
             beacons had their ownership renounced in one deliberate transaction, and the beacon
             address inside every processor proxy is a bytecode immutable rather than a storage slot.
-            So the interpreter is frozen for all 437 processors, nobody can change it, and
+            So the interpreter is frozen for every processor on the chain, nobody can change it, and
             TAP-02&rsquo;s one remaining open question — when stored netlists become immutable — is
             already answered here, by a mechanism the specification does not mention.
           </>
