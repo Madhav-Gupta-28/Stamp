@@ -78,8 +78,37 @@ contract BarrierPathTest is Test {
     address maker = makeAddr("maker");
     address taker = makeAddr("taker");
 
+    /// @dev The block this file forks at.
+    ///
+    ///      Pinned, and it has to be. `B_KO` is compiled **into** the netlist fixture -- the
+    ///      barrier is a constant in the taped-out circuit, not a parameter -- so the test can
+    ///      only demonstrate a knock-out while the live feed is still printing readings below
+    ///      62,700. It was, when the fixture was built. On 23 November 2026 BTC/USD read
+    ///      $63,838 and both barrier tests began failing: `_pathMin()` came back 62,967, the
+    ///      path no longer breached its own barrier, and `./verify.sh` -- the command this
+    ///      project tells judges to run -- exited non-zero for a reason that has nothing to do
+    ///      with the code.
+    ///
+    ///      The comment in `setUp` already says "a fork test must not be a bet on mainnet's
+    ///      timing (ARCHITECTURE.md section 16.29)". That lesson was applied to the *spacing*
+    ///      of the rounds and not to their *level*, which is the same mistake one layer down.
+    ///
+    ///      Pinning mocks nothing. These are still four real Chainlink rounds read from real
+    ///      X Layer state through the real feed; they are simply the same four every time,
+    ///      which is what makes the assertion mean something. Everything else in the suite
+    ///      still forks at latest, so a change to the chain is still caught.
+    ///
+    ///      This particular block is not arbitrary. It is the one at which the backward walk
+    ///      below selects the path the specification quotes --
+    ///      `$62,871 -> $63,210 -> $62,891 -> $62,532`, section 6.6 and the README's instrument
+    ///      table -- so the documented numbers are now the numbers the suite actually reads,
+    ///      permanently, instead of being true on the afternoon they were written. The path
+    ///      straddles `B_KO`: three readings above it and the last one below, which is what
+    ///      makes the knock-out a property of the *path* rather than of the final price.
+    uint256 constant FORK_BLOCK = 76_348_032;
+
     function setUp() public {
-        vm.createSelectFork("xlayer");
+        vm.createSelectFork("xlayer", FORK_BLOCK);
 
         // Four real rounds, oldest first, chosen so that consecutive appointed instants are
         // more than `2 * WINDOW` apart. Registration rule 4c requires that: closer together,
