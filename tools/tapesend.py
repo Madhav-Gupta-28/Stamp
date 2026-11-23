@@ -216,6 +216,23 @@ def cmd_notify(args) -> int:
     settled = int.from_bytes(eth_call(series, selector("phase()")), "big") == 1
     fee_bps = int.from_bytes(eth_call(series, selector("authorFeeBps()")), "big")
 
+    # A settlement receipt for an instrument that has not settled is a false statement, and the
+    # hub would carry it to a stranger's inbox verbatim. Nothing downstream would catch it: the
+    # payload is opaque bytes to the hub, `w()` reads 0 on an open series, and the body would
+    # assert a settlement that did not happen. Refuse before the content object is built, so the
+    # tool cannot emit one even for display.
+    if not settled:
+        print(f"series        {series}")
+        print(f"circuit       #{circuit_id} on {processor}")
+        print()
+        print("[refuse] this series has not settled, so there is no settlement to report.")
+        print()
+        print("  `phase()` reads 0 (Open). A receipt built now would say \"An instrument settled")
+        print("  against your circuit\" with a weight of zero, to somebody who never agreed to")
+        print("  hear from us. No payload is printed, because a payload that says that should")
+        print("  not exist. Run this against a settled series -- series 1 or 2 in EVIDENCE.md.")
+        return 0
+
     author = owner_of(processor, circuit_id)
     to_container = container_of(processor, circuit_id)
     to_endpoint = endpoint_id(CHAIN_ID, to_container)

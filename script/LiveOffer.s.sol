@@ -55,8 +55,9 @@ contract LiveOffer is Script {
 
     uint8 constant BITS = 24;
 
-    /// @dev 1,000 units of a 6-decimal stand-in. At `ASK` that is a thousand separate takes
-    ///      before the offer is exhausted, so it does not need babysitting.
+    /// @dev 1,000 units of a 6-decimal stand-in. `authorFeeBps` takes 0.50% of it on the way
+    ///      in, so 995 legs are escrowed and -- at `ASK` -- 995 separate takes are available
+    ///      before the offer is exhausted. It does not need babysitting.
     uint256 constant POSITION = 1_000e6;
     /// @dev One quote unit per whole leg. `cost = amount * ASK / claimScale`, and `claimScale`
     ///      is 1e6, so taking one whole leg costs exactly 1 sQUOTE.
