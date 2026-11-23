@@ -35,7 +35,7 @@ interface IMintable {
 ///     TAP-02's reference implementation, and then asked again on X Layer's own interpreter;
 ///   * the processor embeds the same **ownership-renounced** beacon as the other 436 on the chain
 ///     (section 3.3), so the interpreter behind our circuit cannot be swapped either;
-///   * the circuit is a real collar -- `min(x, 5,000,000)` -- and with `expo = -6` against an
+///   * the circuit is a real collar -- `min(x, 5,000,000)` -- and with `expo = -2` against an
 ///     8-decimal feed, `x` is the BTC price in cents, so the strike is a **$50,000.00 floor**.
 ///
 /// The denominator is the observation itself (`DenomKind.Source`), so the weight is

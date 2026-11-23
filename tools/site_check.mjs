@@ -1,0 +1,146 @@
+// Drive site/index.html's own JavaScript against live X Layer, in Node, with a DOM stub.
+//
+// Checking that a page parses is not checking that it works: the four bugs this file exists
+// to catch -- the 10-call batch cap, batch replies with no `id`, ABI sign-extension turning
+// expo = -2 into an enormous number, and `a < b` unescaped into innerHTML -- were all invisible
+// to a syntax check and all visible here. Run by ./verify.sh.
+//
+//   node tools/site_check.mjs
+import fs from "node:fs";
+import vm from "node:vm";
+
+const els = new Map();
+function el(id) {
+  if (!els.has(id)) {
+    els.set(id, {
+      id, _t: "", _h: "", hidden: false, value: "", className: "", style: {},
+      max: "", min: "", step: "", disabled: false,
+      get textContent() { return this._t; },
+      set textContent(v) { this._t = String(v); },
+      get innerHTML() { return this._h; },
+      set innerHTML(v) { this._h = String(v); },
+      setAttribute() {}, addEventListener() {},
+      querySelectorAll() { return []; },
+      querySelector() { return el(id + "q"); }
+    });
+  }
+  return els.get(id);
+}
+const document = {
+  getElementById: el,
+  querySelector: (s) => el("s:" + s),
+  querySelectorAll: () => []
+};
+const sandbox = {
+  document, window: {}, fetch, console, setTimeout, clearTimeout,
+  TextDecoder, location: { reload() {} }
+};
+sandbox.globalThis = sandbox;
+const ctx = vm.createContext(sandbox);
+
+// Extract the page's own <script> so this tests the file that ships, never a copy of it.
+const page = fs.readFileSync(new URL("../site/index.html", import.meta.url), "utf8");
+const m = page.match(/\n<script>\n([\s\S]*?)\n<\/script>/);
+if (!m) throw new Error("no <script> block in site/index.html");
+let src = m[1];
+const bootAt = src.indexOf("(async function main()");
+if (bootAt < 0) throw new Error("could not find the boot IIFE");
+src = src.slice(0, bootAt);
+vm.runInContext(src, ctx);
+
+const g = (n) => vm.runInContext(n, ctx);
+let fails = 0;
+function chk(name, cond) {
+  if (!cond) { fails++; console.log("  FAIL  " + name); }
+  else console.log("  ok    " + name);
+}
+
+const FACTORY = g("FACTORY"), SEL = g("SEL"), U = g("U"), A = g("A");
+const callMany = g("callMany"), callReq = g("callReq");
+
+const cntHex = (await callMany([callReq(FACTORY, SEL.seriesCount)]))[0];
+const cnt = Number(U(cntHex, 0));
+console.log("series on the factory:", cnt);
+chk("the factory reports at least 3 series", cnt >= 3);
+
+const addrs = (await callMany(
+  Array.from({ length: cnt }, (_, i) =>
+    callReq(FACTORY, SEL.seriesAt + i.toString(16).padStart(64, "0")))
+)).map((h) => h && A(h, 0));
+
+const readSeries = g("readSeries");
+const list = [];
+for (let i = 0; i < addrs.length; i++) {
+  const s = await readSeries(addrs[i]);
+  list.push({ s });
+  console.log("  #" + (i + 1) + " " + addrs[i] +
+    " phase=" + s.health.phase + " circuit=" + s.circuitId +
+    " expo=" + s.sources[0].expo + " cap=" + s.sources[0].cap +
+    " sym=" + s.symbol + " dec=" + s.decimals);
+}
+// hand the discovered series to the page's own `loaded`
+vm.runInContext("loaded.length = 0;", ctx);
+sandbox.__list = list;
+vm.runInContext("for (const x of __list) loaded.push(x);", ctx);
+
+chk("series #3 is Open (phase 0)", list[2].s.health.phase === 0);
+chk("series #1 and #2 are Settled",
+  list[0].s.health.phase === 1 && list[1].s.health.phase === 1);
+
+const simPick = g("simPick"), simRun = g("simRun");
+simPick(2);
+await new Promise((r) => setTimeout(r, 400));
+
+async function at(price) {
+  el("simPrice").value = price;
+  await simRun();
+  return {
+    w: el("simW").textContent, f: el("simF").textContent,
+    u: el("simU").textContent, fault: el("simFault").textContent,
+    log: el("simLog").innerHTML
+  };
+}
+
+console.log("\n== simulator against the live chain ==");
+for (const p of ["40000", "50000", "60000", "80000", "61234.56"]) {
+  const r = await at(p);
+  console.log("  $" + p.padEnd(10) + " w=" + r.w.padEnd(11) +
+    " floor=" + r.f.padEnd(8) + " upside=" + r.u.padEnd(8) + " fault=" + r.fault);
+}
+
+chk("at $60,000 floor is 83.33% (= 50000/60000)", (await at("60000")).f === "83.33%");
+chk("at $40,000 floor is 100% (below the strike)", (await at("40000")).f === "100.00%");
+chk("at $50,000 floor is 100% (at the strike)", (await at("50000")).f === "100.00%");
+chk("at $80,000 floor is 62.50%", (await at("80000")).f === "62.50%");
+chk("no fault at $60,000", (await at("60000")).fault === "none");
+
+console.log("\n== hostile / edge input ==");
+chk("letters are refused", /not a price/.test((await at("abc")).log));
+chk("zero is refused, with the reason", /Zero is not/.test((await at("0")).log));
+chk("above the cap clamps and says so",
+  /clamped to the declared cap/.test((await at("999999999")).log));
+chk("a lone dot is refused", /not a price/.test((await at(".")).log));
+chk("a negative is refused", /not a price/.test((await at("-1")).log));
+
+console.log("\n== the worked split is the vault's own arithmetic ==");
+const l = (await at("60000")).log;
+chk("log shows the 100-unit split", /100 sCOLL would split into/.test(l));
+chk("log shows the dust and why", /unit(s)? in the vault/.test(l));
+console.log("   " + l.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").slice(0, 300));
+
+console.log("\n== offer desk (read path) ==");
+await g("deskInit")();
+const WAL = g("WAL");
+console.log("  legs on offer:", el("balE").textContent);
+console.log("  cost for 1:   ", el("takeCost").textContent);
+chk("the desk found the open series", !!WAL.s && WAL.s.health.phase === 0);
+chk("legs on offer is a real non-zero number",
+  /^[\d,]+$/.test(el("balE").textContent) && el("balE").textContent !== "0");
+chk("one leg costs 1 sQUOTE", el("takeCost").textContent === "1 sQUOTE");
+chk("the quote asset was read from the chain",
+  WAL.s.quote.toLowerCase() === "0x2a3074db80dc6e6b68ff88ef0e56833bcea52121");
+chk("the offer is takeable", WAL.offer.takeable === true);
+chk("claimScale was read, not assumed", WAL.s.claimScale === 1000000n);
+
+console.log(fails ? "\n" + fails + " FAILED" : "\nall live checks passed");
+process.exit(fails ? 1 : 0);

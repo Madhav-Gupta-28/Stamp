@@ -300,6 +300,8 @@ SERIES=0x752706fF54C93C2Bd699578b31D58c459138a903
 LENS=0xeC6dD80879aC41aDbC2e3c9d7a6f5DE4Fa669De7
 SCOLL=0x9eF22a0cFfBB29766a5AC634B724916afa10eea3   # series 1's stand-in collateral
 SERIES2=0x865a6a7575fA788e4C591904E694a93F605e1cC6  # the collar on our own processor
+SERIES3=0xeB8A7e010E725026a0d5D51545e139213FAC8d70  # the standing offer, open until Feb 2027
+MAKER=0x3Db269371064CE030856778340E2053a2d77e5fa    # rests the offer on series 3
 STAMP_CPU=0xCc42b53B967F341534F285010F4ffF67107B958a
 
 fsize=$(codesize $FACTORY)
@@ -400,6 +402,33 @@ if command -v curl >/dev/null 2>&1; then
     bad "the site did not answer 200 (got ${code})"
   fi
   rm -f /tmp/stamp-site.$$
+fi
+
+# ...and the page's own JavaScript is driven against the live chain in Node, because a page that
+# parses is not a page that works. tools/site_check.mjs exists for the four bugs a syntax check
+# could not see -- section 3.22.
+if command -v node >/dev/null 2>&1; then
+  if node tools/site_check.mjs >/tmp/stamp-sitejs.$$ 2>&1; then
+    ok "the site's own script answers correctly against live X Layer ($(grep -c '^  ok' /tmp/stamp-sitejs.$$) checks)"
+  else
+    bad "tools/site_check.mjs failed: $(grep -m3 'FAIL' /tmp/stamp-sitejs.$$ | tr '\n' ' ')"
+  fi
+  rm -f /tmp/stamp-sitejs.$$
+fi
+
+# Series 3 exists so that reading is not the only thing a stranger can do. If the offer is empty
+# or the series has closed, the README's central invitation is dead and that is a failure here.
+s3_phase=$(rpc_retry cast call $SERIES3 'phase()(uint8)' --rpc-url "$RPC")
+assert "series 3 is still Open for trading" "0" "$s3_phase"
+s3_offer=$(rpc_retry cast call $LENS 'offer(address,address,uint256)(uint256,uint256,address,uint256,bool)' \
+  $SERIES3 $MAKER 1000000 --rpc-url "$RPC" | sed 's/ \[[^]]*\]//g')
+s3_escrowed=$(printf '%s' "$s3_offer" | sed -n 1p)
+s3_takeable=$(printf '%s' "$s3_offer" | sed -n 5p)
+assert "series 3's offer is takeable by anyone" "true" "$s3_takeable"
+if [ "${s3_escrowed:-0}" -ge 1000000 ] 2>/dev/null; then
+  ok "series 3 has $((s3_escrowed / 1000000)) legs still on offer"
+else
+  bad "series 3's offer is exhausted (escrowed=${s3_escrowed}) -- run PHASE=refill"
 fi
 
 curve=$(rpc_retry cast call $LENS "payoffCurve(address,uint256,uint256,uint256)(uint256[],uint256[],uint8[])" \

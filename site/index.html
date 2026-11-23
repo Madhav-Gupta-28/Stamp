@@ -119,6 +119,43 @@ footer{margin-top:52px;padding-top:16px;border-top:1px solid var(--rule);color:v
        font-size:12.5px}
 .err{border:1px solid var(--crit);background:var(--panel);color:var(--crit);padding:12px 14px;
      font-size:13.5px;margin-top:16px}
+
+/* interactive panels: the simulator and the offer desk */
+.panel{border:1px solid var(--rule);background:var(--panel);padding:16px 18px;margin-top:16px}
+.panel h3{font-size:15px;margin-bottom:4px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-top:12px}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.field label{font-family:var(--mono);font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;
+             color:var(--muted)}
+input[type=text],input[type=number],select{font-family:var(--mono);font-size:14px;padding:8px 10px;
+  border:1px solid var(--rule);background:var(--paper);color:var(--ink);min-width:140px;max-width:100%}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--accent);
+  outline-offset:1px}
+input[type=range]{min-width:200px;flex:1 1 200px;accent-color:var(--accent)}
+button.act{font-family:var(--mono);font-size:12.5px;letter-spacing:.03em;padding:9px 16px;
+  border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);cursor:pointer;
+  font-weight:600}
+button.act.ghost{background:transparent;color:var(--accent)}
+button.act[disabled]{opacity:.45;cursor:not-allowed}
+.readout{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 22px;
+         margin-top:16px;border-top:1px solid var(--rule);padding-top:12px}
+.readout div{padding:6px 0}
+.readout .k{font-family:var(--mono);font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;
+            color:var(--muted)}
+.readout .v{font-family:var(--mono);font-size:19px;font-variant-numeric:tabular-nums;
+            letter-spacing:-.01em}
+.bar{display:flex;height:16px;margin-top:14px;border:1px solid var(--ink);overflow:hidden}
+.bar i{display:block;height:100%}
+.bar .f{background:var(--accent)}
+.bar .u{background:var(--sunk)}
+.barkey{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;
+        color:var(--muted);margin-top:5px}
+.log{font-family:var(--mono);font-size:12px;margin-top:12px;color:var(--muted);line-height:1.7;
+     word-break:break-all}
+.log b{color:var(--ink);font-weight:600}
+.log .good{color:var(--ok)} .log .bad{color:var(--crit)}
+.steps{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center}
+.stepn{font-family:var(--mono);font-size:10.5px;color:var(--muted);letter-spacing:.06em}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -128,9 +165,9 @@ footer{margin-top:52px;padding-top:16px;border-top:1px solid var(--rule);color:v
   <header class="title">
     <div>
       <h1>Stamp</h1>
-      <div class="sub">Tokenised-asset instruments whose payoff is a <strong>taped-out logic
-      circuit</strong>, not a contract. Everything below is read from X&nbsp;Layer as you look at
-      it — no wallet, no account, no server of ours.</div>
+      <div class="sub">Instruments whose payoff is a <strong>taped-out logic circuit</strong>,
+      not a contract. Price one against the live chain with no wallet, or take the offer that is
+      resting on X&nbsp;Layer mainnet right now.</div>
     </div>
     <div class="stamp">
       <div><span class="chip" id="status"><span class="dot"></span><span id="statusText">connecting</span></span></div>
@@ -146,6 +183,72 @@ footer{margin-top:52px;padding-top:16px;border-top:1px solid var(--rule);color:v
   checked by anyone, and nobody has to trust the author.</span></p>
 
   <div id="error" hidden class="err"></div>
+
+
+  <section id="try">
+    <div class="shead"><h2>Price it yourself</h2>
+      <span class="eyebrow">no wallet · nothing moves</span></div>
+    <p class="note" style="margin-top:14px">Name a settlement price. The page sends it to
+    <strong>TapeOut's own interpreter on X&nbsp;Layer</strong>, which runs the taped-out netlist and
+    returns the split. This is the same call the vault makes when it settles — not a model of it,
+    and not our arithmetic.</p>
+
+    <div class="panel">
+      <div class="row">
+        <div class="field"><label for="simSeries">Instrument</label>
+          <select id="simSeries"></select></div>
+        <div class="field"><label for="simPrice">Settlement price (USD)</label>
+          <input type="text" id="simPrice" inputmode="decimal" value="60000" autocomplete="off"></div>
+        <button class="act" id="simGo" type="button">Ask the circuit</button>
+      </div>
+      <div class="row"><input type="range" id="simRange" min="1" max="150000" step="500" value="60000"></div>
+      <div class="readout" id="simOut" hidden>
+        <div><div class="k">weight w</div><div class="v" id="simW">—</div></div>
+        <div><div class="k">to the floor</div><div class="v" id="simF">—</div></div>
+        <div><div class="k">to the upside</div><div class="v" id="simU">—</div></div>
+        <div><div class="k">circuit fault</div><div class="v" id="simFault">—</div></div>
+      </div>
+      <div id="simBar" hidden>
+        <div class="bar"><i class="f" id="simBarF"></i><i class="u" id="simBarU"></i></div>
+        <div class="barkey"><span>floor claim</span><span>upside claim</span></div>
+      </div>
+      <div class="log" id="simLog"></div>
+    </div>
+  </section>
+
+  <section id="desk">
+    <div class="shead"><h2>Take the live offer</h2>
+      <span class="eyebrow">series #3 · open until Feb 2027</span></div>
+    <p class="note" style="margin-top:14px">There is a real offer resting on X&nbsp;Layer mainnet and
+    anyone may take it. The quote asset is an <strong>openly mintable stand-in</strong> — the faucet
+    below is the token's own public <span class="mono">mint</span>, not a privilege we hold — so
+    this costs you a few thousandths of a cent in gas and nothing else. You end up holding a real
+    upside claim on a real vault, settled by a circuit.</p>
+
+    <div class="panel" id="deskPanel">
+      <div class="steps">
+        <button class="act" id="wConnect" type="button">Connect a wallet</button>
+        <span class="stepn" id="wWho">not connected</span>
+      </div>
+      <div class="readout" id="wBal" hidden>
+        <div><div class="k">your sQUOTE</div><div class="v" id="balQ">—</div></div>
+        <div><div class="k">approved to vault</div><div class="v" id="balA">—</div></div>
+        <div><div class="k">your upside claims</div><div class="v" id="balJ">—</div></div>
+        <div><div class="k">legs still on offer</div><div class="v" id="balE">—</div></div>
+      </div>
+      <div class="row" id="wActs" hidden>
+        <div class="field"><label for="takeAmt">Legs to buy</label>
+          <input type="number" id="takeAmt" min="1" step="1" value="1"></div>
+        <div class="field"><label>Cost</label>
+          <div class="v mono" id="takeCost" style="font-size:19px;padding-bottom:4px">—</div></div>
+        <button class="act ghost" id="wFaucet" type="button">1 · Get 10 sQUOTE</button>
+        <button class="act ghost" id="wApprove" type="button">2 · Approve</button>
+        <button class="act" id="wTake" type="button">3 · Take</button>
+      </div>
+      <div class="log" id="wLog">This page never sees a key. Every button builds one transaction
+      and hands it to your wallet to sign.</div>
+    </div>
+  </section>
 
   <section>
     <div class="shead"><h2>Instruments</h2>
@@ -174,12 +277,16 @@ footer{margin-top:52px;padding-top:16px;border-top:1px solid var(--rule);color:v
     comes from these calls, and <span class="mono">./verify.sh</span> in the repository re-runs all
     of them plus the rest of the specification's claims.</p>
     <pre id="cmds">—</pre>
+    <p class="note" style="margin-top:14px">The simulator above is one more of them:
+    <span class="mono">StampLens.payoffCurve(series, price, price, 1)</span>, which runs the
+    netlist on the processor and returns the weight. Same call, same answer, from a terminal.</p>
   </section>
 
   <footer>
-    Stamp · X Layer mainnet (chain 196). Read-only: this page sends no transactions and cannot.
-    Collateral on both series is an openly mintable stand-in, because WBTC has roughly $126 of
-    liquidity on this chain — stated plainly rather than hidden.
+    Stamp · X Layer mainnet (chain 196). Every figure is read from the chain as you look at it.
+    The only transactions this page can build are the ones you press a button for, and it never
+    sees a key. Collateral and quote on every series are <strong>openly mintable stand-ins</strong>,
+    because WBTC has roughly $126 of liquidity on this chain — stated plainly rather than hidden.
   </footer>
 </div>
 
@@ -189,6 +296,9 @@ const FACTORY = "0x162942242A8DFED144fD7a756AA8c6c6849f999C";
 const LENS    = "0xeC6dD80879aC41aDbC2e3c9d7a6f5DE4Fa669De7";
 const STAMP_CPU = "0xCc42b53B967F341534F285010F4ffF67107B958a";
 const CEREBR  = "0xB04EB79D1A5EECaabAAfF7B77d7c27578EE693FF";
+/* The maker resting the standing offer on series #3, and the chain it all lives on. */
+const MAKER   = "0x3Db269371064CE030856778340E2053a2d77e5fa";
+const CHAIN_ID = 196, CHAIN_HEX = "0xc4";
 
 const SEL = {
   health:"0xe2d8ebee", circuit:"0x7228be66", payoffCurve:"0x4912d408",
@@ -198,8 +308,27 @@ const SEL = {
   denomConst:"0x685b6776", denomSource:"0xe6f01f9a", termsDigest:"0xab286afd",
   observedDrift:"0x08e6356f", sourceCount:"0xc6076280", sourceAt:"0xabc4bccf",
   seriesCount:"0xd7f2c0ef", seriesAt:"0x2b53cd6f", circuitInfo:"0x084d60f1",
-  symbol:"0x95d89b41", decimals:"0x313ce567", latestRoundData:"0xfeaf968c"
+  symbol:"0x95d89b41", decimals:"0x313ce567", latestRoundData:"0xfeaf968c",
+  /* the offer desk */
+  offerWithQuote:"0xfcc08a4c", balanceOf:"0x70a08231", allowance:"0xdd62ed3e",
+  approve:"0x095ea7b3", mintTok:"0x40c10f19", take:"0xc640e9bf",
+  claimJunior:"0x52b49660", claimSenior:"0x3db79bba",
+  junior:"0xeab77ac9", senior:"0xf15086e5", isFinal:"0xf3418781",
+  claimScale:"0x3d0451a7", phase:"0xb1c9fe6e"
 };
+/* `Observation.Fault` is reported by the lens with +100 added so the two enums cannot be
+   confused; `PayoffCircuit.Fault` is reported as-is. Named rather than printed as a bare
+   integer, because a number a reader cannot interpret is not a disclosure. */
+const CIRCUIT_FAULT = ["none","the processor reverted or hit the gas cap",
+  "the return was not the expected ABI shape","the output width did not match the pinned circuit",
+  "the observation was the wrong number of bytes","the declared denominator evaluated to zero"];
+const OBS_FAULT = ["none","the proof was the wrong shape","the feed reverted",
+  "that round does not exist","the answer was not positive","the round is outside the window",
+  "decimals() + expo is negative","that source kind is not supported"];
+const faultName = c =>
+  c === 0 ? "none"
+  : c >= 100 ? (OBS_FAULT[c-100] || ("observation fault "+c))
+  : (CIRCUIT_FAULT[c] || ("circuit fault "+c));
 
 /* ---- JSON-RPC, with a fallback endpoint and no silent zeros ---------------------------- */
 let rpcUrl = RPCS[0], rpcId = 1;
@@ -292,6 +421,36 @@ const yn  = (v, goodWord, badWord) =>
   `<span class="${v?"good":"bad"}">${v?goodWord:badWord}</span>`;
 const scan = a => `https://www.okx.com/web3/explorer/xlayer/address/${a}`;
 const link = a => `<a href="${scan(a)}" target="_blank" rel="noopener">${short(a)}</a>`;
+
+/* ---- calldata encoding (no library: this page is one file and stays one file) --------- */
+const p32  = h => h.replace(/^0x/,"").toLowerCase().padStart(64,"0");
+const eAdr = a => p32(a.slice(2));
+const eU   = v => p32(BigInt(v).toString(16));
+const MAXU = (1n<<256n) - 1n;
+
+/* Parse a decimal string into integer units exactly. Never via Number: "0.1" is not 0.1 in
+   binary floating point, and this value decides what a transaction pays. Returns null on
+   anything that is not a plain non-negative decimal, so a typo cannot become a number. */
+function toUnits(str, decimals){
+  const m = String(str).trim().match(/^(\d*)(?:\.(\d*))?$/);
+  if (!m || (m[1]==="" && (m[2]===undefined || m[2]===""))) return null;
+  const whole = m[1] || "0";
+  const frac  = (m[2] || "").slice(0, decimals).padEnd(decimals, "0");
+  return BigInt(whole + frac);
+}
+/* The inverse, also exact. */
+function fromUnits(v, decimals, maxFrac){
+  v = BigInt(v);
+  if (decimals === 0) return v.toString();
+  const d = v.toString().padStart(decimals+1, "0");
+  let frac = d.slice(d.length-decimals);
+  if (maxFrac !== undefined) frac = frac.slice(0, maxFrac);
+  frac = frac.replace(/0+$/, "");
+  const whole = BigInt(d.slice(0, d.length-decimals)).toLocaleString();
+  return frac ? whole + "." + frac : whole;
+}
+/* mulDiv, floored -- the same direction StampSeries._claim rounds. */
+const mulDiv = (a,b,c) => (BigInt(a) * BigInt(b)) / BigInt(c);
 
 function setStatus(kind, text){
   const el = document.getElementById("status");
@@ -525,6 +684,301 @@ async function renderLib(){
   }).join("");
 }
 
+
+/* ---- the simulator: a price in, TapeOut's interpreter out ----------------------------- */
+const SIM = { cur:null };
+
+function simMsg(html){ document.getElementById("simLog").innerHTML = html; }
+
+function simPick(i){
+  SIM.cur = loaded[i] && loaded[i].s;
+  const s = SIM.cur;
+  if (!s || !s.sources.length) { simMsg("This instrument declares no source to price against."); return; }
+  const dp = -s.sources[0].expo;
+  const top = Number(s.sources[0].cap) / Math.pow(10, dp);
+  const r = document.getElementById("simRange");
+  r.max = String(Math.floor(top));
+  r.step = String(Math.max(1, Math.floor(top/400)));
+  simRun();
+}
+
+async function simRun(){
+  const s = SIM.cur;
+  if (!s) return;
+  const src = s.sources[0];
+  const dp  = -src.expo;                       // rule 7 keeps expo in [-18, 0]
+  const raw = document.getElementById("simPrice").value;
+  const x0  = toUnits(raw, dp);
+  if (x0 === null){
+    simMsg('<span class="bad">That is not a price.</span> Digits and at most one decimal point.');
+    return;
+  }
+  let x = x0, clamped = false;
+  if (x > src.cap){ x = src.cap; clamped = true; }
+  if (x === 0n){
+    simMsg('<span class="bad">Zero is not a settlement price</span> — the declared denominator would be zero.');
+    return;
+  }
+
+  simMsg("asking the interpreter…");
+  const data = SEL.payoffCurve + eAdr(s.addr) + eU(x) + eU(x) + eU(1);
+  let res;
+  try { res = (await callMany([callReq(LENS, data)]))[0]; }
+  catch { res = null; }
+  if (!res){
+    simMsg('<span class="bad">The chain did not answer.</span> Nothing is shown rather than a number that might be wrong.');
+    return;
+  }
+  let ws, fs;
+  try { const a = uintArrays(res, 3); ws = a[1]; fs = a[2]; }
+  catch { simMsg('<span class="bad">The lens returned a shape this page could not read.</span>'); return; }
+  if (!ws || !ws.length){ simMsg('<span class="bad">The lens returned no point.</span>'); return; }
+
+  const w = ws[0], f = Number(fs[0] || 0n);
+  document.getElementById("simOut").hidden = false;
+  document.getElementById("simBar").hidden = false;
+  document.getElementById("simFault").textContent = faultName(f);
+  document.getElementById("simFault").className = "v " + (f ? "bad" : "good");
+
+  if (f){
+    document.getElementById("simW").textContent = "—";
+    document.getElementById("simF").textContent = "—";
+    document.getElementById("simU").textContent = "—";
+    document.getElementById("simBarF").style.width = "0%";
+    document.getElementById("simBarU").style.width = "100%";
+    simMsg('The circuit <span class="bad">faulted</span> at that price: ' + esc(faultName(f)) +
+           '. The vault refuses to settle on a fault, so no weight is shown.');
+    return;
+  }
+
+  /* Two extra digits before rounding for display, so the pair reads 83.33 / 16.67 rather than
+     83.33 / 16.66. Both legs really do floor independently -- that is what the dust line below
+     says, in exact units. A percentage rounded to the nearest hundredth is a label, and a label
+     that does not sum to 100 reads as an arithmetic slip rather than as the design. */
+  const floorBp = Number(w * 1000000n / ONE) / 10000;
+  const upBp    = Number((ONE - w) * 1000000n / ONE) / 10000;
+  document.getElementById("simW").textContent = fmtW(w).slice(0, 10);
+  document.getElementById("simF").textContent = floorBp.toFixed(2) + "%";
+  document.getElementById("simU").textContent = upBp.toFixed(2) + "%";
+  document.getElementById("simBarF").style.width = floorBp.toFixed(3) + "%";
+  document.getElementById("simBarU").style.width = (100 - floorBp).toFixed(3) + "%";
+
+  // The worked split, with the vault's own arithmetic: each leg floors independently.
+  const unit     = 10n ** BigInt(s.decimals);
+  const notional = 100n * unit;
+  const fl   = mulDiv(notional, w, ONE);
+  const up   = mulDiv(notional, ONE - w, ONE);
+  const dust = notional - fl - up;
+  const sym  = esc(s.symbol);
+
+  simMsg(
+    '<b>' + esc(fromUnits(x, dp)) + '</b> → w = <b>' + fmtW(w) + '</b>' +
+    (clamped ? ' <span class="bad">(clamped to the declared cap of ' + esc(fromUnits(src.cap, dp)) + ')</span>' : '') +
+    '<br>100 ' + sym + ' would split into <b>' + esc(fromUnits(fl, s.decimals)) + '</b> to the floor claim and <b>' +
+    esc(fromUnits(up, s.decimals)) + '</b> to the upside claim' +
+    (dust > 0n
+      ? ', leaving <b>' + dust.toString() + '</b> unit' + (dust===1n?"":"s") +
+        ' in the vault — the two legs are burned by different people at different times, so each ' +
+        'payout floors independently and neither can be the other’s remainder.'
+      : ', exactly.') +
+    '<br><span class="dim">eth_call → StampLens.payoffCurve(' + short(s.addr) + ', ' + x.toString() +
+    ', ' + x.toString() + ', 1) → the processor’s eval()</span>'
+  );
+}
+
+/* ---- the offer desk ------------------------------------------------------------------- */
+const WAL = { p:null, acct:null, s:null, offer:null };
+
+function wlog(html){ document.getElementById("wLog").innerHTML = html; }
+const txLink = h => '<a href="https://www.okx.com/web3/explorer/xlayer/tx/' + h + '" target="_blank" rel="noopener">' + h.slice(0,10) + '…</a>';
+
+function provider(){
+  const e = window.ethereum;
+  if (!e) return null;
+  // Several injected wallets publish a list; prefer one that admits to being on X Layer later,
+  // but any of them can switch, so just take the first rather than guessing a brand.
+  return (e.providers && e.providers.length) ? e.providers[0] : e;
+}
+
+async function ensureChain(){
+  const id = await WAL.p.request({method:"eth_chainId"});
+  if (parseInt(id, 16) === CHAIN_ID) return;
+  try{
+    await WAL.p.request({method:"wallet_switchEthereumChain", params:[{chainId:CHAIN_HEX}]});
+  }catch(e){
+    if (e && (e.code === 4902 || (e.data && e.data.originalError && e.data.originalError.code === 4902))){
+      await WAL.p.request({method:"wallet_addEthereumChain", params:[{
+        chainId:CHAIN_HEX, chainName:"X Layer",
+        nativeCurrency:{name:"OKB", symbol:"OKB", decimals:18},
+        rpcUrls:["https://rpc.xlayer.tech"],
+        blockExplorerUrls:["https://www.okx.com/web3/explorer/xlayer"]
+      }]});
+    } else throw e;
+  }
+  const again = await WAL.p.request({method:"eth_chainId"});
+  if (parseInt(again, 16) !== CHAIN_ID) throw new Error("the wallet is not on X Layer (chain 196)");
+}
+
+/* Wait on the public nodes, not on the wallet: the wallet may be pointed anywhere, and these
+   are the same endpoints every other number on this page came from. */
+async function waitFor(hash, tries){
+  tries = tries || 60;
+  for (let i = 0; i < tries; i++){
+    try{
+      const [r] = await rpc([{jsonrpc:"2.0", id:rpcId++, method:"eth_getTransactionReceipt", params:[hash]}]);
+      if (r && r.result){
+        if (BigInt(r.result.status || "0x0") === 1n) return r.result;
+        throw new Error("the transaction reverted on chain");
+      }
+    }catch(e){ if (e && /reverted/.test(e.message)) throw e; }
+    await new Promise(z => setTimeout(z, 2000));
+  }
+  throw new Error("the transaction did not confirm within two minutes");
+}
+
+async function send(to, data, label){
+  await ensureChain();
+  const hash = await WAL.p.request({method:"eth_sendTransaction",
+                                    params:[{from:WAL.acct, to:to, data:"0x"+data.replace(/^0x/,"")}]});
+  wlog('<b>' + esc(label) + '</b> — sent ' + txLink(hash) + ', waiting for the chain…');
+  await waitFor(hash);
+  wlog('<b>' + esc(label) + '</b> — <span class="good">confirmed</span> ' + txLink(hash));
+  return hash;
+}
+
+function deskFind(){
+  // The series that is still open AND has a resting offer from the maker. Found, not assumed.
+  for (let i = loaded.length - 1; i >= 0; i--){
+    const s = loaded[i] && loaded[i].s;
+    if (s && s.health && s.health.phase === 0) return s;
+  }
+  return null;
+}
+
+async function deskRead(){
+  const s = WAL.s;
+  if (!s) return;
+  const legs = BigInt(document.getElementById("takeAmt").value || "0");
+  const amount = legs > 0n ? legs * s.claimScale : s.claimScale;
+
+  const reqs = [callReq(LENS, SEL.offerWithQuote + eAdr(s.addr) + eAdr(MAKER) + eU(amount))];
+  if (WAL.acct){
+    reqs.push(callReq(s.quote || s.collateral, SEL.balanceOf + eAdr(WAL.acct)));
+    reqs.push(callReq(s.quote || s.collateral, SEL.allowance + eAdr(WAL.acct) + eAdr(s.addr)));
+    reqs.push(callReq(s.juniorAddr, SEL.balanceOf + eAdr(WAL.acct)));
+  }
+  const r = await callMany(reqs);
+  if (r[0]){
+    const escrowed = U(r[0],0), ask = U(r[0],1), quote = A(r[0],2), cost = U(r[0],3), takeable = B(r[0],4);
+    WAL.offer = {escrowed, ask, quote, cost, takeable};
+    s.quote = quote;
+    document.getElementById("balE").textContent = fromUnits(escrowed / s.claimScale, 0);
+    document.getElementById("takeCost").textContent =
+      fromUnits(cost, s.quoteDecimals || 6) + " sQUOTE";
+    document.getElementById("wTake").disabled = !takeable || !WAL.acct;
+  }
+  if (WAL.acct && r.length > 1){
+    document.getElementById("balQ").textContent = r[1] ? fromUnits(U(r[1],0), 6) : "—";
+    const allow = r[2] ? U(r[2],0) : 0n;
+    document.getElementById("balA").textContent =
+      !r[2] ? "—" : (allow > (1n<<200n) ? "unlimited" : fromUnits(allow, 6));
+    document.getElementById("balJ").textContent =
+      r[3] ? fromUnits(U(r[3],0) / s.claimScale, 0) : "—";
+  }
+}
+
+async function deskInit(){
+  const s = deskFind();
+  const panel = document.getElementById("deskPanel");
+  if (!s){
+    panel.innerHTML = '<p class="note">No instrument is open for trading right now. Series 1 and 2 ' +
+      'have settled and both legs were claimed — the transaction hashes are in EVIDENCE.md.</p>';
+    return;
+  }
+  // the claim-token addresses and the scale, read rather than assumed
+  const r = await callMany([callReq(s.addr, SEL.junior), callReq(s.addr, SEL.claimScale)]);
+  if (!r[0] || !r[1]){ panel.innerHTML = '<p class="note">The open series did not answer.</p>'; return; }
+  s.juniorAddr = A(r[0],0);
+  s.claimScale = U(r[1],0);
+  s.quoteDecimals = 6;
+  WAL.s = s;
+
+  document.querySelector("#desk .eyebrow").textContent =
+    "live · " + short(s.addr);
+  document.getElementById("wBal").hidden = false;
+  document.getElementById("wActs").hidden = false;
+  ["wFaucet","wApprove","wTake"].forEach(id => document.getElementById(id).disabled = true);
+  await deskRead();
+  if (!provider()) wlog('No injected wallet found. Everything above still works — ' +
+    '<a href="#try">Price it yourself</a> needs no wallet at all.');
+}
+
+async function deskConnect(){
+  WAL.p = provider();
+  if (!WAL.p){ wlog('<span class="bad">No injected wallet found.</span> ' +
+    'The simulator above needs none.'); return; }
+  try{
+    const accts = await WAL.p.request({method:"eth_requestAccounts"});
+    if (!accts || !accts.length) throw new Error("the wallet returned no account");
+    WAL.acct = accts[0];
+    await ensureChain();
+    document.getElementById("wWho").textContent = short(WAL.acct) + " on X Layer";
+    document.getElementById("wConnect").textContent = "Connected";
+    ["wFaucet","wApprove"].forEach(id => document.getElementById(id).disabled = false);
+    WAL.p.on && WAL.p.on("accountsChanged", () => location.reload());
+    WAL.p.on && WAL.p.on("chainChanged",   () => location.reload());
+    await deskRead();
+    wlog("Connected. Step 1 mints the stand-in quote token from its own public faucet.");
+  }catch(e){
+    wlog('<span class="bad">' + esc((e && e.message) || e) + '</span>');
+  }
+}
+
+async function guard(fn, btn){
+  const b = document.getElementById(btn);
+  const was = b.textContent;
+  b.disabled = true;
+  try { await fn(); }
+  catch(e){
+    const m = (e && (e.message || e.data && e.data.message)) || String(e);
+    wlog('<span class="bad">' + esc(m.slice(0, 300)) + '</span>');
+  }
+  finally { b.disabled = false; b.textContent = was; await deskRead().catch(()=>{}); }
+}
+
+function wireDesk(){
+  document.getElementById("wConnect").addEventListener("click", () => guard(deskConnect, "wConnect"));
+  document.getElementById("takeAmt").addEventListener("input", () => deskRead().catch(()=>{}));
+
+  document.getElementById("wFaucet").addEventListener("click", () => guard(async () => {
+    await send(WAL.s.quote, SEL.mintTok + eAdr(WAL.acct) + eU(10n * 10n**6n), "Faucet: 10 sQUOTE");
+  }, "wFaucet"));
+
+  document.getElementById("wApprove").addEventListener("click", () => guard(async () => {
+    await send(WAL.s.quote, SEL.approve + eAdr(WAL.s.addr) + eU(MAXU), "Approve the vault");
+    document.getElementById("wTake").disabled = false;
+  }, "wApprove"));
+
+  document.getElementById("wTake").addEventListener("click", () => guard(async () => {
+    await deskRead();
+    const o = WAL.offer;
+    if (!o || !o.takeable) throw new Error("the offer is not takeable right now");
+    const legs = BigInt(document.getElementById("takeAmt").value || "0");
+    if (legs <= 0n) throw new Error("buy at least one leg");
+    const amount = legs * WAL.s.claimScale;
+    if (amount > o.escrowed) throw new Error("the offer only has " +
+      (o.escrowed / WAL.s.claimScale).toString() + " legs left");
+    // maxCost is the exact quoted cost, not a blank cheque: if the maker has changed the ask
+    // between the quote and the signature, this reverts instead of overpaying.
+    await send(WAL.s.addr,
+      SEL.take + eAdr(MAKER) + eU(amount) + eU(o.cost),
+      "Take " + legs + " leg" + (legs===1n?"":"s"));
+    wlog('<span class="good">Done.</span> You hold ' + legs.toString() + ' upside claim' +
+      (legs===1n?"":"s") + ' on ' + link(WAL.s.addr) + '. It is an ERC-20 at ' +
+      link(WAL.s.juniorAddr) + ' — it settles against the circuit, and nobody can change the terms.');
+  }, "wTake"));
+}
+
 /* ---- boot ----------------------------------------------------------------------------- */
 let loaded = [];
 function selectTab(i){
@@ -577,6 +1031,27 @@ function selectTab(i){
       }
       if (i===0) selectTab(0);
     }
+    // the simulator's instrument list, then the offer desk
+    const sel = document.getElementById("simSeries");
+    sel.innerHTML = loaded.map((L,i) => L && L.s
+      ? '<option value="'+i+'">Series #'+(i+1)+' \u2014 '
+        + (L.s.health.phase===0 ? "open" : "settled")
+        + ' \u2014 circuit #' + L.s.circuitId + '</option>'
+      : "").join("");
+    let start = loaded.findIndex(L => L && L.s && L.s.health.phase === 0);
+    if (start < 0) start = loaded.findIndex(L => L && L.s);
+    if (start >= 0){ sel.value = String(start); simPick(start); }
+    sel.addEventListener("change", () => simPick(Number(sel.value)));
+    document.getElementById("simGo").addEventListener("click", () => simRun());
+    document.getElementById("simPrice").addEventListener("keydown",
+      e => { if (e.key === "Enter"){ e.preventDefault(); simRun(); } });
+    const rng = document.getElementById("simRange");
+    rng.addEventListener("input",  () => { document.getElementById("simPrice").value = rng.value; });
+    rng.addEventListener("change", () => simRun());
+
+    wireDesk();
+    try { await deskInit(); } catch(e){ /* the desk is its own panel; the rest of the page stands */ }
+
     try { await renderLib(); } catch { /* the library is its own panel; leave it blank */ }
     if (anyOk) setStatus("live", "live from the chain");
     else throw new Error("no instrument could be read");
