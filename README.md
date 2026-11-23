@@ -1,29 +1,52 @@
+<p align="center"><img src="brand/stamp-mark.svg" width="72" alt=""></p>
+
 # Stamp
 
-**Sell the half of your position you don't want, under terms neither side can change.**
+**An open instrument set: anyone can publish a payoff as a chip, and a vault will settle
+against it without reviewing it.**
 
-You hold a tokenised stock. You want to keep the downside protection and sell the
-upside above a strike. Stamp lets you post exactly that offer, at a price you set,
-and anyone can take it — and settles it against a payoff that is a **taped-out
-circuit**, not a contract. A netlist has no opcode that could read the clock, see
-the caller or touch storage, and the interpreter that runs it has no owner. So
-neither side can change the terms afterwards, and the vault can accept an
-instrument written by a stranger with no whitelist, no review, no bond and no
-curator.
+A Stamp instrument's payoff function is a **taped-out logic circuit** on X Layer — a netlist
+NFT — not a contract. A netlist has no opcode that could read the clock, see the caller or
+touch storage, and the interpreter that runs it has had its ownership **renounced**. So
+"neither side can change the terms" stops being a promise backed by a team and becomes a
+property of the chain.
 
-There is no pool, no market maker and no liquidity assumption. There are two
-people who disagree about a price, and a chip that settles between them.
+That is what lets the vault accept an instrument written by a **stranger** — with no whitelist,
+no review, no bond and no curator. Series #1 proves it: it settles against
+[Cerebr's circuit 16](https://www.okx.com/web3/explorer/xlayer/address/0xB04EB79D1A5EECaabAAfF7B77d7c27578EE693FF),
+a circuit we did not write, cannot change and have never read.
 
-> *"So I deposit one token and get two, and then go sell one?"* No — that is a
-> split-token vault, and it needs a market this chain does not have (**0.311
-> NVDAx** across every Uniswap v4 pool, measured). Stamp creates the two legs
-> **as a trade**: a maker names a price, a taker pays it, and both sides hold the
-> leg they chose. See [§2.9](./ARCHITECTURE.md#29-a-counterparty-not-a-market).
+The **first instrument** written in it is a collar: sell the upside above a strike, keep the
+floor. Post it at a price you name, and anyone can take the other side. There is no pool, no
+market maker and no liquidity assumption — two people who disagree about a price, and a chip
+that settles between them.
 
-> **[ARCHITECTURE.md](./ARCHITECTURE.md) is the specification.** It is complete
-> enough to build this project from an empty directory, every number in it was read
-> from X Layer mainnet at a pinned block, and §16 lists every claim this project got
-> wrong and how it was caught. Read that, not this.
+---
+
+## For judges — X Layer TapeOut Accelerate
+
+| | |
+| --- | --- |
+| **Try it, no wallet** | <https://stamp-xlayer.vercel.app#try> — name a settlement price; TapeOut's own interpreter runs the netlist and returns the split. Nothing moves. |
+| **Take a live offer** | <https://stamp-xlayer.vercel.app#desk> — **995 legs are resting on mainnet at 1 sQUOTE each, open until February 2027.** The quote asset has a public faucet, so this costs you gas and nothing else. |
+| **TapeOut processor** | [`0xCc42b53B967F341534F285010F4ffF67107B958a`](https://www.okx.com/web3/explorer/xlayer/address/0xCc42b53B967F341534F285010F4ffF67107B958a) — CPU #436, ours, created on mainnet |
+| **Circuit IDs** | **#1** collar `min(x, 22000)` · **#2** the $50,000 BTC collar that settles series #2 and #3 · **#3** `cmp24` · **#4** `mux24` · **#5** `min24`, REF-composed |
+| **Instruments** | #1 [`0x7527…a903`](https://www.okx.com/web3/explorer/xlayer/address/0x752706fF54C93C2Bd699578b31D58c459138a903) settled · #2 [`0x865a…1cC6`](https://www.okx.com/web3/explorer/xlayer/address/0x865a6a7575fA788e4C591904E694a93F605e1cC6) settled · **#3 [`0xeB8A…8d70`](https://www.okx.com/web3/explorer/xlayer/address/0xeB8A7e010E725026a0d5D51545e139213FAC8d70) open** |
+| **TapeOut used** | **Circuits** — every settlement calls the processor's `eval` on chain, in the settling transaction. **Processor factory** — we bought BEM, created CPU #436 and taped out five circuits. **Transistors** — 609 minted and burned. **REF composition** — circuit #5 burns 0 transistors and still reports its resolved 385 gates. **ERC-6551 containers** — the circuit's container is the instrument's term-sheet host. |
+| **Business model** | [BUSINESS.md](./BUSINESS.md) — the author fee, **already running**: series #3 deposited 1,000 and minted 995, and the 5 went to whoever holds circuit 2. Capped at 0.50% in code, unchangeable, and Stamp itself takes nothing. |
+| **Verify everything** | `./verify.sh` re-runs every claim in this repository against live X Layer. |
+| **Built during the event** | First commit 2026-11-14. All of Stamp is event work. |
+| 中文 | [README.zh.md](./README.zh.md) |
+
+> **[ARCHITECTURE.md](./ARCHITECTURE.md) is the specification.** It is complete enough to build
+> this project from an empty directory, every number in it was read from X Layer mainnet at a
+> pinned block, and §16 lists **every claim this project got wrong** and how it was caught.
+
+> *"So I deposit one token and get two, and then go sell one?"* No — that is a split-token
+> vault, and it needs a market this chain does not have (**0.311 NVDAx** across every Uniswap
+> v4 pool, measured). Stamp creates the two legs **as a trade**: a maker names a price, a taker
+> pays it, and both sides hold the leg they chose. See
+> [§2.9](./ARCHITECTURE.md#29-a-counterparty-not-a-market).
 
 ## Live on X Layer mainnet
 
@@ -120,15 +143,31 @@ a Uniswap v3 pool holding 2,734 BEM against 227 WOKB — 130 swaps in 3,000 bloc
 [§16.30](./ARCHITECTURE.md#1630-bem-cannot-be-bought-on-x-layer-wrong-and-both-measurements-that-said-so-were-the-same-broken-measurement),
 because *two measurements agreeing is not corroboration when they share a failure mode.*
 
-## Read it in a browser
+## Use it in a browser
 
 **<https://stamp-xlayer.vercel.app>**
 
-One static file. No backend, no keys, no wallet, no account — every figure on it is an `eth_call`
-made from your own browser against a public X Layer node. It finds the instruments by asking the
-factory, reads them through the deployed lens, and plots each payoff curve by sweeping the circuit
-around the feed's live price. Put the two side by side and you can see the lens is not flattering
-anything: series #2's curve is a clean collar, series #1's is jagged.
+One static file, no backend and no keys. Every figure on it is an `eth_call` made from your own
+browser against a public X Layer node: it finds the instruments by asking the factory, reads them
+through the deployed lens, and plots each payoff curve by sweeping the circuit around the feed's
+live price. Put series #1 and #2 side by side and you can see the lens flatters nothing — #2's
+curve is a clean collar, #1's is jagged, because circuit 16 really is jagged.
+
+Two things on it are not reading:
+
+- **Price it yourself** — type a settlement price. The page sends it to
+  `StampLens.payoffCurve(series, price, price, 1)`, which runs the netlist on TapeOut's
+  interpreter and returns the weight. That is the same call the vault makes when it settles, not
+  a model of it. **No wallet, nothing moves, nothing to install.**
+- **Take the live offer** — connect a wallet, mint the stand-in quote token from its own public
+  faucet, approve, and take part of series #3. You end up holding a real upside claim on a real
+  vault. `maxCost` is the exact quoted cost rather than a blank cheque, so a changed ask reverts
+  instead of overpaying.
+
+The page never sees a key: every button builds one transaction and hands it to your wallet.
+`tools/site_check.mjs` drives the page's own JavaScript against live X Layer in Node — because a
+page that parses is not a page that works, and the four bugs that check exists for were all
+invisible to a syntax check.
 
 ## A component library, paid for once
 
@@ -158,6 +197,7 @@ All 385 transistors were minted in one transaction for a single 0.01 BEM protoco
 | [EVIDENCE.md](./EVIDENCE.md) | every claim mapped to the mainnet transaction or test that proves it |
 | [AUDIT.md](./AUDIT.md) | the two audit passes: what was attacked, what was found, what was accepted and why |
 | [DEPLOYMENTS.md](./DEPLOYMENTS.md) | the live record: addresses, settlements, costs, caveats |
+| [BUSINESS.md](./BUSINESS.md) | who pays, what for, and what would have to be true for this to fail |
 
 ## Check it yourself, in one command
 

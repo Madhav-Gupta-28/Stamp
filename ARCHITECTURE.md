@@ -1557,6 +1557,50 @@ not render as a wrong exponent; it blew up `10n ** shift`. Reading a signed valu
 it were narrow is a mistake that usually *does* fail quietly, and the only reason this
 one did not is that the number was then used as an exponent.
 
+### 3.23 TapeSend is specified, implemented, and refuses to send
+
+TAP-10 Part III makes a circuit's ERC-6551 container a messaging endpoint: a settlement can be
+posted to the inbox of whoever wrote the circuit, on chain, by anyone, with no server between.
+That is the natural companion to the author fee — the vault pays the author silently, and this
+is how the author finds out.
+
+`tools/tapesend.py` implements it: endpoint IDs ([§12.1](https://github.com/TapeOutProtocol/TAPs/blob/main/TAPs/TAP-10.md)),
+the payload header and public payload (§15.1–15.2), the content object (§16), the authorisation
+preconditions (§12.2, §13.4) and the hub-acceptance gate (§13.8). It resolves the real recipient:
+series #1 settles against Cerebr's circuit 16, whose container is
+`0x7175c1495639297589a4FC26AC11Aa4bB6a60036`, held by `0xc742ada2…960c` — a stranger we never
+asked.
+
+**And then it refuses, which is the specification working rather than failing.**
+
+```sh
+python3 tools/tapesend.py check
+# hub            0xe61A9C7213a6Aa616C246a2B569e555B417b25ee
+# implementation 0xf6b86f44bd039bacc8d3670971d556202d579261
+# TAP-10 Current 0xdcc57797089ebd9f26e686379a4323f353a3f9c6
+# [refuse] status `hub-changed` -- TAP-10 section 13.8: a client MUST NOT send
+```
+
+TAP-10 §13.8: *"The hub is **accepted** only when the slot holds the implementation listed as
+current for that chain under Deployments (`hub-changed` otherwise)"*, and *"If the hub is not
+accepted, the client **MUST NOT** send."*
+
+The slot was read back identically from **three independent endpoints** (`rpc.xlayer.tech`,
+`xlayerrpc.okx.com`, `xlayer.drpc.org`) on 2026-11-23. Both implementations exist and have code —
+the live one is 12,890 bytes, the one TAP-10 lists is 12,700 — so this is an upgrade the
+specification has not caught up with, not a dead pointer. `selfAddress()` answers on the live
+one, so it is a v3-or-later implementation, as §13.8's downgrade rule requires.
+
+The honest reading from outside is that *an upgrade the TAP has not recorded and an unauthorised
+change look identical*, which is exactly why the rule is fail-closed. So the tool stops, prints
+the transaction it would have sent, and says why. Recorded as
+[§16.34](#1634-tapesends-hub-on-x-layer-is-not-the-implementation-tap-10-lists).
+
+A second precondition is also unmet and is ours rather than the ecosystem's: the **sender's**
+container must be opened, which costs **0.08 OKB** once
+([§3.13](#313-deweb-is-live-free-to-activate-and-almost-unused)). One payment opens the container
+for both this and the DeWEB term sheet, because they are the same container.
+
 ## 4. System architecture
 
 ```
@@ -4169,6 +4213,36 @@ five.
 **The lesson.** *A census is defined by what it could have found, not by what it
 did.* Before believing a count, ask what the method would return if the true answer
 were large.
+
+### 16.34 TapeSend's hub on X Layer is not the implementation TAP-10 lists
+
+Not a correction of ours — a divergence between a specification and the chain it describes,
+recorded here because §16 is where this project writes down what the measurements say.
+
+| | |
+| --- | --- |
+| Hub proxy (every chain) | `0xe61A9C7213a6Aa616C246a2B569e555B417b25ee` |
+| ERC-1967 implementation, live on X Layer | **`0xf6b86f44bD039bACc8D3670971D556202d579261`** (12,890 bytes) |
+| TAP-10 Deployments, "X Layer v3 — **Current**" | `0xdCC57797089eBD9f26e686379A4323f353a3F9C6` (12,700 bytes) |
+| Read from | three independent endpoints, identical, 2026-11-23 |
+
+TAP-10 §13.8 makes this decisive rather than cosmetic: a conformant client **must not send**
+while the slot holds anything other than the listed implementation. So TapeSend, on X Layer,
+is currently unusable *by the rules of its own specification*.
+
+**This is the second instance of one pattern**, and the pattern is the finding.
+[§3.8](#38-two-proxy-code-variants-and-what-tapeouts-own-hub-got-wrong) recorded the first: the
+DeWEB hub hard-coded a processor proxy code hash, the factory was recompiled, 43 of 430
+processors fell outside the constant, and the dependent contract had to be replaced. Both times
+a value written into a document went stale against a chain that kept moving.
+
+Stamp's own design is a response to exactly this, which is why it is worth stating twice:
+`CircuitPin` pins **per instrument at registration** and compares against what is there now
+([§5.2](#52-circuitpin)), rather than against a constant some document holds. A pinned value that
+travels with the thing it describes cannot be orphaned by someone else's deploy.
+
+**The lesson.** *A constant in a specification is a measurement with a timestamp, not a fact.*
+Anything that must stay true has to be re-read, or pinned to the thing it describes.
 
 ## 17. Sources
 

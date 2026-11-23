@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Every selector tools/termsheet.py hard-codes, checked against `cast sig`.
+# Every selector tools/termsheet.py and tools/tapesend.py hard-code, checked against `cast sig`.
 #
 # Python has no keccak in its standard library, so the tool lists selectors rather than deriving
 # them. A wrong one does not error -- it reads a different field, or an empty return, and the tool
@@ -18,6 +18,6 @@ while IFS= read -r line; do
   else
     printf '[ok] %-46s %s\n' "$sig" "$want"
   fi
-done < <(sed -n '/    table = {/,/^    }/p' tools/termsheet.py)
+done < <(sed -n '/    table = {/,/^    }/p' tools/termsheet.py tools/tapesend.py)
 if [ "$fail" -ne 0 ]; then echo "FAIL: selector table is stale"; exit 1; fi
 echo "[ok] every selector matches cast sig"

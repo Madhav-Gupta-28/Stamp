@@ -416,6 +416,19 @@ if command -v node >/dev/null 2>&1; then
   rm -f /tmp/stamp-sitejs.$$
 fi
 
+# Section 3.23 / 16.34: TapeSend's hub on X Layer does not hold the implementation TAP-10 lists,
+# so a conformant client must not send. If that ever stops being true the section is stale, and
+# a stale finding is as bad as a wrong one -- so this fails either way round.
+hub_impl=$(rpc_retry cast storage 0xe61A9C7213a6Aa616C246a2B569e555B417b25ee \
+  0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc --rpc-url "$RPC")
+assert "the DeWEB hub still points at the implementation section 16.34 recorded" \
+  "0x000000000000000000000000f6b86f44bd039bacc8d3670971d556202d579261" "$hub_impl"
+if python3 -I tools/tapesend.py check 2>/dev/null | grep -q 'refuse.*hub-changed'; then
+  ok "tools/tapesend.py refuses to send, per TAP-10 section 13.8"
+else
+  bad "tools/tapesend.py no longer reports hub-changed -- re-read section 16.34"
+fi
+
 # Series 3 exists so that reading is not the only thing a stranger can do. If the offer is empty
 # or the series has closed, the README's central invitation is dead and that is a failure here.
 s3_phase=$(rpc_retry cast call $SERIES3 'phase()(uint8)' --rpc-url "$RPC")

@@ -1,0 +1,184 @@
+# Business
+
+Who Stamp is for, what they pay for, and why they would come back. Every mechanism described
+here is **already deployed**; nothing in this file is a roadmap item. Where a number is a
+projection it is labelled as one.
+
+---
+
+## 1. What is actually being sold
+
+Stamp is not selling a vault. Vaults are commodities. It is selling the thing that does not
+exist anywhere else on X Layer:
+
+> **A payoff function that neither counterparty can change, that no one had to approve, and that
+> a stranger can verify in full before committing money.**
+
+A netlist has no opcode for the clock, the caller or storage. The interpreter that runs it has
+had its ownership renounced ([§3.2](./ARCHITECTURE.md#32-the-interpreter-is-immutable--and-this-is-new)).
+So "the terms cannot change" stops being a promise backed by a team and becomes a property of
+the chain. That is the product, and the collar is just the first thing written in it.
+
+## 2. The three parties, and which one pays
+
+| Party | What they get | What they pay |
+| --- | --- | --- |
+| **Instrument author** | a payoff they wrote, usable by anyone, that pays them whenever it is used | one tape-out: **0.0013 OKB**, plus BEM for transistors — and **zero** transistors if the circuit is REF-composed from existing components ([§3.21](./ARCHITECTURE.md#321-the-component-library-on-mainnet-385-gates-paid-for-once)) |
+| **Maker** | sells the half of a position they do not want, at a price they name | gas, and the author fee on what they deposit |
+| **Taker** | buys exactly the exposure they want, from terms they read first | the ask the maker set, and gas |
+
+**The author is the customer.** The maker and the taker are the demand that makes the author's
+position worth holding.
+
+## 3. The revenue line that already runs
+
+`StampSeries` takes a fee on every deposit and pays it to **whoever holds the circuit's NFT**:
+
+```solidity
+// src/Types.sol
+uint16 authorFeeBps;   // <= MAX_AUTHOR_FEE_BPS, taken on mint, paid to ownerOf(circuitId)
+
+// src/Instrument.sol
+uint256 internal constant MAX_AUTHOR_FEE_BPS = 50;   // 0.50%, a hard ceiling
+```
+
+It is **not** discretionary, not upgradeable and not ours to redirect. It is in the instrument's
+terms, so it is in the terms digest, so it is in the series' address: an instrument with a
+different fee is a different instrument at a different address.
+
+**It is running on mainnet right now.** Series 3 was created with `authorFeeBps = 50`:
+
+```
+deposited   1,000.000000 sCOLL
+legs minted   995.000000          <- the 5.000000 difference is the author fee
+paid to       ownerOf(circuit 2)
+```
+
+Series 1 and 2 set it to zero, so series 3 is where the path is visible. Read it yourself:
+
+```sh
+cast call 0xeB8A7e010E725026a0d5D51545e139213FAC8d70 'authorFeeBps()(uint16)' \
+  --rpc-url https://rpc.xlayer.tech     # 50
+```
+
+**Disclosed plainly: on series 3 we hold circuit 2, so this fee returns to us.** The point is not
+that we earned 5 stand-in tokens. It is that the mechanism executes, unprivileged, and that on an
+instrument whose circuit someone else taped out, the identical path pays them instead — with no
+agreement, no invoice and no ability for us to interfere.
+
+### Why 0.50% is the ceiling rather than the target
+
+A fee is a tax on the counterparty who deposits, and the vault's one invariant is that it can
+always pay what it owes. A high fee would push authors to write payoffs that are attractive to
+*write* rather than attractive to *hold*. 0.50% is high enough to matter on a position of size
+and low enough that it cannot be the reason an instrument exists.
+
+### What Stamp itself takes
+
+**Nothing. There is no protocol fee, and there is no admin key to add one.** Three exits only —
+`claimSenior`, `claimJunior`, `redeem` — plus the author fee, and
+[§2.5](./ARCHITECTURE.md#25-a-refund-needs-no-judgement-which-is-why-there-is-no-curator)
+explains why a curator would be pure downside. That is a deliberate trade: the protocol's
+credibility *is* that it cannot reach the money, and a protocol fee would cost more in
+assurance than it could earn. The business is the instrument set, and the way to own the
+instrument set is to author the instruments in it.
+
+## 4. The market, sized honestly
+
+### What is reachable today
+
+| Segment | Size | Reachable how |
+| --- | --- | --- |
+| **TapeOut circuit designers** | ~55 public projects building on TapeOut ([§3.12](./ARCHITECTURE.md#312-the-competitive-field-on-tapeout-measured)) | They are on GitHub and X today. Every one already knows how to tape out a circuit; none of them has a way to earn from one |
+| **X Layer DeFi users** | the chain's existing OKB/USDT holders | A collar on OKB needs no equity market, only a Chainlink feed, and X Layer has one |
+| **Structured-product desks** | the people who sell collars, barriers and autocallables off-chain today | Later. They need a real underlying with real depth, which is section 4.2 |
+
+**The circuit designer is the wedge**, and the pitch is one sentence:
+
+> *Tape out a payoff. Every time someone trades an instrument that uses your circuit, you get
+> paid. You do not need our permission, we never review your circuit, and we cannot change your
+> terms.*
+
+That is a credible offer to a designer today because it is already true in deployed code, and
+because the cost of accepting it is one tape-out.
+
+### What is not reachable today, and why we say so
+
+The headline use — selling the upside on a tokenised equity position — **does not work on X Layer
+yet**, and we measured that ourselves rather than discovering it later:
+
+- Uniswap v4's singleton holds **0.311 NVDAx** across every pool ([§3.10](./ARCHITECTURE.md#310-the-underlying-tokenised-equity-on-x-layer)).
+- WBTC has roughly **$126** of liquidity on the chain ([§3.18](./ARCHITECTURE.md#318-what-x-layer-will-actually-sell-you-measured-on-20-november)).
+
+So both live series use an openly mintable stand-in, labelled as such everywhere it appears. The
+protocol is correct and the market is early. That is the honest order of those two facts, and it
+is the right order for infrastructure: **the instrument set has to exist before there is anything
+to trade in it.**
+
+## 5. Unit economics
+
+Measured, from real mainnet receipts ([EVIDENCE.md §6](./EVIDENCE.md)):
+
+| Line | Cost |
+| --- | --- |
+| Deploy the whole protocol | 0.000444 OKB, once, already paid |
+| Create one series | ~0.00015 OKB |
+| One full lifecycle (mint, take, observe, two claims) | ~0.00030 OKB |
+| Tape out one payoff circuit | 0.0013 OKB + 0.01 BEM per 112 gates |
+| Tape out a **REF-composed** payoff | 0.0013 OKB + **0 BEM** |
+| **Everything built and run to date** | **0.024345 OKB ≈ $1.90** |
+
+Marginal cost per instrument is therefore within rounding of zero, and there is no server, no
+keeper and no bot to fund ([§4.5](./ARCHITECTURE.md#45-why-there-is-no-keeper)). The page is a
+static file. **Stamp has no operating cost that scales with use.**
+
+That matters more than it sounds: a protocol with no running cost does not need volume to
+survive, so the instrument set can sit on chain being correct until a market arrives, and the
+instruments stay valid when it does because nobody can change them.
+
+### Projection, labelled as one
+
+At 0.50% on deposits, an author's revenue is `0.005 × notional minted against their circuit`.
+Nothing here forecasts that notional; X Layer's current depth would not support a large one.
+The structural point is the one worth making: the author's revenue scales with **use of their
+payoff by strangers**, not with their relationship to us, because there is no relationship to
+have.
+
+## 6. Why a user comes back
+
+- **A maker** comes back because the alternative is an OTC trade documented in a PDF, where the
+  other side's lawyer and the price move together.
+- **A taker** comes back because the terms were readable before they committed, the settlement
+  was recomputable afterwards, and the one unit of rounding dust went nowhere rather than
+  somewhere.
+- **An author** comes back because their circuit is an asset that earns without their
+  involvement, and because the next instrument costs them 0.0013 OKB and no transistors.
+- **None of them** can be rugged, repriced or de-platformed, because there is no key that
+  would do it.
+
+## 7. Go to market, next 90 days
+
+1. **Recruit authors by hand.** Ten TapeOut circuit designers, individually. Pay the tape-out
+   for the first five. Each accepted offer is a third-party instrument on mainnet — the claim
+   that strangers' payoffs settle here stops being a capability and becomes a record.
+2. **One instrument on a liquid underlying.** An OKB collar needs only the Chainlink feed, which
+   X Layer has. That removes the stand-in caveat for one product without waiting for the equity
+   market.
+3. **Give the findings away.** The beacon-renouncement proof, the 437-processor census, the
+   REF-composition economics and the TAP-02 conformance runner are useful to everyone building
+   on TapeOut and cost us nothing to publish. Infrastructure is adopted by people who already
+   trust the author.
+4. **Upstream to TAP-02.** The interpreter-is-frozen finding belongs in the specification, not
+   only in ours.
+
+## 8. What would have to be true for this to fail
+
+Stated because a business case that cannot be falsified is marketing:
+
+- **X Layer never gets a liquid underlying.** Then Stamp is correct and unused. This is the
+  live risk and we are not able to retire it ourselves.
+- **Circuit designers do not want revenue enough to tape out a payoff.** Testable in two weeks
+  by asking ten of them.
+- **Someone ships the same separation with a better surface.** Of ~55 TapeOut projects, **zero**
+  are instruments and **zero** settle against an unreviewed stranger's circuit today — but the
+  idea is not patentable and the moat is execution and the author relationships in item 1.
