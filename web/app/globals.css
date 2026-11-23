@@ -1,0 +1,344 @@
+/*
+  Stamp's design system, such as it is.
+
+  This file is written to be REPLACED. It is deliberately plain: the structure,
+  the content and the data are finished, and the visual design is not. What
+  matters is that the vocabulary below is small enough to learn in two minutes,
+  so a redesign means rewriting this file rather than touching forty components.
+
+  The rules it does ask you to keep:
+
+  1. **Every number is monospaced and tabular.** `font-variant-numeric:
+     tabular-nums` so a figure that updates does not make the row jump, and a
+     column of weights lines up on the decimal point. This project's entire
+     argument is that its numbers are measured; they should look measured.
+  2. **An em dash means "not read", and it is not the same as zero.** `.dim`
+     exists for it. Never style a missing value to look like a present one.
+  3. **Colour is never the only signal.** `.good` and `.bad` carry a word too,
+     because about one man in twelve cannot tell the two hues apart.
+  4. **Tokens, not literals.** Every colour below is defined once on `:root` and
+     redefined for dark mode. A hex code in a component is a bug.
+
+  Layout vocabulary:  .wrap  .band  .grid  .beside  .row
+  Type vocabulary:    .claim .lede  .eyebrow .note .mono .num .k .v
+  Component vocab:    .panel .spec .chip .btn .tab .bar .log .tiles
+*/
+
+:root {
+  /* ink */
+  --ink: #15171a;
+  --ink-2: #3d434d;
+  --muted: #6b7280;
+  --faint: #9aa1ab;
+
+  /* field */
+  --bg: #fbfbfa;
+  --card: #ffffff;
+  --sunk: #f4f4f2;
+  --rule: #e3e3df;
+  --rule-2: #cfcfca;
+
+  /* accent -- the navy of the mark in brand/ */
+  --accent: #1b3a6b;
+  --accent-soft: #e8edf5;
+
+  /* states. Each is paired with a word in the markup, never used alone. */
+  --good: #1a6b3a;
+  --bad: #9b2226;
+  --crit: #c1121f;
+  --warn: #8a5a00;
+
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, "JetBrains Mono", Menlo, monospace;
+  --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Inter, sans-serif;
+
+  --r: 6px;
+  --gut: 24px;
+  --maxw: 1140px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ink: #e9eaec;
+    --ink-2: #b9bdc4;
+    --muted: #8b9199;
+    --faint: #6a7078;
+    --bg: #0e1013;
+    --card: #15181c;
+    --sunk: #1a1e23;
+    --rule: #262b31;
+    --rule-2: #353b43;
+    --accent: #7ba3dd;
+    --accent-soft: #19222f;
+    --good: #5bbd85;
+    --bad: #e98a8d;
+    --crit: #f2666c;
+    --warn: #d9a441;
+  }
+}
+:root[data-theme="dark"] {
+  --ink: #e9eaec; --ink-2: #b9bdc4; --muted: #8b9199; --faint: #6a7078;
+  --bg: #0e1013; --card: #15181c; --sunk: #1a1e23; --rule: #262b31; --rule-2: #353b43;
+  --accent: #7ba3dd; --accent-soft: #19222f;
+  --good: #5bbd85; --bad: #e98a8d; --crit: #f2666c; --warn: #d9a441;
+}
+
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.62 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Every number, everywhere. See rule 1 above. */
+.mono, .num, code, pre, .v, .spec td, .spec th, table.libtable td { font-family: var(--mono); }
+.num, .v, .spec td, table.libtable td, table.libtable th { font-variant-numeric: tabular-nums; }
+
+a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 2px; }
+a:hover { text-decoration-thickness: 2px; }
+
+h1, h2, h3 { line-height: 1.18; letter-spacing: -0.015em; margin: 0; }
+
+/* ---- layout ------------------------------------------------------------------------------ */
+
+.wrap { max-width: var(--maxw); margin: 0 auto; padding: 0 var(--gut); }
+
+/* A horizontal slab with a rule under it. The page is a stack of these. */
+.band { padding: 72px 0; border-bottom: 1px solid var(--rule); }
+.band.tight { padding: 40px 0; }
+.band.open { border-bottom: none; }
+
+.grid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.beside { display: grid; gap: 36px; grid-template-columns: 1fr 1fr; align-items: center; }
+.row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+.tiles { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+
+@media (max-width: 760px) {
+  :root { --gut: 16px; }
+  .beside { grid-template-columns: 1fr; gap: 24px; }
+  .band { padding: 48px 0; }
+}
+
+/* ---- type -------------------------------------------------------------------------------- */
+
+.claim { font-size: clamp(30px, 5.2vw, 54px); font-weight: 560; }
+.claim.sm { font-size: clamp(24px, 3.4vw, 36px); }
+.lede { font-size: 18px; color: var(--ink-2); max-width: 62ch; }
+.note { font-size: 14.5px; color: var(--muted); max-width: 72ch; }
+.eyebrow {
+  font: 600 11px/1 var(--mono); letter-spacing: 0.09em; text-transform: uppercase;
+  color: var(--muted);
+}
+.dim { color: var(--faint); }
+.good { color: var(--good); font-weight: 600; }
+.bad { color: var(--bad); font-weight: 600; }
+.crit { color: var(--crit); font-weight: 600; }
+
+/* A section heading with an eyebrow pushed to the right. */
+.shead {
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: 16px; flex-wrap: wrap; border-bottom: 1px solid var(--rule); padding-bottom: 10px;
+}
+.shead h2 { font-size: clamp(20px, 2.6vw, 27px); font-weight: 560; }
+
+/* ---- chrome ------------------------------------------------------------------------------- */
+
+.top {
+  position: sticky; top: 0; z-index: 20;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: saturate(150%) blur(8px);
+  border-bottom: 1px solid var(--rule);
+}
+.top .bar3 {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center;
+  gap: 16px; padding: 12px 0;
+}
+.mark { font: 600 18px/1 var(--sans); letter-spacing: -0.02em; color: var(--ink); text-decoration: none; }
+.mark span { color: var(--accent); }
+.links { display: flex; gap: 4px; justify-self: center; flex-wrap: wrap; }
+.links a {
+  font-size: 14px; color: var(--ink-2); text-decoration: none;
+  padding: 6px 11px; border-radius: var(--r);
+}
+.links a:hover { background: var(--sunk); color: var(--ink); }
+.links a.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+@media (max-width: 860px) {
+  .top .bar3 { grid-template-columns: auto auto; row-gap: 8px; }
+  .links { grid-column: 1 / -1; justify-self: start; }
+}
+
+.foot { border-top: 1px solid var(--rule); padding: 36px 0 56px; color: var(--muted); font-size: 14px; }
+.foot nav { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 10px; }
+
+/* ---- controls ----------------------------------------------------------------------------- */
+
+.btn {
+  font: 600 14.5px/1 var(--sans); color: var(--card); background: var(--accent);
+  border: 1px solid var(--accent); border-radius: var(--r); padding: 11px 17px;
+  cursor: pointer; text-decoration: none; display: inline-block;
+}
+.btn:hover:not(:disabled) { filter: brightness(1.12); }
+.btn:disabled { opacity: 0.42; cursor: not-allowed; }
+.btn.ghost { background: transparent; color: var(--accent); }
+.btn.ghost:hover:not(:disabled) { background: var(--accent-soft); filter: none; }
+.btn.sm { padding: 7px 12px; font-size: 13px; }
+
+label { display: block; font: 600 11px/1 var(--mono); letter-spacing: 0.07em;
+        text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+
+input[type="text"], input[type="number"], select {
+  font: 15px var(--mono); font-variant-numeric: tabular-nums;
+  color: var(--ink); background: var(--card);
+  border: 1px solid var(--rule-2); border-radius: var(--r); padding: 9px 11px; width: 100%;
+}
+input:focus-visible, select:focus-visible, .btn:focus-visible, .tab:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+.field { flex: 1 1 170px; min-width: 0; }
+
+.tab {
+  font: 500 14px/1 var(--sans); color: var(--ink-2); background: transparent;
+  border: 1px solid var(--rule); border-radius: var(--r); padding: 8px 14px; cursor: pointer;
+}
+.tab[aria-selected="true"] {
+  background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600;
+}
+
+/* ---- surfaces ----------------------------------------------------------------------------- */
+
+.panel {
+  background: var(--card); border: 1px solid var(--rule); border-radius: 10px; padding: 20px;
+}
+.panel + .panel { margin-top: 16px; }
+
+.chip {
+  display: inline-flex; align-items: center; gap: 7px;
+  font: 600 11.5px/1 var(--mono); letter-spacing: 0.04em; text-transform: uppercase;
+  border: 1px solid var(--rule-2); border-radius: 999px; padding: 5px 11px; color: var(--muted);
+}
+.chip .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
+.chip.live { color: var(--good); border-color: color-mix(in srgb, var(--good) 40%, transparent); }
+.chip.live .dot { background: var(--good); }
+.chip.bad { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, transparent); }
+.chip.bad .dot { background: var(--bad); }
+
+/* A key/value readout. `.v` is monospaced and tabular; `.k` is the label. */
+.readout {
+  display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  background: var(--sunk); border-radius: var(--r); padding: 15px;
+}
+.k { font: 600 10.5px/1.3 var(--mono); letter-spacing: 0.07em; text-transform: uppercase;
+     color: var(--muted); margin-bottom: 5px; }
+.v { font-size: 19px; font-weight: 500; }
+.v.sm { font-size: 15px; }
+
+/* The split bar: floor against upside. */
+.bar { display: flex; height: 13px; border-radius: 999px; overflow: hidden; background: var(--sunk); }
+.bar i { display: block; height: 100%; transition: width 160ms ease; }
+.bar i.f { background: var(--accent); }
+.bar i.u { background: color-mix(in srgb, var(--accent) 26%, transparent); }
+.barkey { display: flex; justify-content: space-between; font: 11px var(--mono); color: var(--muted); margin-top: 6px; }
+
+.log {
+  font: 13px/1.6 var(--mono); color: var(--ink-2); background: var(--sunk);
+  border-radius: var(--r); padding: 12px 14px; margin-top: 14px;
+  word-break: break-word; min-height: 2.4em;
+}
+
+pre {
+  font: 12.5px/1.75 var(--mono); background: var(--sunk); color: var(--ink-2);
+  border: 1px solid var(--rule); border-radius: var(--r);
+  padding: 14px 16px; overflow-x: auto; margin: 0;
+}
+
+/* ---- tables -------------------------------------------------------------------------------- */
+
+.spec { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.spec caption {
+  text-align: left; font: 600 11px/1 var(--mono); letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--muted); padding-bottom: 9px;
+}
+.spec th {
+  text-align: left; font-weight: 500; color: var(--muted); font-family: var(--sans);
+  padding: 7px 10px 7px 0; vertical-align: top; width: 46%;
+}
+.spec td { padding: 7px 0; text-align: right; word-break: break-word; }
+.spec tr + tr th, .spec tr + tr td { border-top: 1px solid var(--rule); }
+
+table.libtable { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+table.libtable th {
+  text-align: right; font: 600 10.5px/1 var(--mono); letter-spacing: 0.07em;
+  text-transform: uppercase; color: var(--muted); padding: 0 0 9px 12px;
+}
+table.libtable th:first-child, table.libtable td:first-child { text-align: left; padding-left: 0; }
+table.libtable td { text-align: right; padding: 9px 0 9px 12px; border-top: 1px solid var(--rule); }
+table.libtable tr.hero td { background: var(--accent-soft); font-weight: 600; }
+
+/* Any table that will not fit a phone scrolls instead of reflowing into nonsense. */
+.wide { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+/* ---- figures -------------------------------------------------------------------------------- */
+
+.figure { background: var(--card); border: 1px solid var(--rule); border-radius: 10px; padding: 22px; }
+.figure svg { width: 100%; height: auto; display: block; }
+.cap { font-size: 14px; color: var(--muted); margin: 14px 0 0; max-width: 70ch; }
+
+.curvebox { background: var(--card); border: 1px solid var(--rule); border-radius: 10px; padding: 16px; }
+.legend { display: flex; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+          font: 11.5px var(--mono); color: var(--muted); margin-top: 10px; }
+
+/* ---- checkable links: a key over a value, the whole card a link ------------------------------- */
+
+.checks { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.checks a, .checks div {
+  display: block; text-decoration: none; background: var(--card);
+  border: 1px solid var(--rule); border-radius: var(--r); padding: 12px 14px;
+}
+.checks a:hover { border-color: var(--accent); }
+.checks .k { margin-bottom: 4px; }
+.checks .v { font-size: 14px; color: var(--ink); }
+
+/* ---- the error band ---------------------------------------------------------------------------- */
+
+.err {
+  background: color-mix(in srgb, var(--crit) 10%, var(--card));
+  border: 1px solid color-mix(in srgb, var(--crit) 40%, transparent);
+  color: var(--ink); border-radius: var(--r); padding: 13px 15px; font-size: 14.5px;
+}
+
+/* ---- a verification row ------------------------------------------------------------------------ */
+
+.vrow { border-top: 1px solid var(--rule); padding: 15px 0; }
+.vrow:last-child { border-bottom: 1px solid var(--rule); }
+.vhead { display: flex; gap: 12px; align-items: baseline; }
+.vstate {
+  flex: 0 0 auto; font: 600 10.5px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase;
+  border-radius: 999px; padding: 5px 9px; border: 1px solid currentColor;
+}
+.vstate.pass { color: var(--good); }
+.vstate.fail { color: var(--crit); }
+.vstate.unknown { color: var(--warn); }
+.vstate.pending { color: var(--faint); }
+/* Deliberately separate from .fail. A correction is a claim we retracted and a
+   limit is a disclosed boundary; neither is a failing check, and sharing a class
+   with one makes the page impossible to audit by grepping for failures. */
+.vstate.retracted { color: var(--bad); }
+.vstate.ordinal { color: var(--faint); border-color: var(--rule-2); }
+
+/* ---- motion, only where it is not load-bearing --------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* Screen-reader-only, for a label that would otherwise be colour alone. */
+.sr {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}

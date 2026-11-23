@@ -1,0 +1,146 @@
+import { defineChain } from "viem";
+
+/**
+ * Multicall3, at the address it holds on every chain that has it -- X Layer
+ * included. **This was measured, not assumed**, and it is the single most
+ * important fact in this file.
+ *
+ * The page it replaces could not use it. It was one static file with no build
+ * step, so it hand-rolled JSON-RPC batching, and X Layer's public nodes impose
+ * two rules on that which cost real debugging to find: a batch of more than ten
+ * calls is refused outright, and a batch reply comes back **without the `id`
+ * field**, so an id-keyed lookup matches nothing and every value reads as
+ * missing. Both are worked around in `site/index.html`, correctly and at length.
+ *
+ * Through Multicall3 neither rule applies, because a page load stops being a
+ * batch of JSON-RPC calls and becomes one `eth_call`. The limit that remains is
+ * the node's `eth_call` gas cap of 50,000,000, which is far away for ordinary
+ * reads: 500 `lens.health` calls in a single request answered in ~400 ms
+ * against all three endpoints.
+ *
+ * It is **not** far away for `payoffCurve`. See `lib/curve.ts`.
+ */
+export const MULTICALL3 = "0xcA11bde05977b3631167028862bE2a173976CA11" as const;
+
+/**
+ * The node's `eth_call` gas cap, measured on all three endpoints: 1,000
+ * `health` calls in one aggregate3 returns
+ * `out of gas: gas required exceeds: 50000000`.
+ */
+export const ETH_CALL_GAS_CAP = 50_000_000;
+
+/**
+ * Three endpoints, tried in order. Any one of them answers every read on this
+ * site; the list exists so that one operator rate-limiting a visitor is not an
+ * outage. **Adding one here means adding it to `connect-src` in
+ * next.config.mjs**, or the browser blocks it.
+ */
+export const RPCS = [
+  "https://xlayerrpc.okx.com",
+  "https://rpc.xlayer.tech",
+  "https://xlayer.drpc.org",
+] as const;
+
+export const xLayer = defineChain({
+  id: 196,
+  name: "X Layer",
+  nativeCurrency: { name: "OKB", symbol: "OKB", decimals: 18 },
+  rpcUrls: { default: { http: [...RPCS] } },
+  blockExplorers: {
+    default: { name: "OKX Explorer", url: "https://www.okx.com/web3/explorer/xlayer" },
+  },
+  contracts: { multicall3: { address: MULTICALL3 } },
+});
+
+/* ---- Stamp, deployed 20 November 2026. See DEPLOYMENTS.md. ------------------------------ */
+
+/** Permissionless, deterministic series creation. No owner, no registry approval. */
+export const FACTORY = "0x162942242A8DFED144fD7a756AA8c6c6849f999C" as const;
+export const DEPLOYER = "0x58a446b2D88eD67ac4151C50756E80E64D5D8fE4" as const;
+
+/** Read-only aggregation. Every figure on this site comes through it. */
+export const LENS = "0xeC6dD80879aC41aDbC2e3c9d7a6f5DE4Fa669De7" as const;
+
+export const LIBRARIES = {
+  CircuitPin: "0x062e3353Dc346d4E9E8218747212166f6F5D1DA9",
+  Observation: "0x0C100601F9fDD570bdc8e3206F3BaB5279453db2",
+  PayoffCircuit: "0xC16dbB9a2a95D46555266e84ac6AC6eAa33449da",
+} as const;
+
+/* ---- TapeOut ---------------------------------------------------------------------------- */
+
+/** CPU #436, ours, created on mainnet. Circuits #1-#5 are taped out on it. */
+export const STAMP_CPU = "0xCc42b53B967F341534F285010F4ffF67107B958a" as const;
+
+/** Transistors for our own processor, with `mintPrice` set to zero. */
+export const STAMP_TRANSISTORS = "0x168B2f9Bd80444b85783202455EFb54C7D80feD6" as const;
+
+/**
+ * Cerebr's processor. Series #1 settles against its circuit 16 -- a circuit we
+ * did not write, cannot change and have never reviewed. That is the point of it.
+ */
+export const CEREBR = "0xB04EB79D1A5EECaabAAfF7B77d7c27578EE693FF" as const;
+
+/**
+ * The circuit beacon whose ownership was renounced on 22 October 2026, which is
+ * why every published description of TapeOut -- including TAP-02, TAP-10 and
+ * Cerebr's own README -- is out of date about whether an interpreter can be
+ * replaced. `/verify` re-reads `owner()` in the visitor's browser.
+ */
+export const CIRCUIT_BEACON = "0xf70d1ed4f62CF3780157B0b421b7E2F45bD0991C" as const;
+
+/* ---- the three instruments that exist ---------------------------------------------------- */
+
+/**
+ * The series are **discovered from the factory**, not read from here: this list
+ * is for naming and for the static event history, and a fourth series would
+ * appear on the site without touching this file. `seriesCount()` is the source
+ * of truth.
+ */
+export const KNOWN_SERIES = [
+  {
+    n: 1,
+    addr: "0x752706fF54C93C2Bd699578b31D58c459138a903",
+    title: "Cerebr's circuit 16",
+    blurb:
+      "A payoff we did not write, cannot change and have never read. Settled against the live " +
+      "BTC/USD round at $61,876. Its curve comes back jagged, because circuit 16 really is " +
+      "jagged -- it is a logic circuit, not a financial payoff.",
+  },
+  {
+    n: 2,
+    addr: "0x865a6a7575fA788e4C591904E694a93F605e1cC6",
+    title: "The $50,000 BTC collar",
+    blurb:
+      "Circuit #2 on our own processor: min(x, 5,000,000) over 24 bits, proved correct on all " +
+      "16,777,216 inputs before it was taped out. Settled at $59,425.28 -> w = 0.8413927540602248" +
+      "73, identical to the fork rehearsal's last digit.",
+  },
+  {
+    n: 3,
+    addr: "0xeB8A7e010E725026a0d5D51545e139213FAC8d70",
+    title: "The standing offer",
+    blurb:
+      "The same $50,000 collar, open until 21 February 2027 with 995 legs resting at 1 sQUOTE " +
+      "each. It exists so that there is something to take today: series 1 and 2 are finished " +
+      "lifecycles, which prove the mechanism and prove nothing to someone who arrives now.",
+  },
+] as const;
+
+/** The maker resting the standing offer on series #3. */
+export const MAKER = "0x3Db269371064CE030856778340E2053a2d77e5fa" as const;
+/** The wallet that took the other side of both finished lifecycles. */
+export const TAKER = "0xb5d5bB577EEB7F2Ada9dA72ddf8b6D313934B919" as const;
+
+/* ---- links ------------------------------------------------------------------------------ */
+
+const SCAN = "https://www.okx.com/web3/explorer/xlayer";
+export const scanAddr = (a: string) => `${SCAN}/address/${a}`;
+export const scanTx = (h: string) => `${SCAN}/tx/${h}`;
+export const scanBlock = (b: number | bigint) => `${SCAN}/block/${b}`;
+
+export const REPO = "https://github.com/Madhav-Gupta-28/stamp";
+export const repoFile = (p: string) => `${REPO}/blob/master/${p}`;
+/** ARCHITECTURE.md is the specification. Section anchors are GitHub's slugs. */
+export const spec = (anchor?: string) =>
+  `${REPO}/blob/master/ARCHITECTURE.md${anchor ? "#" + anchor : ""}`;

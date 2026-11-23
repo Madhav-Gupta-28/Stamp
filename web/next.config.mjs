@@ -1,0 +1,61 @@
+/**
+ * Headers a page with a Take button ought to be sending.
+ *
+ * The one that matters is framing. A dapp inside somebody else's iframe is how a
+ * signature gets taken from someone who thought they were pressing something
+ * else, and nothing in the application can detect it -- only the browser can,
+ * and only if it is told. `frame-ancestors` is the modern instruction and
+ * `X-Frame-Options` is the one older browsers obey, so both. The single-file
+ * site this replaces sent neither, which was measured against the live
+ * deployment rather than assumed.
+ *
+ * `connect-src` is tight here, which it could not be on a page that fetches
+ * documents from addresses strangers choose. Every network request this app
+ * makes goes to one of three X Layer endpoints named in lib/chain.ts, and an
+ * injected wallet's own traffic goes through `window.ethereum` rather than
+ * `fetch`, so it is not covered by this and does not need to be. **If a new RPC
+ * endpoint is added to lib/chain.ts it must be added here too, or the browser
+ * will block it.**
+ *
+ * Deliberately absent: `script-src`. Next inlines its hydration payload, so a
+ * policy here would have to carry `unsafe-inline`, which buys close to nothing
+ * over what React's escaping already does. Stated rather than silently omitted.
+ */
+const RPC_ORIGINS = [
+  "https://xlayerrpc.okx.com",
+  "https://rpc.xlayer.tech",
+  "https://xlayer.drpc.org",
+];
+
+const headers = [
+  {
+    key: "Content-Security-Policy",
+    value: [
+      "base-uri 'self'",
+      "form-action 'self'",
+      "frame-ancestors 'none'",
+      "object-src 'none'",
+      `connect-src 'self' ${RPC_ORIGINS.join(" ")}`,
+    ].join("; "),
+  },
+  { key: "X-Frame-Options", value: "DENY" },
+  // Stops a response served as text/plain being sniffed into something executable.
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  // The explorer gets the origin, never the path -- which series someone was
+  // reading is not theirs to collect.
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  // Nothing here is a camera, a microphone or a payment sheet.
+  {
+    key: "Permissions-Policy",
+    value: "accelerometer=(), camera=(), geolocation=(), gyroscope=(), microphone=(), payment=(), usb=()",
+  },
+];
+
+/** @type {import('next').NextConfig} */
+export default {
+  reactStrictMode: true,
+  poweredByHeader: false,
+  async headers() {
+    return [{ source: "/:path*", headers }];
+  },
+};
