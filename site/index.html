@@ -862,9 +862,13 @@ async function deskRead(){
   const amount = legs > 0n ? legs * s.claimScale : s.claimScale;
 
   const reqs = [callReq(LENS, SEL.offerWithQuote + eAdr(s.addr) + eAdr(MAKER) + eU(amount))];
-  if (WAL.acct){
-    reqs.push(callReq(s.quote || s.collateral, SEL.balanceOf + eAdr(WAL.acct)));
-    reqs.push(callReq(s.quote || s.collateral, SEL.allowance + eAdr(WAL.acct) + eAdr(s.addr)));
+  // Only read balances once the quote asset has actually been resolved from the chain. The
+  // collateral is NOT a safe fallback: it would put an sCOLL balance under a label that says
+  // sQUOTE, which is worse than showing nothing.
+  const haveQuote = !!(WAL.acct && s.quote);
+  if (haveQuote){
+    reqs.push(callReq(s.quote, SEL.balanceOf + eAdr(WAL.acct)));
+    reqs.push(callReq(s.quote, SEL.allowance + eAdr(WAL.acct) + eAdr(s.addr)));
     reqs.push(callReq(s.juniorAddr, SEL.balanceOf + eAdr(WAL.acct)));
   }
   const r = await callMany(reqs);
@@ -874,14 +878,15 @@ async function deskRead(){
     s.quote = quote;
     document.getElementById("balE").textContent = fromUnits(escrowed / s.claimScale, 0);
     document.getElementById("takeCost").textContent =
-      fromUnits(cost, s.quoteDecimals || 6) + " sQUOTE";
+      fromUnits(cost, s.quoteDecimals) + " " + (s.quoteSymbol || "quote");
     document.getElementById("wTake").disabled = !takeable || !WAL.acct;
   }
-  if (WAL.acct && r.length > 1){
-    document.getElementById("balQ").textContent = r[1] ? fromUnits(U(r[1],0), 6) : "—";
+  if (haveQuote && r.length > 1){
+    const qd = s.quoteDecimals;
+    document.getElementById("balQ").textContent = r[1] ? fromUnits(U(r[1],0), qd) : "—";
     const allow = r[2] ? U(r[2],0) : 0n;
     document.getElementById("balA").textContent =
-      !r[2] ? "—" : (allow > (1n<<200n) ? "unlimited" : fromUnits(allow, 6));
+      !r[2] ? "—" : (allow > (1n<<200n) ? "unlimited" : fromUnits(allow, qd));
     document.getElementById("balJ").textContent =
       r[3] ? fromUnits(U(r[3],0) / s.claimScale, 0) : "—";
   }
@@ -900,8 +905,23 @@ async function deskInit(){
   if (!r[0] || !r[1]){ panel.innerHTML = '<p class="note">The open series did not answer.</p>'; return; }
   s.juniorAddr = A(r[0],0);
   s.claimScale = U(r[1],0);
-  s.quoteDecimals = 6;
   WAL.s = s;
+
+  // Resolve the quote asset, then read ITS decimals and symbol from the chain. Assuming 6
+  // would be right today and silently wrong the first time a maker names a different asset.
+  const o0 = (await callMany([callReq(LENS, SEL.offerWithQuote + eAdr(s.addr) + eAdr(MAKER) + eU(s.claimScale))]))[0];
+  if (o0) s.quote = A(o0, 2);
+  s.quoteDecimals = 6;
+  s.quoteSymbol = null;
+  if (s.quote && BigInt(s.quote) !== 0n){
+    const qr = await callMany([callReq(s.quote, SEL.decimals), callReq(s.quote, SEL.symbol)]);
+    if (qr[0]) s.quoteDecimals = Number(U(qr[0],0));
+    if (qr[1] && qr[1].length > 130){
+      const len = Number(U(qr[1],1));
+      s.quoteSymbol = new TextDecoder().decode(
+        Uint8Array.from((W(qr[1],2).slice(0,len*2).match(/../g)||[]).map(b=>parseInt(b,16))));
+    }
+  }
 
   document.querySelector("#desk .eyebrow").textContent =
     "live · " + short(s.addr);
@@ -951,10 +971,14 @@ function wireDesk(){
   document.getElementById("takeAmt").addEventListener("input", () => deskRead().catch(()=>{}));
 
   document.getElementById("wFaucet").addEventListener("click", () => guard(async () => {
-    await send(WAL.s.quote, SEL.mintTok + eAdr(WAL.acct) + eU(10n * 10n**6n), "Faucet: 10 sQUOTE");
+    if (!WAL.s || !WAL.s.quote) throw new Error("the quote asset has not been read from the chain yet");
+    const ten = 10n * 10n ** BigInt(WAL.s.quoteDecimals);
+    await send(WAL.s.quote, SEL.mintTok + eAdr(WAL.acct) + eU(ten),
+               "Faucet: 10 " + (WAL.s.quoteSymbol || "quote"));
   }, "wFaucet"));
 
   document.getElementById("wApprove").addEventListener("click", () => guard(async () => {
+    if (!WAL.s || !WAL.s.quote) throw new Error("the quote asset has not been read from the chain yet");
     await send(WAL.s.quote, SEL.approve + eAdr(WAL.s.addr) + eU(MAXU), "Approve the vault");
     document.getElementById("wTake").disabled = false;
   }, "wApprove"));
