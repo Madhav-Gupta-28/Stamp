@@ -390,23 +390,42 @@ committed=$(python3 -I -c "import json;print(json.load(open('tools/collar_btc_ve
 assert "the netlist on chain is byte-identical to the committed fixture" \
   "$(printf '%s' "$committed" | tr 'A-F' 'a-f')" "$(printf '%s' "$onchain" | tr 'A-F' 'a-f')"
 
-# The site is a claim in the README, so it is checked like any other: reachable, and serving the
-# page that is in this repository rather than an older deploy.
+# The site is a claim in the README, so it is checked like any other: reachable, serving the
+# application in web/ rather than an older deploy, and sending the headers a page with a Take
+# button ought to send.
+#
+# This used to compare the response byte for byte against site/index.html, which was exactly
+# right while the deployed site WAS that one file. It is not any more -- web/ replaced it -- and
+# a byte comparison against a Next.js build would be a check that can only ever fail. What is
+# checked instead is what the deployment actually has to be true for: that it answers, that it
+# is the app and not a stale static deploy, and that it cannot be framed.
+#
+# site/index.html is still in this repository and still driven against live X Layer by
+# tools/site_check.mjs below. It is the legacy single-file page, kept because its 53 checks are
+# a real test of the money path and because section 16.36 is about it.
 if command -v curl >/dev/null 2>&1; then
-  code=$(curl -s -o /tmp/stamp-site.$$ -w '%{http_code}' --max-time 20 https://stamp-xlayer.vercel.app || echo 000)
-  if [ "$code" = "200" ] && cmp -s /tmp/stamp-site.$$ site/index.html; then
-    ok "the site is live and serving this repository's site/index.html byte for byte"
+  hdrs=$(curl -s -D - -o /tmp/stamp-site.$$ --max-time 20 https://stamp-xlayer.vercel.app 2>/dev/null || true)
+  code=$(printf '%s' "$hdrs" | awk 'NR==1{print $2}')
+  if [ "$code" = "200" ] && grep -qi 'taped-out logic circuits' /tmp/stamp-site.$$; then
+    ok "the site is live and serving the application in web/"
   elif [ "$code" = "200" ]; then
-    bad "the site is live but differs from site/index.html -- redeploy"
+    bad "the site is live but is not serving web/ -- redeploy, and check the alias moved"
   else
-    bad "the site did not answer 200 (got ${code})"
+    bad "the site did not answer 200 (got ${code:-000})"
+  fi
+  if printf '%s' "$hdrs" | grep -qi "frame-ancestors 'none'" &&
+     printf '%s' "$hdrs" | grep -qi '^x-frame-options: *DENY'; then
+    ok "the site refuses to be framed, which a page with a Take button must"
+  else
+    bad "the site is missing its framing headers -- a signature can be taken from inside an iframe"
   fi
   rm -f /tmp/stamp-site.$$
 fi
 
-# ...and the page's own JavaScript is driven against the live chain in Node, because a page that
-# parses is not a page that works. tools/site_check.mjs exists for the four bugs a syntax check
-# could not see -- section 3.22.
+# ...and the legacy single-file page's own JavaScript is driven against the live chain in Node,
+# because a page that parses is not a page that works. tools/site_check.mjs exists for the four
+# bugs a syntax check could not see -- section 3.22. web/ carries all four fixes forward and
+# pins them in web/test/format.test.ts.
 if command -v node >/dev/null 2>&1; then
   if node tools/site_check.mjs >/tmp/stamp-sitejs.$$ 2>&1; then
     ok "the site's own script answers correctly against live X Layer ($(grep -c '^  ok' /tmp/stamp-sitejs.$$) checks)"

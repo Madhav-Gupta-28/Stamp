@@ -10,7 +10,7 @@ import { Cast } from "./bits";
 /**
  * The claims, re-checked in the reader's own browser while they read them.
  *
- * `./verify.sh` runs 83 of these in a terminal and is the real audit. But it
+ * `./verify.sh` runs 84 of these in a terminal and is the real audit. But it
  * needs a clone, a toolchain and a few minutes, and the person we most need to
  * convince has none of those at the moment they are deciding whether to keep
  * reading. So thirteen of them run here, as live `eth_call`s from the visitor's

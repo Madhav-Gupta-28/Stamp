@@ -6,7 +6,7 @@ import { fromUnits, num } from "./format";
 /**
  * Claims re-checked in the reader's own browser, as they read them.
  *
- * `./verify.sh` runs 83 of these in a terminal, which is the real audit and is
+ * `./verify.sh` runs 84 of these in a terminal, which is the real audit and is
  * where anybody serious should go. But it needs a clone, a toolchain and a few
  * minutes, and the person we most need to convince has none of those at the
  * moment they are deciding whether to keep reading. So a subset runs here:

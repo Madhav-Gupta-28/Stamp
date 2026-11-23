@@ -25,8 +25,8 @@ Stamp 工具的收益函数是 X Layer 上一块**已流片的逻辑电路**—�
 
 | | |
 | --- | --- |
-| **无需钱包，直接试** | <https://stamp-xlayer.vercel.app#try> — 输入一个结算价格；TapeOut 自己的解释器运行网表并返回切分结果。不动任何资金。 |
-| **接下链上真实挂单** | <https://stamp-xlayer.vercel.app#desk> — **主网上有 995 份腿正在挂单，每份 1 sQUOTE，开放至 2027 年 2 月。** 报价资产带公开水龙头，所以你只需付 gas。 |
+| **无需钱包，直接试** | <https://stamp-xlayer.vercel.app/app#try> — 输入一个结算价格；TapeOut 自己的解释器运行网表并返回切分结果。不动任何资金。 |
+| **接下链上真实挂单** | <https://stamp-xlayer.vercel.app/app#desk> — **主网上有 995 份腿正在挂单，每份 1 sQUOTE，开放至 2027 年 2 月。** 报价资产带公开水龙头，所以你只需付 gas。 |
 | **TapeOut 处理器** | [`0xCc42b53B967F341534F285010F4ffF67107B958a`](https://www.okx.com/web3/explorer/xlayer/address/0xCc42b53B967F341534F285010F4ffF67107B958a) — 436 号 CPU，我们自己在主网创建 |
 | **电路 ID** | **#1** 领子期权 `min(x, 22000)` · **#2** 5 万美元 BTC 领子期权，第 2、3 期据此结算 · **#3** `cmp24` · **#4** `mux24` · **#5** `min24`，由 REF 组合而成 |
 | **工具（期）** | 第 1 期 [`0x7527…a903`](https://www.okx.com/web3/explorer/xlayer/address/0x752706fF54C93C2Bd699578b31D58c459138a903) 已结算 · 第 2 期 [`0x865a…1cC6`](https://www.okx.com/web3/explorer/xlayer/address/0x865a6a7575fA788e4C591904E694a93F605e1cC6) 已结算 · **第 3 期 [`0xeB8A…8d70`](https://www.okx.com/web3/explorer/xlayer/address/0xeB8A7e010E725026a0d5D51545e139213FAC8d70) 开放中** |

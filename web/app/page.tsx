@@ -313,7 +313,7 @@ export default function Home() {
             the two wallets&rsquo; live balances to the wei. Six circuits, three instruments, two
             complete lifecycles.{" "}
             <Link href="/verify">Every transaction is listed</Link>, and{" "}
-            <span className="mono">./verify.sh</span> re-runs 83 of the claims against the live
+            <span className="mono">./verify.sh</span> re-runs 84 of the claims against the live
             chain.
           </p>
           <div className="row" style={{ marginTop: 24 }}>

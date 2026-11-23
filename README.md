@@ -27,8 +27,8 @@ that settles between them.
 
 | | |
 | --- | --- |
-| **Try it, no wallet** | <https://stamp-xlayer.vercel.app#try> — name a settlement price; TapeOut's own interpreter runs the netlist and returns the split. Nothing moves. |
-| **Take a live offer** | <https://stamp-xlayer.vercel.app#desk> — **995 legs are resting on mainnet at 1 sQUOTE each, open until February 2027.** The quote asset has a public faucet, so this costs you gas and nothing else. |
+| **Try it, no wallet** | <https://stamp-xlayer.vercel.app/app#try> — name a settlement price; TapeOut's own interpreter runs the netlist and returns the split. Nothing moves. |
+| **Take a live offer** | <https://stamp-xlayer.vercel.app/app#desk> — **995 legs are resting on mainnet at 1 sQUOTE each, open until February 2027.** The quote asset has a public faucet, so this costs you gas and nothing else. |
 | **TapeOut processor** | [`0xCc42b53B967F341534F285010F4ffF67107B958a`](https://www.okx.com/web3/explorer/xlayer/address/0xCc42b53B967F341534F285010F4ffF67107B958a) — CPU #436, ours, created on mainnet |
 | **Circuit IDs** | **#1** collar `min(x, 22000)` · **#2** the $50,000 BTC collar that settles series #2 and #3 · **#3** `cmp24` · **#4** `mux24` · **#5** `min24`, REF-composed |
 | **Instruments** | #1 [`0x7527…a903`](https://www.okx.com/web3/explorer/xlayer/address/0x752706fF54C93C2Bd699578b31D58c459138a903) settled · #2 [`0x865a…1cC6`](https://www.okx.com/web3/explorer/xlayer/address/0x865a6a7575fA788e4C591904E694a93F605e1cC6) settled · **#3 [`0xeB8A…8d70`](https://www.okx.com/web3/explorer/xlayer/address/0xeB8A7e010E725026a0d5D51545e139213FAC8d70) open** |
@@ -147,13 +147,20 @@ because *two measurements agreeing is not corroboration when they share a failur
 
 **<https://stamp-xlayer.vercel.app>**
 
-One static file, no backend and no keys. Every figure on it is an `eth_call` made from your own
-browser against a public X Layer node: it finds the instruments by asking the factory, reads them
-through the deployed lens, and plots each payoff curve by sweeping the circuit around the feed's
-live price. Put series #1 and #2 side by side and you can see the lens flatters nothing — #2's
-curve is a clean collar, #1's is jagged, because circuit 16 really is jagged.
+Four pages, no backend and no keys: the claim, [how it works](https://stamp-xlayer.vercel.app/how),
+[the app](https://stamp-xlayer.vercel.app/app), and
+[verify](https://stamp-xlayer.vercel.app/verify). Every figure on them is an `eth_call` made from
+your own browser against a public X Layer node: it finds the instruments by asking the factory,
+reads them through the deployed lens, and plots each payoff curve from the circuit's own answers.
+Put series #1 and #2 side by side on `/app` and you can see the lens flatters nothing — #2's curve
+is a clean collar, #1's is jagged, because circuit 16 really is jagged.
 
-Two things on it are not reading:
+Reads go through Multicall3, so a page load is **one `eth_call`** however many instruments exist.
+The payoff curves deliberately do not: series #1's 33-point curve costs 45,351,354 gas against the
+node's 50,000,000 cap, so each curve is its own request with a measured budget, and degrades to a
+coarser sweep rather than vanishing. Series #1 draws at 17 points and says so.
+
+Three things on it are not reading:
 
 - **Price it yourself** — type a settlement price. The page sends it to
   `StampLens.payoffCurve(series, price, price, 1)`, which runs the netlist on TapeOut's
@@ -163,11 +170,17 @@ Two things on it are not reading:
   faucet, approve, and take part of series #3. You end up holding a real upside claim on a real
   vault. `maxCost` is the exact quoted cost rather than a blank cheque, so a changed ask reverts
   instead of overpaying.
+- **Verify it in the browser** — `/verify` re-runs **thirteen** of `verify.sh`'s assertions as
+  live `eth_call`s from your own machine. Each states what it expects *before* it runs, reports
+  `no answer` rather than a tick when a node is unreachable, and hands you the `cast` command that
+  made it. If the two disagree, we are wrong.
 
-The page never sees a key: every button builds one transaction and hands it to your wallet.
-`tools/site_check.mjs` drives the page's own JavaScript against live X Layer in Node — because a
-page that parses is not a page that works, and the four bugs that check exists for were all
-invisible to a syntax check.
+The page never sees a key: every button builds one transaction and hands it to your wallet, and
+it cannot be framed (`frame-ancestors 'none'`), which `verify.sh` checks. The front end lives in
+[`web/`](./web) — [`web/FRONTEND.md`](./web/FRONTEND.md) is its brief. `site/index.html` is the
+earlier single-file version, kept because `tools/site_check.mjs` drives its own JavaScript against
+live X Layer in Node, and because the four bugs that check exists for were all invisible to a
+syntax check. All four fixes are carried forward and pinned in `web/test/format.test.ts`.
 
 ## A component library, paid for once
 
@@ -213,7 +226,7 @@ still pins an ownerless interpreter and an intact circuit, that both claim suppl
 **exactly one unit of dust** remains, and that the lens still evaluates the payoff curve without
 faults.
 
-**83 checks, and it passes** (86 with `--full`). It exits non-zero on any divergence, so the claims in
+**84 checks, and it passes** (87 with `--full`). It exits non-zero on any divergence, so the claims in
 the specification are assertions rather than prose: that the contracts fit the EVM,
 that the suite passes, that every circuit computes what it claims on **every one of
 its 16,777,216 inputs**, that the committed netlists are still the bytes the

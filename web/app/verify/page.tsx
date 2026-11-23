@@ -43,7 +43,7 @@ export default function Verify() {
           <Cast
             cmd={
               `git clone ${REPO} && cd stamp\n` +
-              `./verify.sh            # 83 checks against live X Layer\n` +
+              `./verify.sh            # 84 checks against live X Layer\n` +
               `./verify.sh --offline  # the local proofs alone, no RPC\n` +
               `./verify.sh --full     # adds the 437-processor census and TAP-02 conformance\n` +
               `forge test             # 357 tests\n` +
@@ -250,7 +250,7 @@ export default function Verify() {
         <div className="wrap">
           <div className="shead">
             <h2>What was tested, and how</h2>
-            <span className="eyebrow">357 tests · 83 checks</span>
+            <span className="eyebrow">357 tests · 84 checks</span>
           </div>
           <div className="wide" style={{ marginTop: 18 }}>
             <table className="libtable">

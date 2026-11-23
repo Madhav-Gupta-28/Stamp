@@ -204,7 +204,7 @@ export const TEST_LAYERS = [
   {
     layer: "./verify.sh",
     establishes: "every claim in the specification, re-checked against the live chain",
-    size: "83 checks, 86 with --full",
+    size: "84 checks, 87 with --full",
   },
   {
     layer: "The front end's own script",

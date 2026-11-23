@@ -321,11 +321,20 @@ offer empties.
 
 ### The site
 
-**<https://stamp-xlayer.vercel.app>** — `site/index.html`, one static file with no backend. It
+**<https://stamp-xlayer.vercel.app>** — the application in `web/`: four pages, no backend. It
 discovers the instruments from the factory, reads them through the deployed lens, and plots each
 payoff curve from the circuit's own answers.
 
-Two things on it are not reading:
+Reads go through Multicall3 at the canonical address, so a page load is one `eth_call` whatever
+the number of instruments. Payoff curves are deliberately excluded from that: `aggregate3` runs
+its calls inside a single `eth_call` against a single 50,000,000 gas cap, and series #1's 33-point
+curve alone is 45,351,354 of it. Each curve is its own request, with a budget that degrades to a
+coarser sweep rather than failing.
+
+`site/index.html` is the earlier single-file version. It is still in the repository and still
+driven against the live chain by `tools/site_check.mjs`, but it is no longer what is deployed.
+
+Three things on it are not reading:
 
 - **Price it yourself** — a settlement price goes to `StampLens.payoffCurve(series, p, p, 1)`,
   which runs the netlist on TapeOut's interpreter and returns the weight. The same call the vault
@@ -333,7 +342,14 @@ Two things on it are not reading:
 - **Take the live offer** — connect, mint the stand-in quote token from its own public faucet,
   approve, take part of series #3. `maxCost` is the exact quoted cost rather than a blank cheque.
 
-The page never holds a key; each button builds one transaction and hands it to the wallet.
+- **Verify** — `/verify` re-runs thirteen of `verify.sh`'s assertions as live `eth_call`s in the
+  reader's own browser, each stating its expectation before it runs and handing over the `cast`
+  command that made it.
+
+The page never holds a key; each button builds one transaction and hands it to the wallet. It
+also sends `frame-ancestors 'none'` and `X-Frame-Options: DENY`, because a dapp inside somebody
+else's iframe is how a signature gets taken from a person who thought they were pressing something
+else. `verify.sh` checks both.
 `tools/site_check.mjs` drives the page's own JavaScript against live X Layer in Node — 53 checks,
 including hostile input — and `./verify.sh` runs it.
 

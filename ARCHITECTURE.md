@@ -3192,7 +3192,7 @@ manager, a named test fails and this document is wrong.
 ### 12.4 The reproduction script is part of the deliverable
 
 `./verify.sh` re-checks every claim this project makes and exits non-zero on any
-divergence. **83 checks, and it passes** — 86 with `--full`. Twenty-seven re-check the three live mainnet series, five
+divergence. **84 checks, and it passes** — 87 with `--full`. Twenty-seven re-check the three live mainnet series, five
 re-check our own processor and the route that bought it, one compares the netlist **on chain**
 against the fixture **in this repository** byte for byte, and two drive the site: once for the
 bytes it serves and once for whether its own script still answers correctly against the chain.
@@ -3232,7 +3232,7 @@ CHAIN -- every fact section 3 and section 17 assert about X Layer
   [ok] the BTC/USD feed still describes itself as BTC / USD, with 8 decimals
   [ok] a nonexistent Chainlink round answers with a zero price and does not revert
 
-[ok] 83 checks, none failed.
+[ok] 84 checks, none failed.
 ```
 
 Three modes. `--offline` drops the RPC and runs the local proofs alone.
