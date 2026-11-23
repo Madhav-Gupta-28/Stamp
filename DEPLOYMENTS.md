@@ -286,11 +286,67 @@ zero — and X Layer's own interpreter computes `min(a, b)` at every probe inclu
 extremes. Composition is free only at full generality, though: a composed *collar* runs 385 gates
 against a monolithic 112, which is why series #2 settles against circuit #2 and not circuit #5.
 
+### Series #3 — a standing offer, created 23 November
+
+The first two series are finished: minted, taken, observed, both legs claimed. This one exists
+only to stay **open**, so that reading is not the only thing a stranger can do with the protocol.
+
+| | |
+| --- | --- |
+| Series | `0xeB8A7e010E725026a0d5D51545e139213FAC8d70` |
+| Floor claim | `0x6fbFAd1e1C9BF1A229EB258D095d4753326e782d` |
+| Upside claim | `0x00DE90F1185186143C9426cb07892f793a129046` |
+| Payoff | circuit **#2** on the Stamp processor — the $50,000 BTC collar, the same one series #2 settled against |
+| Create | `0xa157bb007fe568e028a0e5367a290c6d27b8d1d7a6383a364d5b2a0a2f2ea75b` |
+| Mint the collateral | `0x70de5a94b84d667128ad78f9e9708e787c59764514c98997274331d4bbf39eae` |
+| Approve | `0x14fe24cf0d87c714f20fcd0745a089cfd8226cfaa52cf58390e05d65d9bf8be5` |
+| Open the offer | `0xa4d9f1edfc1d93e185715c366c2651c688105e35e9e424bf1701c0d951ea052a` |
+| Resting | **995 legs**, ask **1 sQUOTE** per whole leg, quote `0x2a3074dB80DC6e6B68Ff88EF0E56833Bcea52121` |
+| `observeAt` | `1803193377` — **2027-02-21T07:02:57Z** |
+| `authorFeeBps` | **50**, the protocol maximum of 0.50% |
+| Cost | 0.000164 OKB |
+
+```
+deposited    1,000.000000 sCOLL
+legs minted    995.000000     <- 5.000000 taken as the author fee, paid to ownerOf(circuit 2)
+```
+
+Series 1 and 2 set `authorFeeBps` to zero, so this is the only place the author-fee path is
+visible on chain. **We hold circuit 2, so here the fee returns to us** — stated plainly, because
+the claim being made is that the path *runs* without privilege, not that we earned anything.
+
+Anyone can take part of this offer: the quote asset has a permissionless `mint(address,uint256)`,
+so no permission of ours is involved at any step. `./verify.sh` fails if the series closes or the
+offer empties.
+
 ### The site
 
 **<https://stamp-xlayer.vercel.app>** — `site/index.html`, one static file with no backend. It
 discovers the instruments from the factory, reads them through the deployed lens, and plots each
-payoff curve from the circuit's own answers. Nothing on it requires a wallet or an account.
+payoff curve from the circuit's own answers.
+
+Two things on it are not reading:
+
+- **Price it yourself** — a settlement price goes to `StampLens.payoffCurve(series, p, p, 1)`,
+  which runs the netlist on TapeOut's interpreter and returns the weight. The same call the vault
+  makes. No wallet, nothing moves.
+- **Take the live offer** — connect, mint the stand-in quote token from its own public faucet,
+  approve, take part of series #3. `maxCost` is the exact quoted cost rather than a blank cheque.
+
+The page never holds a key; each button builds one transaction and hands it to the wallet.
+`tools/site_check.mjs` drives the page's own JavaScript against live X Layer in Node — 21 checks,
+including hostile input — and `./verify.sh` runs it.
+
+### DeWEB and TapeSend — built, and not live, for two different reasons
+
+| | |
+| --- | --- |
+| **DeWEB term sheet** | `tools/termsheet.py publish --series <addr>` prints the three ready-to-sign commands, and the rendered page's SHA-256 already matches the chain's `termsDigest`. **Blocked on money, not code:** opening circuit #2's container costs **0.08 OKB** and the maker holds **0.0725**. |
+| **TapeSend receipt** | `tools/tapesend.py notify --series <addr>` builds the whole message and **refuses to send**. TAP-10 §13.8 accepts the hub only when its implementation slot holds the address the TAP lists as Current; X Layer's holds `0xf6b86f44…9261` where TAP-10 lists `0xdCC57797…F9C6`. See [§16.34](./ARCHITECTURE.md#1634-tapesends-hub-on-x-layer-is-not-the-implementation-tap-10-lists). **Not ours to fix.** |
+
+Both want the **same** container opened — circuit #2's, at
+`0x2F1af447a9F74d8D1948B06a3f93b0625bd3925D` — so one 0.08 OKB payment unlocks the DeWEB half.
+The TapeSend half stays shut regardless, by the specification's own rule.
 
 ### One divergence between this repository and the chain, stated
 

@@ -2,13 +2,13 @@
 
 Every claim Stamp makes, and the thing on chain or in this repository that proves it. Nothing
 here is asserted from memory: each row names a mainnet transaction, a named test, or a check in
-`./verify.sh`, and `./verify.sh` re-runs **77 of them** against live X Layer on every invocation.
+`./verify.sh`, and `./verify.sh` re-runs **84 of them** against live X Layer on every invocation.
 
 Read with [ARCHITECTURE.md](./ARCHITECTURE.md) (the specification and the reasoning) and
 [DEPLOYMENTS.md](./DEPLOYMENTS.md) (the live record). This file is the index between them.
 
 - **Chain:** X Layer mainnet, chain id **196**
-- **Dates:** built 2026-11-14 → 2026-11-21; mainnet sessions on **20 Nov**
+- **Dates:** built 2026-11-14 → 2026-11-23; mainnet sessions on **20 Nov** and **23 Nov**
 - **Site:** <https://stamp-xlayer.vercel.app>
 - **Total real spend:** **0.024345 OKB** (≈ $1.90) and **0.13 BEM**, from a 0.1 OKB float
 
@@ -42,7 +42,32 @@ Read with [ARCHITECTURE.md](./ARCHITECTURE.md) (the specification and the reason
 | **Circuit #5** — `min24`, **composed** | 48/24/0, **385 reported**, 0 burned | `0xab54a5cbf0b62e6b08194314bec3aca07b30e9eb05ad2ab95c6ac344a419adff` |
 
 Circuit **#2** (the BTC collar, `min(x, 5,000,000)` = a $50,000.00 floor) is on the same processor
-and is what series #2 settles against.
+and is what series **#2 and #3** settle against.
+
+### The standing offer
+
+| What | Value |
+| --- | --- |
+| **Series #3** | `0xeB8A7e010E725026a0d5D51545e139213FAC8d70` |
+| Floor / upside claims | `0x6fbFAd1e1C9BF1A229EB258D095d4753326e782d` / `0x00DE90F1185186143C9426cb07892f793a129046` |
+| Create | `0xa157bb007fe568e028a0e5367a290c6d27b8d1d7a6383a364d5b2a0a2f2ea75b` |
+| Open the offer | `0xa4d9f1edfc1d93e185715c366c2651c688105e35e9e424bf1701c0d951ea052a` |
+| Resting | **995 legs at 1 sQUOTE each**, takeable by anyone |
+| `observeAt` | 1803193377 — **2027-02-21**, so trading stays open long past judging |
+| `authorFeeBps` | **50** (the protocol maximum, 0.50%) |
+
+Series 1 and 2 are finished lifecycles, which proves the mechanism and proves nothing to someone
+who arrives today. This one exists only to stay open.
+
+**The author fee is visible here and nowhere else**, because series 1 and 2 set it to zero:
+
+```
+deposited    1,000.000000 sCOLL
+legs minted    995.000000           <- the 5.000000 difference went to ownerOf(circuit 2)
+```
+
+Disclosed plainly: we hold circuit 2, so on this series the fee returns to us. The claim is that
+the path **runs**, unprivileged — [BUSINESS.md](./BUSINESS.md).
 
 ---
 
@@ -119,7 +144,8 @@ privileged withdrawal and this protocol has none.
 | **Fork tests** | the real factory, real feed, real interpreter, real processors | 20 files, 176 tests, all against X Layer state |
 | **Stateful invariants** | 10 properties survive arbitrary call sequences | 256 × 64 by default; re-run for the audit at **2,000 runs × 256 depth — ~358,000 calls, zero reverts, zero discards** |
 | **`./verify.sh`** | every claim in the specification, re-checked against the live chain | **77 checks**, 80 with `--full` |
-| **Mainnet** | that it works where it cannot be mocked | 2 full lifecycles, 6 circuits, 2 wallets |
+| **The site's own script** | that the page *works*, not merely that it parses | `tools/site_check.mjs` drives `site/index.html`'s JavaScript against live X Layer in Node — **21 checks**, including hostile input |
+| **Mainnet** | that it works where it cannot be mocked | 2 full lifecycles, 6 circuits, 3 series, 2 wallets |
 
 ### The things only mainnet could establish
 
@@ -179,6 +205,8 @@ without the fix.
 | 6 | Data Streams (`SourceKind.DataStreamsV3`) is refused at registration. | the push-feed path is what ships |
 | 7 | `forge lint` reports 71 style/typecast advisories (40 in `src/`). | reported by `verify.sh`, not enforced |
 | 8 | **Claims can be held shut ~25 days** by repeated legitimate challenges (A-1). | accepted and bounded; one transaction by anyone owed money ends it |
+| 10 | **TapeSend cannot be used on X Layer by its own specification.** The DeWEB hub's implementation slot holds `0xf6b86f44…9261`; TAP-10 lists `0xdCC57797…F9C6` as Current, and §13.8 says a client MUST NOT send. Implemented in full and refusing. | §3.23, §16.34; not ours to fix |
+| 11 | **The DeWEB term sheet is built and not published.** `tools/termsheet.py publish` prints the three ready-to-sign commands and the page's digest already matches the chain, but opening the container costs **0.08 OKB** and the maker holds **0.0725**. | blocked on ~0.01 OKB, nothing else |
 | 9 | **The deployed factory is one commit behind `src/`** (it predates A-2's fix), and `verify.sh` does not compare bytecode to source. | stated in [DEPLOYMENTS.md](./DEPLOYMENTS.md); not redeployed, because the live opener's code is fixed and cannot begin reverting |
 
 ---
