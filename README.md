@@ -213,7 +213,7 @@ still pins an ownerless interpreter and an intact circuit, that both claim suppl
 **exactly one unit of dust** remains, and that the lens still evaluates the payoff curve without
 faults.
 
-**77 checks, and it passes** (80 with `--full`). It exits non-zero on any divergence, so the claims in
+**83 checks, and it passes.** It exits non-zero on any divergence, so the claims in
 the specification are assertions rather than prose: that the contracts fit the EVM,
 that the suite passes, that every circuit computes what it claims on **every one of
 its 16,777,216 inputs**, that the committed netlists are still the bytes the

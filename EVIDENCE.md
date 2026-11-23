@@ -2,7 +2,7 @@
 
 Every claim Stamp makes, and the thing on chain or in this repository that proves it. Nothing
 here is asserted from memory: each row names a mainnet transaction, a named test, or a check in
-`./verify.sh`, and `./verify.sh` re-runs **84 of them** against live X Layer on every invocation.
+`./verify.sh`, and `./verify.sh` re-runs **83 of them** against live X Layer on every invocation.
 
 Read with [ARCHITECTURE.md](./ARCHITECTURE.md) (the specification and the reasoning) and
 [DEPLOYMENTS.md](./DEPLOYMENTS.md) (the live record). This file is the index between them.
@@ -143,7 +143,7 @@ privileged withdrawal and this protocol has none.
 | **Unit tests** | each contract's own rules, including hostile tokens and hostile callers | 17 files, 171 tests |
 | **Fork tests** | the real factory, real feed, real interpreter, real processors | 20 files, 176 tests, all against X Layer state |
 | **Stateful invariants** | 10 properties survive arbitrary call sequences | 256 × 64 by default; re-run for the audit at **2,000 runs × 256 depth — ~358,000 calls, zero reverts, zero discards** |
-| **`./verify.sh`** | every claim in the specification, re-checked against the live chain | **77 checks**, 80 with `--full` |
+| **`./verify.sh`** | every claim in the specification, re-checked against the live chain | **83 checks** |
 | **The site's own script** | that the page *works*, not merely that it parses | `tools/site_check.mjs` drives `site/index.html`'s JavaScript against live X Layer in Node — **21 checks**, including hostile input |
 | **Mainnet** | that it works where it cannot be mocked | 2 full lifecycles, 6 circuits, 3 series, 2 wallets |
 
