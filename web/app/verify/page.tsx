@@ -42,7 +42,7 @@ export default function Verify() {
           </p>
           <Cast
             cmd={
-              `git clone ${REPO} && cd stamp\n` +
+              `git clone ${REPO} && cd Stamp\n` +
               `./verify.sh            # 84 checks against live X Layer\n` +
               `./verify.sh --offline  # the local proofs alone, no RPC\n` +
               `./verify.sh --full     # adds the 437-processor census and TAP-02 conformance\n` +
@@ -337,7 +337,7 @@ export default function Verify() {
             </table>
           </div>
           <div className="row" style={{ marginTop: 18 }}>
-            <a className="btn ghost sm" href={`${REPO}/blob/master/AUDIT.md`} target="_blank" rel="noreferrer">
+            <a className="btn ghost sm" href={`${REPO}/blob/main/AUDIT.md`} target="_blank" rel="noreferrer">
               The full audit report
             </a>
           </div>
@@ -467,7 +467,7 @@ export default function Verify() {
             <a className="btn ghost" href={spec()} target="_blank" rel="noreferrer">
               The specification
             </a>
-            <a className="btn ghost" href={`${REPO}/blob/master/EVIDENCE.md`} target="_blank" rel="noreferrer">
+            <a className="btn ghost" href={`${REPO}/blob/main/EVIDENCE.md`} target="_blank" rel="noreferrer">
               EVIDENCE.md
             </a>
           </div>

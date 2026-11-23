@@ -168,7 +168,7 @@ export default function How() {
         links={[
           ["The checker", "src/Observation.sol · never reverts", repoFile("src/Observation.sol")],
           ["The mainnet lesson", "§16.29", spec("1629-every-fork-test-chose-an-observation-schedule-mainnet-cannot-choose")],
-          ["Challenge griefing", "accepted and bounded · A-1", `${REPO}/blob/master/AUDIT.md`],
+          ["Challenge griefing", "accepted and bounded · A-1", `${REPO}/blob/main/AUDIT.md`],
         ]}
       />
 
@@ -251,7 +251,7 @@ export default function How() {
           </p>
         }
         links={[
-          ["Who pays what", "BUSINESS.md", `${REPO}/blob/master/BUSINESS.md`],
+          ["Who pays what", "BUSINESS.md", `${REPO}/blob/main/BUSINESS.md`],
           ["The ceiling", "MAX_AUTHOR_FEE_BPS = 50", repoFile("src/Instrument.sol")],
           ["Our processor", "CPU #436", `https://www.okx.com/web3/explorer/xlayer/address/${STAMP_CPU}`],
         ]}

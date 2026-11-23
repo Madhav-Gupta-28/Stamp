@@ -46,7 +46,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 <a href="/app">Price it</a>
                 <a href="/verify">Verify</a>
                 <a href={REPO} target="_blank" rel="noreferrer">GitHub</a>
-                <a href={`${REPO}/blob/master/ARCHITECTURE.md`} target="_blank" rel="noreferrer">
+                <a href={`${REPO}/blob/main/ARCHITECTURE.md`} target="_blank" rel="noreferrer">
                   Specification
                 </a>
               </nav>

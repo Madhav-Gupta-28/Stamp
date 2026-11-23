@@ -139,8 +139,13 @@ export const scanAddr = (a: string) => `${SCAN}/address/${a}`;
 export const scanTx = (h: string) => `${SCAN}/tx/${h}`;
 export const scanBlock = (b: number | bigint) => `${SCAN}/block/${b}`;
 
-export const REPO = "https://github.com/Madhav-Gupta-28/stamp";
-export const repoFile = (p: string) => `${REPO}/blob/master/${p}`;
+export const REPO = "https://github.com/Madhav-Gupta-28/Stamp";
+/**
+ * `main`, not `master`. This repository has no `master` branch, so every link built
+ * with one was a 404 -- and they are the links that carry the whole "check it
+ * yourself" argument, which makes a dead one worse than no link.
+ */
+export const repoFile = (p: string) => `${REPO}/blob/main/${p}`;
 /** ARCHITECTURE.md is the specification. Section anchors are GitHub's slugs. */
 export const spec = (anchor?: string) =>
-  `${REPO}/blob/master/ARCHITECTURE.md${anchor ? "#" + anchor : ""}`;
+  `${REPO}/blob/main/ARCHITECTURE.md${anchor ? "#" + anchor : ""}`;

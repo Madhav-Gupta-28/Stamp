@@ -187,7 +187,7 @@ export default function SeriesPage() {
             <p className="note" style={{ marginTop: 14 }}>
               Two separate wallets: the maker <Addr a={MAKER} /> and the taker <Addr a={TAKER} />.
               These rows are transcribed from{" "}
-              <a href="https://github.com/Madhav-Gupta-28/stamp/blob/master/EVIDENCE.md"
+              <a href="https://github.com/Madhav-Gupta-28/Stamp/blob/main/EVIDENCE.md"
                  target="_blank" rel="noreferrer">
                 EVIDENCE.md
               </a>{" "}
