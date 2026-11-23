@@ -20,3 +20,6 @@ termsheet.html
 *hotwallet*
 keystore/
 .secrets/
+
+# internal, not for judges (see keep-judge-repos-clean)
+STRATEGY.md

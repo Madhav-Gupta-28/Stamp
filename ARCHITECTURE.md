@@ -1039,21 +1039,39 @@ once, and every collar that REFs it costs **0.0013 OKB**.
 
 ### 3.12 The competitive field on TapeOut, measured
 
-The published TapeOut field at the time of writing, from reading each project's
-repository and on-chain footprint:
+Re-measured on **23 November 2026** by sweeping GitHub for every repository naming
+this hackathon or TapeOut on X Layer, and reading each one's README and on-chain
+footprint. The earlier version of this section counted **five** projects; there are
+about **fifty-five** public ones. That error is retracted in
+[§16.33](#1633-the-tapeout-field-is-five-projects-wrong-by-an-order-of-magnitude).
+
+**The directly comparable work:**
 
 | Project | What it does with a circuit | Overlap with Stamp |
 | --- | --- | --- |
-| **Cerebr** | Neural circuits, an arena, an autonomous agent | None in product. It proved `eval` is callable from inside a transaction, which Stamp depends on. |
-| **Stego** | A vault whose circuit **gates an action**; curator-managed registry | The closest. Shares purity, exhaustive enumeration, immutability and paying circuit authors. Differs in the three things in [§15.1](#151-the-essence-in-one-paragraph). |
-| **OpenGate** | Staking | None. |
-| **Covenant** | Tax routing | None. |
-| **TapeOut Integrity Lens** | Read-only contract-risk explorer; two-block diffing | None in product, and its published two-block evidence corroborates [§3.8](#38-two-proxy-code-variants-and-what-tapeouts-own-hub-got-wrong). |
+| **Cerebr** | Neural circuits, an arena, an autonomous agent | None in product. It proved `eval` is callable from inside a transaction, which Stamp depends on. Its circuit 16 is what series #1 settles against. |
+| **Stego** | A vault whose circuit **gates an action**; curator-managed registry | The closest in shape. Shares purity, exhaustive enumeration, immutability and paying circuit authors. Differs in the three things in [§15.1](#151-the-essence-in-one-paragraph). |
+| **Lathe** | An escrow that runs all 64 cases of a truth table through `eval` and pays the builder only on a clean sweep | Shares the conviction that a circuit should be checked on **every** input rather than sampled. Settles a *commission*, not an instrument. |
+| **Gavelock** | Tender scoring frozen as a circuit before bidding opens, re-derivable by anyone | Shares "the rule is a circuit and it is load-bearing". No price, no collateral, no counterparty. |
+| **Fusebox** | Circuits as fuses on an agent wallet's payment line; each fuse pays its designer | Shares paying the circuit's author per evaluation. Authorises a payment rather than computing a payoff. |
+| **Tape Pool** | A BEM lending pool whose credit policy is a taped-out circuit | Nearest in finance. A loan book with no oracle, rather than a bilateral instrument. |
+| **Darwin** | Index baskets where a trade-policy circuit judges every leg | Nearest in markets. The circuit constrains execution; it does not define the payoff. |
+| **Forgeout**, **PinCheck**, **Netlist**, **TapeProof** | Compiler, upgrade-diff, REF pre-flight, offline prover | Tooling beneath the instrument layer rather than competition in it. |
+| **OpenGate**, **Covenant**, **TapeRNG**, **Latch**, **StockRun** | Staking, tax routing, randomness, DCA vaults, supplier payouts | A circuit decides *whether* money moves. None computes *how much*. |
 
-**Zero** published TapeOut projects are derivatives, instruments, or touch
-tokenised equity. (An earlier draft of this document said "zero finance", which was
-wrong — Stego is a vault, OpenGate is staking, Covenant routes tax. See
-[§16.3](#163-the-tapeout-field-has-zero-finance-wrong).)
+**What the sweep establishes, and it is the claim that matters:** of ~55 public
+projects, **zero are derivatives, structured products or instruments**, and **zero
+settle against a payoff written by a stranger and never reviewed**. Every other
+project tapes out its own circuit and trusts it. Series #1 settling against Cerebr's
+circuit 16 — a circuit we did not write, cannot change and have never read — appears
+to be unique in the field, and it is the whole point of
+[§4.2](#42-the-separation-that-makes-an-open-instrument-set-safe).
+
+**What the sweep also establishes, and it is uncomfortable:** seven or eight projects
+ship a transactable application, a demo video, a page served from DeWEB through
+TapeKit, and a named revenue model. Stamp ships none of those. That is recorded here
+because this document's rule is that measurements are written down whether or not
+they flatter the design.
 
 ### 3.13 DeWEB is live, free to activate, and almost unused
 
@@ -4130,6 +4148,27 @@ one day of work and the criterion that names DeWEB is one of four. Deferring it
 was a worse decision than doing it.
 
 ---
+
+### 16.33 "The TapeOut field is five projects." Wrong, by an order of magnitude.
+
+[§3.12](#312-the-competitive-field-on-tapeout-measured) listed five projects and
+called itself measured. A GitHub sweep on 23 November found about **fifty-five**
+public repositories naming TapeOut on X Layer or this hackathon.
+
+**Why it was wrong.** The original count came from the projects TapeOut's own
+channels pointed at, which is a *curated* list, not a census — the same mistake in
+kind as [§16.30](#1630-bem-cannot-be-bought-on-x-layer-wrong-and-both-measurements-that-said-so-were-the-same-broken-measurement),
+where a silent RPC error was read as a zero. Both times the method could only
+return a small number, so the small number was not evidence.
+
+**What survived.** The load-bearing claim — zero derivatives, zero instruments,
+nobody else settling against an unreviewed stranger's circuit — survived the
+corrected census unchanged, and is now backed by fifty-five readings instead of
+five.
+
+**The lesson.** *A census is defined by what it could have found, not by what it
+did.* Before believing a count, ask what the method would return if the true answer
+were large.
 
 ## 17. Sources
 
