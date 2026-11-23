@@ -11,7 +11,9 @@
     <path d="M12 21H5M12 29H5M12 35H5M12 43H5M52 21h7M52 29h7M52 35h7M52 43h7"/>
     <!-- pin-1 die mark -->
     <circle cx="18.5" cy="18.5" r="1.6" fill="currentColor" stroke="none"/>
-    <!-- the payoff: flat at the floor, then K/S -->
-    <path d="M18 24h12c8 0 10 6 10 12v4" stroke-width="3.5"/>
+    <!-- the payoff: flat at the floor, a corner at the strike, then K/S shallowing.
+         It does NOT end in a vertical drop: dw/dS is steepest at the knee and
+         shallows monotonically, so the curve flattens toward its asymptote. -->
+    <path d="M20 26h11c4 5 8 10 15 12" stroke-width="3.5"/>
   </g>
 </svg>

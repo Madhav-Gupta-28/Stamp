@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400" role="img" aria-label="Stamp">
+  <title>Stamp</title>
+  <!-- X crops avatars to a circle, so the mark is centred on (200,200) and its furthest
+       point is 125px out, leaving 75px of clearance inside the inscribed circle. The
+       geometry is favicon.svg's, not stamp-mark.svg's: two pins a side and heavier strokes,
+       because this is displayed at 48px in a timeline and the four-pin version muddies. -->
+  <rect width="400" height="400" fill="#1d3f7a"/>
+  <g transform="translate(33.6 33.6) scale(5.2)" fill="none" stroke="#ffffff"
+     stroke-width="3.5" stroke-linecap="square" stroke-linejoin="miter">
+    <rect x="15" y="15" width="34" height="34" rx="1.5"/>
+    <path d="M15 23H8M15 41H8M49 23h7M49 41h7"/>
+    <path d="M23 26h8c3 4 5.5 8 12 10" stroke-width="4"/>
+  </g>
+</svg>

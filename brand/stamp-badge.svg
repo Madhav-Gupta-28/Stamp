@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 64 64" role="img" aria-label="Stamp">
+  <title>Stamp</title>
+  <!-- The README's mark. stamp-mark.svg is monoline on `currentColor`, which is right inside
+       the site and wrong on GitHub: an SVG loaded through <img> is its own document, so
+       currentColor resolves to black and the mark is invisible on GitHub's dark theme. No
+       single stroke colour clears 4.5:1 on both #ffffff and #0d1117, so this version carries
+       its own field and is legible on any background. -->
+  <rect width="64" height="64" rx="10" fill="#1d3f7a"/>
+  <g fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="square" stroke-linejoin="miter">
+    <rect x="15" y="15" width="34" height="34" rx="1.5"/>
+    <path d="M15 23H8M15 41H8M49 23h7M49 41h7"/>
+    <path d="M23 26h8c3 4 5.5 8 12 10" stroke-width="4"/>
+  </g>
+</svg>

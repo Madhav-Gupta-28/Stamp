@@ -1,4 +1,4 @@
-<p align="center"><img src="brand/stamp-mark.svg" width="72" alt=""></p>
+<p align="center"><img src="brand/stamp-badge.svg" width="72" alt="Stamp"></p>
 
 # Stamp
 

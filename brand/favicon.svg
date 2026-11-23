@@ -3,6 +3,6 @@
   <g fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="square">
     <rect x="15" y="15" width="34" height="34" rx="1.5"/>
     <path d="M15 23H8M15 41H8M49 23h7M49 41h7"/>
-    <path d="M21 27h10c6 0 7 5 7 10v3" stroke-width="4"/>
+    <path d="M23 26h8c3 4 5.5 8 12 10" stroke-width="4"/>
   </g>
 </svg>
