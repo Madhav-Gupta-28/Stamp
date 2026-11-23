@@ -8,9 +8,10 @@ Read with [ARCHITECTURE.md](./ARCHITECTURE.md) (the specification and the reason
 [DEPLOYMENTS.md](./DEPLOYMENTS.md) (the live record). This file is the index between them.
 
 - **Chain:** X Layer mainnet, chain id **196**
-- **Dates:** built 2026-11-14 → 2026-11-23; mainnet sessions on **20 Nov** and **23 Nov**
+- **Dates:** built 2026-11-19 → 2026-11-23; mainnet sessions on **20 Nov** (18 transactions) and
+  **23 Nov** (4). Both dates are the chain's, read back from the blocks in section 2
 - **Site:** <https://stamp-xlayer.vercel.app>
-- **Total real spend:** **0.024345 OKB** (≈ $1.90) and **0.13 BEM**, from a 0.1 OKB float
+- **Total real spend:** **0.024509 OKB** (≈ $1.91) and **0.13 BEM**, from a 0.1 OKB float
 
 ---
 
@@ -144,7 +145,7 @@ privileged withdrawal and this protocol has none.
 | **Fork tests** | the real factory, real feed, real interpreter, real processors | 20 files, 176 tests, all against X Layer state |
 | **Stateful invariants** | 10 properties survive arbitrary call sequences | 256 × 64 by default; re-run for the audit at **2,000 runs × 256 depth — ~358,000 calls, zero reverts, zero discards** |
 | **`./verify.sh`** | every claim in the specification, re-checked against the live chain | **83 checks**, 86 with `--full` |
-| **The site's own script** | that the page *works*, not merely that it parses | `tools/site_check.mjs` drives `site/index.html`'s JavaScript against live X Layer in Node — **21 checks**, including hostile input |
+| **The site's own script** | that the page *works*, not merely that it parses | `tools/site_check.mjs` drives `site/index.html`'s JavaScript against live X Layer in Node — **53 checks**, including hostile input and the whole take path against a recording wallet |
 | **Mainnet** | that it works where it cannot be mocked | 2 full lifecycles, 6 circuits, 3 series, 2 wallets |
 
 ### The things only mainnet could establish
@@ -205,9 +206,9 @@ without the fix.
 | 6 | Data Streams (`SourceKind.DataStreamsV3`) is refused at registration. | the push-feed path is what ships |
 | 7 | `forge lint` reports 71 style/typecast advisories (40 in `src/`). | reported by `verify.sh`, not enforced |
 | 8 | **Claims can be held shut ~25 days** by repeated legitimate challenges (A-1). | accepted and bounded; one transaction by anyone owed money ends it |
+| 9 | **The deployed factory is one commit behind `src/`** (it predates A-2's fix), and `verify.sh` does not compare bytecode to source. | stated in [DEPLOYMENTS.md](./DEPLOYMENTS.md); not redeployed, because the live opener's code is fixed and cannot begin reverting |
 | 10 | **TapeSend cannot be used on X Layer by its own specification.** The DeWEB hub's implementation slot holds `0xf6b86f44…9261`; TAP-10 lists `0xdCC57797…F9C6` as Current, and §13.8 says a client MUST NOT send. Implemented in full and refusing. | §3.23, §16.34; not ours to fix |
 | 11 | **The DeWEB term sheet is built and not published.** `tools/termsheet.py publish` prints the three ready-to-sign commands and the page's digest already matches the chain, but opening the container costs **0.08 OKB** and the maker holds **0.0725**. | blocked on ~0.01 OKB, nothing else |
-| 9 | **The deployed factory is one commit behind `src/`** (it predates A-2's fix), and `verify.sh` does not compare bytecode to source. | stated in [DEPLOYMENTS.md](./DEPLOYMENTS.md); not redeployed, because the live opener's code is fixed and cannot begin reverting |
 
 ---
 
@@ -221,11 +222,22 @@ without the fix.
 | Mints (112, 112, 385) | 0.03 BEM |
 | Processor | 0.10 BEM |
 | Gas, everything in this session | 0.000197 OKB |
-| **Total** | **0.024345 OKB ≈ $1.90**, and 0.13 BEM |
-| Remaining | 0.072662 OKB, 0.0075 BEM, plus 0.002992 still in the taker wallet |
+| Series #3: create, mint, approve, open the standing offer | 0.000164 OKB |
+| **Total** | **0.024509 OKB ≈ $1.91**, and 0.13 BEM |
+| Remaining | 0.072498 OKB, 0.0075 BEM, plus 0.002992 still in the taker wallet |
 
 The taker wallet spent **0.0000079 OKB** of a 0.003 float across both lifecycles, and 0.002992
-of it is still there. Reconciled against the wallets: `0.1 - 0.072662 - 0.002992 = 0.024345`.
+of it is still there. Reconciled against the wallets, to the wei:
+
+```
+0.1  -  0.072498438557810222  -  0.002992160678336766  =  0.024509400763853012
+         maker, now               taker, now                total spent
+```
+
+Series #3 cost **0.000164 OKB** of that, and it is the reason this figure is not the 0.024345
+an earlier version of this file reported: creating the standing offer spent real gas after that
+reconciliation was taken. The line above is read from the two wallets' live balances, so it
+cannot drift from them without `verify.sh` noticing.
 
 ---
 

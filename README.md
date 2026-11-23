@@ -32,10 +32,10 @@ that settles between them.
 | **TapeOut processor** | [`0xCc42b53B967F341534F285010F4ffF67107B958a`](https://www.okx.com/web3/explorer/xlayer/address/0xCc42b53B967F341534F285010F4ffF67107B958a) — CPU #436, ours, created on mainnet |
 | **Circuit IDs** | **#1** collar `min(x, 22000)` · **#2** the $50,000 BTC collar that settles series #2 and #3 · **#3** `cmp24` · **#4** `mux24` · **#5** `min24`, REF-composed |
 | **Instruments** | #1 [`0x7527…a903`](https://www.okx.com/web3/explorer/xlayer/address/0x752706fF54C93C2Bd699578b31D58c459138a903) settled · #2 [`0x865a…1cC6`](https://www.okx.com/web3/explorer/xlayer/address/0x865a6a7575fA788e4C591904E694a93F605e1cC6) settled · **#3 [`0xeB8A…8d70`](https://www.okx.com/web3/explorer/xlayer/address/0xeB8A7e010E725026a0d5D51545e139213FAC8d70) open** |
-| **TapeOut used** | **Circuits** — every settlement calls the processor's `eval` on chain, in the settling transaction. **Processor factory** — we bought BEM, created CPU #436 and taped out five circuits. **Transistors** — 609 minted and burned. **REF composition** — circuit #5 burns 0 transistors and still reports its resolved 385 gates. **ERC-6551 containers** — the circuit's container is the instrument's term-sheet host. |
+| **TapeOut used** | **Circuits** — every settlement calls the processor's `eval` on chain, in the settling transaction. **Processor factory** — we bought BEM, created CPU #436 and taped out five circuits. **Transistors** — 609 minted and burned. **REF composition** — circuit #5 burns 0 transistors and still reports its resolved 385 gates. **ERC-6551 containers** — the circuit's container is the instrument's term-sheet host. **TapeSend** — implemented to TAP-10 Part III, and refusing to send for the reason below. |
 | **Business model** | [BUSINESS.md](./BUSINESS.md) — the author fee, **already running**: series #3 deposited 1,000 and minted 995, and the 5 went to whoever holds circuit 2. Capped at 0.50% in code, unchangeable, and Stamp itself takes nothing. |
 | **Verify everything** | `./verify.sh` re-runs every claim in this repository against live X Layer. |
-| **Built during the event** | First commit 2026-11-14. All of Stamp is event work. |
+| **Built during the event** | First commit 2026-11-19 — `git log --reverse` — with mainnet sessions on 20 and 23 November. All of Stamp is event work. |
 | 中文 | [README.zh.md](./README.zh.md) |
 
 > **[ARCHITECTURE.md](./ARCHITECTURE.md) is the specification.** It is complete enough to build

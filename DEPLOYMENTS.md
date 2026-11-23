@@ -334,7 +334,7 @@ Two things on it are not reading:
   approve, take part of series #3. `maxCost` is the exact quoted cost rather than a blank cheque.
 
 The page never holds a key; each button builds one transaction and hands it to the wallet.
-`tools/site_check.mjs` drives the page's own JavaScript against live X Layer in Node — 21 checks,
+`tools/site_check.mjs` drives the page's own JavaScript against live X Layer in Node — 53 checks,
 including hostile input — and `./verify.sh` runs it.
 
 ### DeWEB and TapeSend — built, and not live, for two different reasons

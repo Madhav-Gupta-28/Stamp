@@ -126,7 +126,7 @@ Measured, from real mainnet receipts ([EVIDENCE.md §6](./EVIDENCE.md)):
 | One full lifecycle (mint, take, observe, two claims) | ~0.00030 OKB |
 | Tape out one payoff circuit | 0.0013 OKB + 0.01 BEM per 112 gates |
 | Tape out a **REF-composed** payoff | 0.0013 OKB + **0 BEM** |
-| **Everything built and run to date** | **0.024345 OKB ≈ $1.90** |
+| **Everything built and run to date** | **0.024509 OKB ≈ $1.91** |
 
 Marginal cost per instrument is therefore within rounding of zero, and there is no server, no
 keeper and no bot to fund ([§4.5](./ARCHITECTURE.md#45-why-there-is-no-keeper)). The page is a

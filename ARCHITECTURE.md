@@ -4634,3 +4634,89 @@ instruments.
 repositories are invisible, so this is a lower bound on the field rather than a
 census of it. What it does establish is that the *public* field, and the *on-chain*
 field, contain nothing in this product's category.
+
+### 16.35 "First commit 2026-11-14." Wrong, and it was in the line judges were most likely to check.
+
+The judges table in README.md, its Chinese translation, and the header of EVIDENCE.md all
+asserted a first commit of **2026-11-14**. The repository's initial commit is
+**2026-11-19 10:54 IST**. The reflog agrees, author and committer dates agree, there is no
+`.git/shallow`, no grafts and no replace refs — the history was never rewritten. The date was
+simply invented.
+
+Its provenance is the uncomfortable part. **2026-11-14 is the last day of a different
+project's build.** It was carried across from unrelated notes into a claim about this
+repository, and then translated into Chinese, where it was carried a second time.
+
+Why this one matters more than its size suggests:
+
+* It sat in the row headed **Built during the event** — a provenance claim, in the table
+  written specifically to be checked.
+* It is falsifiable in one command, and the command is one a judge auditing originality runs
+  first: `git log --reverse`.
+* Everything else in this repository is built on the claim that each number can be re-derived.
+  A reader who checks the easiest number, finds it wrong, and stops has drawn a *rational*
+  conclusion. The cost of the error is not the five days; it is every other figure losing the
+  only thing that made it worth reading.
+
+It was found by `git log --reverse | head -1`, which is to say: by asking the question the
+document was answering, instead of reading the document.
+
+The same pass found the spend figure had gone stale in the opposite direction. **0.024345 OKB**
+was reconciled against the two wallets *before* series 3 existed; creating the standing offer
+then spent 0.000164 OKB more, making the true figure **0.024509 OKB**. Section 6 of EVIDENCE.md
+now shows the subtraction against both live balances to the wei, so the figure is derived rather
+than remembered.
+
+> **The lesson, which is 16.34's lesson pointed inward:** a date in our own document is a
+> measurement with a timestamp too. Section 16.34 says a constant in someone else's
+> specification must be read from the chain rather than trusted. The same rule binds the author:
+> *every number about this project that we did not re-measure in the pass that printed it is a
+> number we are quoting from memory* — and a claim about provenance is the one a sceptical
+> reader checks first, precisely because it is cheap to check.
+
+### 16.36 The page that moved money had four defects a syntax check could not see
+
+Section 3.22 exists because a page that parses is not a page that works. The audit of the
+interactive panels found four more, all in code that handles a transaction, and none visible to
+`new Function(src)`:
+
+| | What it did | Why it survived review |
+| --- | --- | --- |
+| **A stale quote could be spent** | If the quote RPC failed after the leg count changed, `WAL.offer` kept the previous answer. `take` was then built with the amount for 500 legs and the `maxCost` for one — a transaction that reverts and costs the viewer gas for nothing. | `callMany` returns `null` rather than throwing (§3.22), so the failure was silent *by design*, and the old value looked like a fresh one. The `maxCost` decision prevented an overpayment and so **masked** the bug: the worst case was a revert, not a loss. |
+| **The leg count was parsed with `BigInt()`** | `"0x2"` bought two legs, `"0b11"` three. `"1.5"` threw `Cannot convert 1.5 to a BigInt` onto the page in V8's words. | `toUnits` was written for exactly this reason and used everywhere else. A whole count looked too simple to need it. |
+| **`guard` restored the label it captured** | A successful connect set the button to "Connected"; `guard`'s `finally` put back the text from entry, so it read "Connect a wallet" again — inviting a connection it had already made. | `guard` never *changes* a label, so restoring one was dead code that looked like hygiene. It only did harm when a handler changed one deliberately. |
+| **Money was grouped by the viewer's locale** | `fromUnits` ended in `toLocaleString()`. In `de-DE` that groups with `.`, so a balance renders `1.234.567.890000` — the grouping separator and the decimal point are the same character. | Every machine it was tested on grouped with commas. The defect is invisible to anyone whose locale happens to match the author's. |
+
+All four are now driven against the live chain by `tools/site_check.mjs`, which signs nothing: it
+hands the page a wallet that records calldata instead of submitting it, then asserts the
+selector, the maker, the amount, the `maxCost` and the exact 100-byte length, and asserts that
+nine kinds of hostile leg count produce **no transaction at all**. The harness went from 21
+checks to 53.
+
+> **The lesson:** a fail-closed design makes a bug cheap, which is exactly what stops you
+> finding it. `maxCost` turned "spend a stale quote" from a loss into a revert — and a revert is
+> a bad transaction that still gets signed. *Capping the damage is not the same as refusing to
+> act, and only the second one is correct.*
+
+### 16.37 A tool that would have told a stranger their instrument had settled when it had not
+
+`tools/tapesend.py notify` built its content object before checking `phase()`. Pointed at the
+open series — the obvious thing to point it at, since that is the one the README invites people
+to use — it produced a payload whose subject was `Stamp settlement · circuit #2` and whose body
+read *"An instrument settled against your circuit"*, with `weight w 0.000000000000000000`.
+
+Nothing downstream would have caught it. The payload is opaque bytes to the hub; `w()` returns
+zero on an unsettled series rather than reverting; and the recipient is a stranger's container,
+chosen by us, who never agreed to hear from us at all. The only reason it was harmless is that
+§13.8 refuses the send for an unrelated reason — the hub divergence of §16.34. **An accident was
+doing the work of a check.**
+
+`notify` now refuses before the content object exists, and prints no payload at all for an
+unsettled series, on the grounds that a payload asserting a settlement that did not happen
+should not be constructible even for display.
+
+> **The lesson:** the preconditions a message needs are not the same as the preconditions the
+> *protocol* checks. TAP-10 §13.8 asks whether we may send; it has no opinion on whether what we
+> are sending is true. *A gate someone else put in your path is not your correctness argument —
+> and when it is the only thing between your tool and a false statement, you have not written a
+> check, you have been lucky.*
