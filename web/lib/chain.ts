@@ -138,6 +138,17 @@ export const KNOWN_SERIES = [
  */
 export const NVDA_ATTESTOR = "0xeC6799ADF9779Ca3709c372bba507aFaeDAeC4E8" as const;
 
+/**
+ * Circuit #6 on CPU #436: the $156.00 NVDA collar, `min(x, 15600)` over 24 bits.
+ *
+ * 112 gates, 784 bytes, 0 latches. Proved on all 16,777,216 inputs before it was taped out,
+ * and X Layer's own interpreter agrees on both sides of the strike:
+ *   eval(6, 0x623c00) -> 0x623c00   15,458 passes through
+ *   eval(6, 0x204e00) -> 0xf03c00   20,000 clamps to 15,600
+ * The maker holds its NFT, so the author fee on anything built against it accrues here.
+ */
+export const NVDA_CIRCUIT_ID = 6;
+
 /** Wrapped NVIDIA xStock. The WRAPPER, because raw NVDAx rebases via `multiplier()`. */
 export const WNVDAX = "0xa8ddb5Cd96b5222AFe198316E9A57CAA642850D5" as const;
 
