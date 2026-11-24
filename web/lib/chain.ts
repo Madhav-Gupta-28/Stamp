@@ -105,7 +105,7 @@ export const KNOWN_SERIES = [
     blurb:
       "A payoff we did not write, cannot change and have never read. Settled against the live " +
       "BTC/USD round at $61,876. Its curve comes back jagged, because circuit 16 really is " +
-      "jagged -- it is a logic circuit, not a financial payoff.",
+      "jagged — it is a logic circuit, not a financial payoff.",
   },
   {
     n: 2,

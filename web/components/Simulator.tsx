@@ -149,7 +149,7 @@ export default function Simulator({ series }: { series: Series[] }) {
     <div className="panel">
       <div className="row">
         <div className="field">
-          <label htmlFor="simSeries">Instrument</label>
+          <label htmlFor="simSeries">Which instrument</label>
           <select
             id="simSeries"
             value={pick}
@@ -164,7 +164,7 @@ export default function Simulator({ series }: { series: Series[] }) {
           </select>
         </div>
         <div className="field">
-          <label htmlFor="simPrice">Settlement price (USD)</label>
+          <label htmlFor="simPrice">Price at settlement (USD)</label>
           <input
             id="simPrice"
             type="text"
@@ -181,7 +181,7 @@ export default function Simulator({ series }: { series: Series[] }) {
           />
         </div>
         <button className="btn" onClick={() => void run()} disabled={busy}>
-          {busy ? "Asking…" : "Ask the circuit"}
+          {busy ? "Splitting…" : "Split it"}
         </button>
       </div>
 
@@ -209,11 +209,11 @@ export default function Simulator({ series }: { series: Series[] }) {
             </div>
             <div>
               <div className="k">to the floor</div>
-              <div className="v">{floorPct === null ? "—" : floorPct.toFixed(2) + "%"}</div>
+              <div className="v floor">{floorPct === null ? "—" : floorPct.toFixed(2) + "%"}</div>
             </div>
             <div>
               <div className="k">to the upside</div>
-              <div className="v">{upPct === null ? "—" : upPct.toFixed(2) + "%"}</div>
+              <div className="v up">{upPct === null ? "—" : upPct.toFixed(2) + "%"}</div>
             </div>
             <div>
               <div className="k">circuit fault</div>

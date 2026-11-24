@@ -16,8 +16,9 @@
      exists for it. Never style a missing value to look like a present one.
   3. **Colour is never the only signal.** `.good` and `.bad` carry a word too,
      because about one man in twelve cannot tell the two hues apart.
-  4. **Tokens, not literals.** Every colour below is defined once on `:root` and
-     redefined for dark mode. A hex code in a component is a bug.
+  4. **Tokens, not literals.** Every colour below is defined once on `:root`.
+     A hex code in a component is a bug. The scheme is light-only on purpose --
+     see the note at the bottom of `:root`.
 
   Layout vocabulary:  .wrap  .band  .grid  .beside  .row
   Type vocabulary:    .claim .lede  .eyebrow .note .mono .num .k .v
@@ -25,22 +26,38 @@
 */
 
 :root {
-  /* ink */
-  --ink: #15171a;
-  --ink-2: #3d434d;
-  --muted: #6b7280;
-  --faint: #9aa1ab;
+  /* ink -- the navy of the mark is the primary text colour. Nothing here is black.
+     The page reads as one family: navy for headings and figures, a desaturated
+     navy-grey for body, grey-blues below that. */
+  --ink: #1d3f7a;
+  --ink-2: #41506b;
+  --muted: #5e6879;
+  --faint: #656e7c;
 
-  /* field */
-  --bg: #fbfbfa;
-  --card: #ffffff;
-  --sunk: #f4f4f2;
-  --rule: #e3e3df;
-  --rule-2: #cfcfca;
+  /* field -- warm paper in four tiers, none of them white. A 99% ground under
+     navy ink is what glares; this sits near 94%, and cards lift slightly ABOVE
+     the page rather than the page being bright and the cards brighter still. */
+  --bg: #f2f0ea;
+  --bg-2: #ece9e1;
+  --card: #faf9f5;
+  --sunk: #e6e3da;
+  --rule: #dcd7cc;
+  --rule-2: #c5bfb1;
 
-  /* accent -- the navy of the mark in brand/ */
-  --accent: #1b3a6b;
-  --accent-soft: #e8edf5;
+  /* accent -- the navy of the mark in brand/, now matched exactly. This file
+     used to say #1b3a6b, which was a second, slightly different navy. */
+  --accent: #1d3f7a;
+  --accent-soft: #e6eaf2;
+  --accent-deep: #16325e;
+
+  /* the upside leg. Amber against the navy floor: the two differ in hue AND in
+     lightness, so the split reads for the one man in twelve who cannot separate
+     them by hue alone. --upside-ink is the text-safe tone (4.6:1 on paper). */
+  --grid: rgba(29, 63, 122, 0.055);
+
+  --upside: #c97a14;
+  --upside-ink: #a35a0a;
+  --upside-soft: #f6eddc;
 
   /* states. Each is paired with a word in the markup, never used alone. */
   --good: #1a6b3a;
@@ -54,32 +71,12 @@
   --r: 6px;
   --gut: 24px;
   --maxw: 1140px;
-}
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --ink: #e9eaec;
-    --ink-2: #b9bdc4;
-    --muted: #8b9199;
-    --faint: #6a7078;
-    --bg: #0e1013;
-    --card: #15181c;
-    --sunk: #1a1e23;
-    --rule: #262b31;
-    --rule-2: #353b43;
-    --accent: #7ba3dd;
-    --accent-soft: #19222f;
-    --good: #5bbd85;
-    --bad: #e98a8d;
-    --crit: #f2666c;
-    --warn: #d9a441;
-  }
-}
-:root[data-theme="dark"] {
-  --ink: #e9eaec; --ink-2: #b9bdc4; --muted: #8b9199; --faint: #6a7078;
-  --bg: #0e1013; --card: #15181c; --sunk: #1a1e23; --rule: #262b31; --rule-2: #353b43;
-  --accent: #7ba3dd; --accent-soft: #19222f;
-  --good: #5bbd85; --bad: #e98a8d; --crit: #f2666c; --warn: #d9a441;
+  /* Deliberately light-only. The scheme is navy ink on layered warm whites; a
+     dark inversion would be a different site rather than this one at night.
+     Without this, a reader whose OS is set to dark gets a page this palette was
+     never checked against. */
+  color-scheme: light;
 }
 
 * { box-sizing: border-box; }
@@ -112,6 +109,24 @@ h1, h2, h3 { line-height: 1.18; letter-spacing: -0.015em; margin: 0; }
 .band.tight { padding: 40px 0; }
 .band.open { border-bottom: none; }
 
+/* A faint engineering grid, in the navy at 5.5%.
+
+   It goes only where the page is OPEN -- the hero and close of every page, and
+   the two interactive bands. Texture fills emptiness; run it behind a wall of
+   paragraphs and it stops being paper and starts being noise. Every dense
+   surface (.panel, .figure, .readout, pre, .checks a) carries its own opaque
+   background, so it masks the grid wherever real content lands on it. */
+.band.open, #try, #desk {
+  background-image:
+    linear-gradient(to right, var(--grid) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+/* The two bands you act on are recessed, so the panel inside them lifts twice.
+   `background-color`, never the `background` shorthand -- the shorthand resets
+   background-image and would wipe the grid above. */
+#try, #desk { background-color: var(--bg-2); }
+
 .grid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
 .beside { display: grid; gap: 36px; grid-template-columns: 1fr 1fr; align-items: center; }
 .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
@@ -131,7 +146,7 @@ h1, h2, h3 { line-height: 1.18; letter-spacing: -0.015em; margin: 0; }
 .note { font-size: 14.5px; color: var(--muted); max-width: 72ch; }
 .eyebrow {
   font: 600 11px/1 var(--mono); letter-spacing: 0.09em; text-transform: uppercase;
-  color: var(--muted);
+  color: var(--upside-ink);
 }
 .dim { color: var(--faint); }
 .good { color: var(--good); font-weight: 600; }
@@ -158,7 +173,7 @@ h1, h2, h3 { line-height: 1.18; letter-spacing: -0.015em; margin: 0; }
   gap: 16px; padding: 12px 0;
 }
 .mark { font: 600 18px/1 var(--sans); letter-spacing: -0.02em; color: var(--ink); text-decoration: none; }
-.mark span { color: var(--accent); }
+.mark span { color: var(--upside-ink); }
 .links { display: flex; gap: 4px; justify-self: center; flex-wrap: wrap; }
 .links a {
   font-size: 14px; color: var(--ink-2); text-decoration: none;
@@ -167,12 +182,14 @@ h1, h2, h3 { line-height: 1.18; letter-spacing: -0.015em; margin: 0; }
 .links a:hover { background: var(--sunk); color: var(--ink); }
 .links a.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 @media (max-width: 860px) {
+  /* Two rows: the mark and the wallet button share the first, the links take
+     the second. Without pinning them the button auto-placed onto a third row
+     below the links, which made the header three deep on a phone. */
   .top .bar3 { grid-template-columns: auto auto; row-gap: 8px; }
-  .links { grid-column: 1 / -1; justify-self: start; }
+  .top .bar3 > div:last-child { grid-row: 1; grid-column: 2; justify-self: end; }
+  .links { grid-row: 2; grid-column: 1 / -1; justify-self: start; }
 }
 
-.foot { border-top: 1px solid var(--rule); padding: 36px 0 56px; color: var(--muted); font-size: 14px; }
-.foot nav { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 10px; }
 
 /* ---- controls ----------------------------------------------------------------------------- */
 
@@ -233,17 +250,26 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
   display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   background: var(--sunk); border-radius: var(--r); padding: 15px;
 }
-.k { font: 600 10.5px/1.3 var(--mono); letter-spacing: 0.07em; text-transform: uppercase;
-     color: var(--muted); margin-bottom: 5px; }
+/* `display:block` is load-bearing: this is a <span>, and on an inline box the
+   margin below is ignored, so the key and its value run together as one word
+   ("NO OWNERON any contract here"). */
+.k { display: block; font: 600 10.5px/1.3 var(--mono); letter-spacing: 0.07em;
+     text-transform: uppercase; color: var(--muted); margin-bottom: 5px; }
 .v { font-size: 19px; font-weight: 500; }
 .v.sm { font-size: 15px; }
+/* A figure that belongs to a leg is drawn in that leg's colour, so the readout
+   and the bar under it are obviously the same two quantities. */
+.v.floor { color: var(--accent); }
+.v.up { color: var(--upside-ink); }
 
 /* The split bar: floor against upside. */
 .bar { display: flex; height: 13px; border-radius: 999px; overflow: hidden; background: var(--sunk); }
 .bar i { display: block; height: 100%; transition: width 160ms ease; }
 .bar i.f { background: var(--accent); }
-.bar i.u { background: color-mix(in srgb, var(--accent) 26%, transparent); }
+.bar i.u { background: var(--upside); }
 .barkey { display: flex; justify-content: space-between; font: 11px var(--mono); color: var(--muted); margin-top: 6px; }
+.barkey span:first-child { color: var(--accent); }
+.barkey span:last-child { color: var(--upside-ink); }
 
 .log {
   font: 13px/1.6 var(--mono); color: var(--ink-2); background: var(--sunk);
@@ -302,7 +328,7 @@ table.libtable tr.hero td { background: var(--accent-soft); font-weight: 600; }
 }
 .checks a:hover { border-color: var(--accent); }
 .checks .k { margin-bottom: 4px; }
-.checks .v { font-size: 14px; color: var(--ink); }
+.checks .v { font-size: 14px; color: var(--ink); overflow-wrap: anywhere; }
 
 /* ---- the error band ---------------------------------------------------------------------------- */
 
@@ -341,4 +367,267 @@ table.libtable tr.hero td { background: var(--accent-soft); font-weight: 600; }
 .sr {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+
+/* ── mechanism diagrams ─────────────────────────────────────────────────────────────────────────
+
+   A staged figure: a drawing on the left, a rail of steps and a caption on the right. Every
+   colour here is a token, and every colour is paired with a word in the caption, so the figure
+   survives both a re-skin and a reader who cannot separate navy from amber by hue.             */
+
+.mech {
+  background: var(--card); border: 1px solid var(--rule); border-radius: 12px;
+  padding: 20px; display: grid; gap: 20px; grid-template-columns: 1fr 300px; align-items: start;
+}
+.mech-art { grid-column: 1; min-width: 0; display: flex; align-items: center; }
+.mech-svg { width: 100%; height: 100%; overflow: visible; }
+.mech-copy { grid-column: 2; display: flex; flex-direction: column; gap: 16px; }
+
+/* the step rail: real buttons, so the diagram is walkable by keyboard */
+.mech-rail { display: flex; flex-direction: column; gap: 2px; }
+.mech-dot {
+  display: flex; align-items: baseline; gap: 9px; text-align: left; width: 100%;
+  background: transparent; border: 0; border-left: 2px solid var(--rule);
+  padding: 6px 10px; cursor: pointer; color: var(--muted);
+  font: 600 11px/1.3 var(--mono); letter-spacing: 0.06em; text-transform: uppercase;
+}
+.mech-dot:hover { color: var(--ink); background: var(--sunk); }
+.mech-dot.done { border-left-color: var(--rule-2); color: var(--ink-2); }
+.mech-dot.on { border-left-color: var(--upside); color: var(--upside-ink); background: var(--upside-soft); }
+.mech-dot-n { font-variant-numeric: tabular-nums; opacity: 0.6; }
+.mech-dot:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+.mech-cap { min-height: 150px; }
+.mech-title { font-size: 15.5px; line-height: 1.4; font-weight: 600; color: var(--ink); margin: 0; }
+.mech-body { font-size: 13.5px; line-height: 1.6; color: var(--muted); margin: 8px 0 0; }
+.mech-foot { grid-column: 1 / -1; font-size: 13px; color: var(--muted); margin: 0; padding-top: 4px;
+             border-top: 1px solid var(--rule); }
+
+@media (max-width: 900px) {
+  .mech { grid-template-columns: 1fr; }
+  .mech-art, .mech-copy, .mech-foot { grid-column: 1; }
+  .mech-rail { flex-direction: row; flex-wrap: wrap; gap: 6px; }
+  .mech-dot { width: auto; border-left: 0; border-bottom: 2px solid var(--rule); padding: 5px 8px; }
+  .mech-dot.done { border-bottom-color: var(--rule-2); }
+  .mech-dot.on { border-bottom-color: var(--upside); }
+  .mech-dot-k { display: none; }
+  .mech-dot.on .mech-dot-k { display: inline; }
+  .mech-cap { min-height: 0; }
+}
+
+/* boxes */
+.mb { fill: var(--card); stroke: var(--rule-2); stroke-width: 1.2; }
+.mb-subject { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.6; }
+.mb-floor { fill: var(--accent-soft); stroke: var(--accent); }
+.mb-upside { fill: var(--upside-soft); stroke: var(--upside); }
+.mb-dead { fill: var(--sunk); stroke: var(--rule); stroke-dasharray: 4 3; }
+
+/* text inside a figure */
+.mt { fill: var(--ink); font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.mt-tiny { font-size: 12.5px; fill: var(--muted); }
+.mt-code { font-size: 15px; }
+.mt-big { font-size: 21px; font-weight: 600; }
+.mt-mono-lg { font-size: 18px; font-weight: 600; }
+.mt-dim { fill: var(--faint); }
+.mt-dead { fill: var(--faint); }
+.mt-floor { fill: var(--accent); }
+.mt-upside { fill: var(--upside-ink); }
+.mt-bad { fill: var(--crit); }
+.mt-on-floor { fill: var(--card); font-weight: 600; }
+.mt-on-upside { fill: var(--card); font-weight: 600; }
+
+/* arrows */
+.ma { fill: none; stroke: var(--ink-2); stroke-width: 1.6; }
+.ma-dead { stroke: var(--faint); stroke-dasharray: 4 3; }
+.ma-head-plain { fill: var(--ink-2); }
+.ma-head-dead { fill: var(--faint); }
+
+/* marks */
+.m-strike { stroke: var(--crit); stroke-width: 1.8; stroke-linecap: round; }
+.m-rule { stroke: var(--rule); stroke-width: 1; }
+.m-axis { stroke: var(--rule-2); stroke-width: 1.2; }
+.m-stem { stroke: var(--rule); stroke-width: 1; }
+.m-instant { stroke: var(--accent); stroke-width: 2; }
+.m-window { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1; stroke-dasharray: 4 3; }
+.m-barrier { stroke: var(--crit); stroke-width: 1.6; stroke-dasharray: 7 5; }
+.m-path { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 3 4; }
+.m-pt { fill: var(--accent); }
+.m-pt-win { fill: var(--good); }
+.m-pt-bad { fill: var(--crit); }
+
+/* the split bar, inside a figure */
+.m-bar-bg { fill: var(--sunk); }
+.m-bar-floor { fill: var(--accent); }
+.m-bar-upside { fill: var(--upside); }
+
+/* ── sliding segmented control ──────────────────────────────────────────────────────────────── */
+
+.pills { display: inline-flex; gap: 2px; background: var(--sunk); border-radius: 999px; padding: 3px; }
+.pill {
+  position: relative; border: 0; background: transparent; cursor: pointer;
+  padding: 7px 15px; border-radius: 999px; color: var(--muted);
+  font: 600 13px/1 var(--sans);
+}
+.pill[aria-checked="true"] { color: var(--card); }
+.pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pill-bg { position: absolute; inset: 0; background: var(--accent); border-radius: 999px; }
+.pill-txt { position: relative; }
+
+/* ── the hero figure ────────────────────────────────────────────────────────────────────────────
+
+   A live payoff curve with a price sweeping across it. Every colour is a token, and the two legs
+   keep the same two colours they have everywhere else on the site: navy floor, amber upside.   */
+
+.hero-two { display: grid; grid-template-columns: 1fr 548px; gap: 44px; align-items: center; }
+.hero-fig { background: var(--card); border: 1px solid var(--rule); border-radius: 12px; padding: 16px 18px; }
+@media (max-width: 1060px) { .hero-two { grid-template-columns: 1fr; gap: 32px; } }
+
+.hs { width: 100%; height: auto; display: block; overflow: visible; }
+.hs-grid { stroke: var(--rule); stroke-width: 1; }
+.hs-axis { stroke: var(--rule-2); stroke-width: 1.2; }
+.hs-ax { font: 11px var(--mono); fill: var(--faint); }
+.hs-ax-strike { fill: var(--muted); }
+.hs-ax-floor { fill: var(--accent); font-weight: 600; }
+.hs-ax-upside { fill: var(--upside-ink); font-weight: 600; }
+.hs-strike { stroke: var(--rule-2); stroke-width: 1.2; stroke-dasharray: 4 4; }
+.hs-curve { fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
+.hs-vline { stroke: var(--upside); stroke-width: 1.2; stroke-dasharray: 3 3; }
+.hs-dot { fill: var(--upside); stroke: var(--card); stroke-width: 2; }
+.hs-read { font: 600 16px var(--mono); fill: var(--ink); font-variant-numeric: tabular-nums; }
+.hs-read-dim { font: 500 13px var(--mono); fill: var(--muted); }
+.hs-bar-bg { fill: var(--sunk); }
+.hs-bar-f { fill: var(--accent); }
+.hs-bar-u { fill: var(--upside); }
+.hs-bar-t { font: 600 13px var(--mono); fill: var(--card); font-variant-numeric: tabular-nums; }
+
+/* A live badge that pulses once a block, so "live" is shown rather than asserted. */
+.livedot { width: 7px; height: 7px; border-radius: 50%; background: var(--good); flex: 0 0 auto; }
+@media (prefers-reduced-motion: no-preference) {
+  .livedot { animation: livepulse 2.4s ease-out infinite; }
+}
+@keyframes livepulse {
+  0%   { box-shadow: 0 0 0 0 color-mix(in srgb, var(--good) 55%, transparent); }
+  70%  { box-shadow: 0 0 0 7px color-mix(in srgb, var(--good) 0%, transparent); }
+  100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--good) 0%, transparent); }
+}
+
+/* The app's single card: the mode switch and what that mode costs you, on one line. */
+.appbar { display: flex; align-items: center; justify-content: space-between; gap: 16px;
+          flex-wrap: wrap; border-bottom: 1px solid var(--rule); padding-bottom: 12px; }
+
+/* ===========================================================================
+   CHAPTERS  —  the /how layout
+   ---------------------------------------------------------------------------
+   A chapter is one idea: a numeral, a short claim, a two-line subtitle, the
+   picture, and the links that let a reader go and disagree with it. Centred,
+   because a centred column of three short lines is read in a glance and a
+   left-ragged block of five is read as a paragraph — which is to say, skipped.
+   =========================================================================== */
+
+.chapter { padding: 84px 0; border-bottom: 1px solid var(--rule); }
+.chapter:last-of-type { border-bottom: none; }
+.chapter .num {
+  font: 600 10.5px/1 var(--mono); letter-spacing: 0.22em; text-transform: uppercase;
+  color: var(--upside-ink); text-align: center; margin: 0 0 14px;
+}
+.chapter h2 {
+  font-size: clamp(27px, 3.6vw, 40px); font-weight: 560; line-height: 1.1;
+  text-align: center; margin: 0 auto 14px; max-width: 20ch; text-wrap: balance;
+}
+.chapter .sub {
+  text-align: center; max-width: 46ch; margin: 0 auto; font-size: 16.5px; color: var(--ink-2);
+}
+
+/* The picture, on its own ground. Opaque, so it masks the engineering grid. */
+.plate {
+  background: var(--card); border: 1px solid var(--rule); border-radius: 10px;
+  padding: 28px 26px 22px; margin: 32px 0 0;
+}
+.plate svg { width: 100%; height: auto; display: block; overflow: visible; }
+.plate .cap {
+  text-align: center; font-size: 14.5px; color: var(--muted);
+  margin: 20px auto 0; max-width: 60ch;
+}
+.plate .cap strong { color: var(--ink); font-weight: 600; }
+
+/* ---- the big footer ------------------------------------------------------ */
+
+.foot { border-top: 1px solid var(--rule); background: var(--bg-2); padding: 64px 0 56px; }
+.footmain { display: grid; grid-template-columns: 1fr 1.25fr; gap: 56px; align-items: start; }
+.footmark { font: 600 26px/1 var(--sans); letter-spacing: -0.02em; color: var(--ink); }
+.footmark span { color: var(--upside-ink); }
+.footline { font-size: 15px; color: var(--ink-2); margin: 14px 0 0; max-width: 34ch; }
+.footcols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
+.footcols .k { color: var(--muted); margin-bottom: 10px; }
+.footcols a { display: block; color: var(--ink-2); text-decoration: none; font-size: 14.5px; padding: 4px 0; }
+.footcols a:hover { color: var(--accent); text-decoration: underline; }
+.footbase {
+  margin-top: 48px; padding-top: 24px; border-top: 1px solid var(--rule);
+  display: grid; grid-template-columns: 1fr 1fr; gap: 32px;
+}
+.footbase p { margin: 0; font-size: 13.5px; color: var(--muted); }
+.footbase strong { color: var(--ink-2); }
+@media (max-width: 820px) {
+  .footmain { grid-template-columns: 1fr; gap: 36px; }
+  .footcols { grid-template-columns: 1fr 1fr; }
+  .footbase { grid-template-columns: 1fr; gap: 16px; }
+}
+
+/* ---- the open offers table ----------------------------------------------- */
+
+.book { width: 100%; border-collapse: collapse; font-size: 14px; }
+.book th {
+  font: 600 10.5px/1 var(--mono); letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--muted); text-align: right; padding: 0 0 12px; border-bottom: 1px solid var(--rule-2);
+}
+.book th:first-child, .book td:first-child { text-align: left; }
+.book td { padding: 15px 0; border-bottom: 1px solid var(--rule); font-family: var(--mono);
+           font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.book td.name { font-family: var(--sans); white-space: normal; }
+.book tr:last-child td { border-bottom: none; }
+.book .go { font-size: 12.5px; }
+@media (max-width: 720px) { .book .opt { display: none; } }
+
+/* ---- folded archive ------------------------------------------------------
+   /verify carries everything a sceptic could want, which is also everything a
+   first-time reader does not. Folding the archive keeps both: the claim is the
+   summary, and the evidence is one click underneath it — present, indexable,
+   and not in the way of somebody deciding whether to care yet. */
+
+.fold { border: 1px solid var(--rule); border-radius: 8px; background: var(--card); margin-top: 12px; }
+.fold > summary {
+  cursor: pointer; padding: 15px 18px; list-style: none;
+  font: 600 14.5px var(--sans); color: var(--ink);
+  display: flex; justify-content: space-between; gap: 16px; align-items: center;
+}
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::after { content: "+"; font: 400 19px var(--mono); color: var(--muted); }
+.fold[open] > summary::after { content: "–"; }
+.fold > summary:hover { color: var(--accent); }
+.fold > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 8px; }
+.fold .hint { font: 500 11.5px var(--mono); letter-spacing: 0.04em; color: var(--muted); }
+.fold .inner { padding: 18px; border-top: 1px solid var(--rule); }
+.fold .inner > :first-child { margin-top: 0; }
+
+/* A row of in-page destinations, so a long page shows its shape at the top. */
+.jump { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 26px; }
+.jump a {
+  font: 600 12.5px/1 var(--mono); letter-spacing: 0.03em; text-decoration: none;
+  border: 1px solid var(--rule-2); border-radius: 999px; padding: 9px 15px;
+  color: var(--ink-2); background: var(--card);
+}
+.jump a:hover { border-color: var(--accent); color: var(--accent); }
+.fold > summary > span:first-child { flex: 1; }
+
+/* A diagram is a fixed drawing, and 900 units squeezed into a 380px phone puts
+   its labels at about five pixels. Below the break the figure keeps a legible
+   size and scrolls sideways INSIDE its own plate — the same thing `.wide` does
+   for a table, so it is a gesture the page has already taught. The page itself
+   never scrolls horizontally. */
+@media (max-width: 700px) {
+  .plate { padding: 18px 14px 16px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .plate svg { min-width: 620px; }
+  .plate .cap { min-width: 0; }
+  .chapter { padding: 60px 0; }
+  .chapter h2 { font-size: clamp(24px, 7vw, 30px); }
 }

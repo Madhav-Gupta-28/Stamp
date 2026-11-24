@@ -2,35 +2,41 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { AnimatePresence, motion } from "motion/react";
 import Simulator from "@/components/Simulator";
 import Desk from "@/components/Desk";
-import Library from "@/components/Library";
 import CurveChart from "@/components/Curve";
-import SeriesCard from "@/components/SeriesCard";
-import { Addr, Cast } from "@/components/bits";
-import { FACTORY, LENS, STAMP_CPU } from "@/lib/chain";
+import Offers from "@/components/Offers";
+import { Pills, Rise, SmoothScroll, useReducedMotion } from "@/components/Motion";
 import { num } from "@/lib/format";
 import { useBlockNumber, useCurve, useSeries } from "@/lib/useStamp";
 
 /**
  * The app.
  *
- * Two things a visitor can do, in the order of how much they have to commit:
- * price an instrument with no wallet at all, then take a real offer with one.
- * Everything else on the page is there to answer "what am I looking at" without
- * making them leave.
+ * Four things, in the order somebody actually wants them: a title that says
+ * what the page is for, the one card where both things you can do live, the
+ * orders anybody can take, and the one picture that proves the numbers are not
+ * ours.
  *
- * The curve comparison is the one piece of genuinely new ground here. The
- * repository argues that the lens flatters nothing — series #2's curve is a
- * clean collar and series #1's is jagged, because Cerebr's circuit 16 really is
- * jagged — and the way to show that is to put them side by side rather than to
- * assert it. Each is its own request, for the gas reason in lib/curve.ts.
+ * It used to be seven sections, and the two things a visitor can DO were the
+ * second and third of them, described separately and laid out identically, so
+ * neither looked like the point. The intros each of those carried are gone:
+ * the card says what it does by doing it, and a paragraph explaining a form
+ * that is already on screen is a paragraph nobody reads.
+ *
+ * The instrument cards that used to sit here are gone too — the order book
+ * below already carries the series number, the circuit, its gate count and
+ * whether it is open, which is everything those cards said and a price as
+ * well.
  */
 export default function AppPage() {
   const { data: series, isLoading, error } = useSeries();
   const { data: block } = useBlockNumber();
   const list = series ?? [];
+  const reduce = useReducedMotion();
 
+  const [mode, setMode] = useState<"price" | "take">("price");
   const [a, setA] = useState(0);
   const [b, setB] = useState(1);
   const curveA = useCurve(list[a]);
@@ -38,10 +44,13 @@ export default function AppPage() {
 
   return (
     <>
-      <section className="band tight open" style={{ paddingTop: 36 }}>
+      <SmoothScroll />
+
+      {/* ── what this page is for ─────────────────────────────────────────── */}
+      <section className="band tight open" style={{ paddingTop: 72, paddingBottom: 8 }}>
         <div className="wrap">
-          <div className="shead" style={{ borderBottom: "none" }}>
-            <h1 className="claim sm">Price one, then take one.</h1>
+          <div className="shead" style={{ borderBottom: "none", paddingBottom: 0 }}>
+            <h1 className="claim sm">Price it.</h1>
             <span className={`chip ${error ? "bad" : series ? "live" : ""}`}>
               <span className="dot" />
               {error
@@ -51,11 +60,9 @@ export default function AppPage() {
                   : "reading X Layer"}
             </span>
           </div>
-          <p className="note" style={{ marginTop: 12 }}>
-            A vault splits a deposit into a <strong>floor</strong> claim and an{" "}
-            <strong>upside</strong> claim. Which way the money goes is decided by a netlist NFT
-            evaluated by TapeOut&rsquo;s own interpreter — and the vault&rsquo;s arithmetic
-            guarantees the split is all the circuit can choose, however strange it is.
+          <p className="lede" style={{ marginTop: 12, maxWidth: "52ch" }}>
+            Name a price. The chip tells you how the money splits — then take a real one if you
+            want it.
           </p>
           {error && (
             <div className="err" style={{ marginTop: 14 }}>
@@ -67,185 +74,121 @@ export default function AppPage() {
         </div>
       </section>
 
-      {/* ── the simulator ─────────────────────────────────────────────────────── */}
-      <section className="band" id="try">
+      {/* ── the one card ──────────────────────────────────────────────────── */}
+      <section className="band" id="desk" style={{ paddingTop: 28 }}>
         <div className="wrap">
-          <div className="shead">
-            <h2>Price it yourself</h2>
-            <span className="eyebrow">no wallet · nothing moves</span>
+          <div className="appbar">
+            <Pills
+              id="mode"
+              label="What you want to do"
+              value={mode}
+              onChange={setMode}
+              options={[
+                { value: "price", label: "Price it" },
+                { value: "take", label: "Take one" },
+              ]}
+            />
+            <span className="eyebrow">
+              {mode === "price" ? "no wallet · nothing moves" : "real money · mainnet"}
+            </span>
           </div>
-          <p className="note" style={{ marginTop: 14 }}>
-            Name a settlement price. The page sends it to{" "}
-            <strong>TapeOut&rsquo;s own interpreter on X Layer</strong>, which runs the taped-out
-            netlist and returns the split. This is the same call the vault makes when it settles —
-            not a model of it, and not our arithmetic. The command underneath is the same call from
-            a terminal; if it disagrees with this page, the page is wrong.
+
+          <div style={{ marginTop: 16 }}>
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={mode}
+                initial={reduce ? false : { opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={reduce ? undefined : { opacity: 0, y: -6 }}
+                transition={{ duration: 0.25, ease: [0.2, 0.7, 0.2, 1] }}
+              >
+                {mode === "price" ? <Simulator series={list} /> : <Desk series={list} />}
+              </motion.div>
+            </AnimatePresence>
+          </div>
+
+          <p className="note" style={{ marginTop: 14, maxWidth: "70ch" }}>
+            {mode === "price" ? (
+              <>
+                That answer comes from <strong>TapeOut&rsquo;s own interpreter</strong> — the same
+                call the vault makes when it settles, not a model of it. The command underneath is
+                that call from a terminal; if the two disagree, this page is wrong.
+              </>
+            ) : (
+              <>
+                <strong>Take</strong> signs one call with the exact cost just quoted, never a blank
+                cheque — if the maker moved the ask it reverts rather than overpaying. The quote
+                asset is openly mintable and the faucet is its own public{" "}
+                <span className="mono">mint</span>, so this costs you gas and nothing else.
+              </>
+            )}
           </p>
-          <div style={{ marginTop: 18 }}>
-            <Simulator series={list} />
-          </div>
         </div>
       </section>
 
-      {/* ── the desk ──────────────────────────────────────────────────────────── */}
-      <section className="band" id="desk">
-        <div className="wrap">
-          <div className="shead">
-            <h2>Take the live offer</h2>
-            <span className="eyebrow">real money · mainnet</span>
-          </div>
-          <p className="note" style={{ marginTop: 14 }}>
-            There is a real offer resting on X Layer mainnet and anyone may take it. The quote
-            asset is an <strong>openly mintable stand-in</strong> — the faucet below is the
-            token&rsquo;s own public <span className="mono">mint</span>, not a privilege we hold —
-            so this costs you a few thousandths of a cent in gas and nothing else. You end up
-            holding a real upside claim on a real vault, settled by a circuit.
-          </p>
-          <div style={{ marginTop: 18 }}>
-            <Desk series={list} />
-          </div>
-          <p className="note" style={{ marginTop: 14 }}>
-            <strong>What the Take button signs.</strong> One call to{" "}
-            <span className="mono">take(maker, amount, maxCost)</span>, where{" "}
-            <span className="mono">maxCost</span> is the exact cost just quoted for exactly that
-            amount — never a blank cheque. If the maker has moved the ask between the quote and
-            your signature it reverts instead of overpaying, and if the quote cannot be re-read at
-            all, nothing is signed.
-          </p>
-        </div>
-      </section>
-
-      {/* ── the curves, side by side ──────────────────────────────────────────── */}
+      {/* ── everything anybody can take ───────────────────────────────────── */}
       <section className="band">
         <div className="wrap">
           <div className="shead">
-            <h2>The lens flatters nothing</h2>
+            <h2>Open orders</h2>
+            <span className="eyebrow">read live from the lens</span>
+          </div>
+          <Rise delay={60} style={{ marginTop: 18 }}>
+            <Offers series={list} />
+            {isLoading && !series && <p className="note">Reading the factory…</p>}
+          </Rise>
+          <Rise as="p" className="note" delay={100} style={{ marginTop: 16 }}>
+            Found by asking the factory how many instruments exist, not from a list we keep — a
+            fourth one created by anybody at all would appear here without a deploy. The resting
+            leg count is the only figure on this site we do not control.
+          </Rise>
+        </div>
+      </section>
+
+      {/* ── the proof the numbers are not ours ────────────────────────────── */}
+      <section className="band open" style={{ paddingBottom: 92 }}>
+        <div className="wrap">
+          <div className="shead">
+            <h2>Both curves came from the chip, not from us.</h2>
             <span className="eyebrow">two curves, one lens</span>
           </div>
-          <p className="note" style={{ marginTop: 14 }}>
-            Every point on both curves is TapeOut&rsquo;s interpreter answering. Put our own
-            112-gate collar beside Cerebr&rsquo;s circuit 16 and the difference is the circuits,
-            not the drawing: one is a clean floor then exactly{" "}
-            <span className="mono">50,000 / price</span>, the other is jagged, because circuit 16
-            is a logic circuit and not a financial payoff. A lens that smoothed the second into
-            something plausible would be lying.
-          </p>
+          <Rise as="p" className="note" delay={60} style={{ marginTop: 14, maxWidth: "64ch" }}>
+            Ours is a clean floor. A stranger&rsquo;s is jagged, because it is a logic circuit and
+            not a financial payoff — and a drawing that smoothed it into something plausible would
+            be lying.
+          </Rise>
 
-          <div className="beside" style={{ marginTop: 20, alignItems: "start" }}>
-            <div>
-              <div className="field" style={{ marginBottom: 12 }}>
-                <label htmlFor="cA">Left</label>
-                <select id="cA" value={a} onChange={(e) => setA(Number(e.target.value))}>
-                  {list.map((s, i) => (
-                    <option key={s.addr} value={i}>
-                      Series #{s.index} — circuit #{String(s.terms?.circuitId ?? "?")} ·{" "}
-                      {s.circuit ? `${s.circuit.nGates} gates` : "?"}
-                    </option>
-                  ))}
-                </select>
+          <Rise className="beside" delay={100} style={{ marginTop: 20, alignItems: "start" }}>
+            {[
+              [a, setA, curveA, "cA", "Left"] as const,
+              [b, setB, curveB, "cB", "Right"] as const,
+            ].map(([i, set, curve, id, label]) => (
+              <div key={id}>
+                <div className="field" style={{ marginBottom: 12 }}>
+                  <label htmlFor={id}>{label}</label>
+                  <select id={id} value={i} onChange={(e) => set(Number(e.target.value))}>
+                    {list.map((s, k) => (
+                      <option key={s.addr} value={k}>
+                        Series #{s.index} — circuit #{String(s.terms?.circuitId ?? "?")} ·{" "}
+                        {s.circuit ? `${s.circuit.nGates} gates` : "?"}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <CurveChart
+                  curve={curve.data}
+                  label={`Payoff curve for series #${list[i]?.index ?? ""}`}
+                  compact
+                />
               </div>
-              <CurveChart
-                curve={curveA.data}
-                label={`Payoff curve for series #${list[a]?.index ?? ""}`}
-                compact
-              />
-            </div>
-            <div>
-              <div className="field" style={{ marginBottom: 12 }}>
-                <label htmlFor="cB">Right</label>
-                <select id="cB" value={b} onChange={(e) => setB(Number(e.target.value))}>
-                  {list.map((s, i) => (
-                    <option key={s.addr} value={i}>
-                      Series #{s.index} — circuit #{String(s.terms?.circuitId ?? "?")} ·{" "}
-                      {s.circuit ? `${s.circuit.nGates} gates` : "?"}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <CurveChart
-                curve={curveB.data}
-                label={`Payoff curve for series #${list[b]?.index ?? ""}`}
-                compact
-              />
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── the instruments ───────────────────────────────────────────────────── */}
-      <section className="band">
-        <div className="wrap">
-          <div className="shead">
-            <h2>Instruments</h2>
-            <span className="eyebrow">enumerated from the factory</span>
-          </div>
-          <p className="note" style={{ marginTop: 14 }}>
-            Found by asking <Addr a={FACTORY} /> how many exist and then reading each one through{" "}
-            <Addr a={LENS} />. Nothing here is a list we maintain — a fourth instrument created by
-            anybody at all would appear on this page without a deploy.
-          </p>
-          <div className="grid" style={{ marginTop: 18 }}>
-            {list.map((s) => (
-              <SeriesCard key={s.addr} s={s} />
             ))}
-            {isLoading && !series && (
-              <p className="note">Reading the factory…</p>
-            )}
-          </div>
-        </div>
-      </section>
+          </Rise>
 
-      {/* ── the component library ─────────────────────────────────────────────── */}
-      <section className="band">
-        <div className="wrap">
-          <div className="shead">
-            <h2>Component library</h2>
-            <span className="eyebrow">circuits 3–5 · our processor</span>
-          </div>
-          <p className="note" style={{ marginTop: 14 }}>
-            A composed circuit is built from references to circuits already on chain. It burns{" "}
-            <strong>no transistors</strong>, so the gates are paid for once by whoever taped the
-            components out — and the chain still reports the <strong>fully resolved</strong> gate
-            count, so composition cannot be used to understate how large a payoff function really
-            is. Both numbers are read live from <Addr a={STAMP_CPU} />.
-          </p>
-          <div style={{ marginTop: 18 }}>
-            <Library />
-          </div>
-          <pre style={{ marginTop: 16 }}>
-{`tapeout(composed, 48, 24)   ->  circuit #5
-transistors burned                0      a reference burns nothing
-BEM spent                         0      no mint was required
-circuitInfo(5).gateCount        385      resolved through both references, not 0`}
-          </pre>
-        </div>
-      </section>
-
-      {/* ── check it yourself ─────────────────────────────────────────────────── */}
-      <section className="band open">
-        <div className="wrap">
-          <div className="shead">
-            <h2>Check it yourself</h2>
-            <span className="eyebrow">no wallet required</span>
-          </div>
-          <p className="note" style={{ marginTop: 14 }}>
-            This page has no privileged access and no backend. Every figure above comes from calls
-            like these, and <span className="mono">./verify.sh</span> in the repository re-runs all
-            of them plus the rest of the specification&rsquo;s claims.
-          </p>
-          <Cast
-            cmd={
-              `cast call ${FACTORY} 'seriesCount()(uint256)' --rpc-url https://xlayerrpc.okx.com\n` +
-              `cast call ${LENS} 'health(address)' <series> --rpc-url https://xlayerrpc.okx.com\n` +
-              `cast call ${LENS} 'terms(address)'  <series> --rpc-url https://xlayerrpc.okx.com\n` +
-              `cast call ${LENS} 'circuit(address)' <series> --rpc-url https://xlayerrpc.okx.com`
-            }
-          />
-          <div className="row" style={{ marginTop: 20 }}>
+          <Rise className="row" delay={140} style={{ marginTop: 24 }}>
             <Link className="btn ghost" href="/verify">
-              The whole verification page
+              Check every figure on this page
             </Link>
-          </div>
+          </Rise>
         </div>
       </section>
     </>

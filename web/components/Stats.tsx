@@ -1,7 +1,7 @@
 "use client";
 
-import { MAKER } from "@/lib/chain";
 import { fromUnits, num } from "@/lib/format";
+import { Count, Rise } from "@/components/Motion";
 import { useBlockNumber, useOffer, useSeries } from "@/lib/useStamp";
 
 /**
@@ -21,6 +21,8 @@ export default function Stats() {
   const { data: offer } = useOffer(open?.addr, scale);
 
   const settled = series?.filter((s) => s.health?.phase === 1).length ?? null;
+  // Leg counts are in the hundreds, so narrowing to Number below is exact. It would
+  // not be for a raw token balance, which is why only counts are passed to <Count>.
   const legs = offer && scale ? offer.escrowed / scale : null;
   const dust =
     series
@@ -29,30 +31,36 @@ export default function Stats() {
 
   return (
     <div className="tiles">
-      <Tile k="instruments on the factory" v={series ? num(series.length) : null} />
+      <Tile i={0} k="instruments on the factory" n={series ? series.length : null} />
       <Tile
+        i={1}
         k="legs resting on mainnet"
-        v={legs === null ? null : num(legs)}
+        n={legs === null ? null : Number(legs)}
         sub={offer ? `at ${fromUnits(offer.askPerLeg, offer.quoteCheck.decimals)} ${offer.quoteCheck.symbol} each` : undefined}
       />
+      <Tile i={2} k="lifecycles settled" n={settled} sub="both legs claimed on each" />
       <Tile
-        k="lifecycles settled"
-        v={settled === null ? null : num(settled)}
-        sub="both legs claimed on each"
-      />
-      <Tile
+        i={3}
         k="units of collateral stranded"
-        v={dust === null ? null : dust.toString()}
+        n={dust === null ? null : Number(dust)}
         sub="exactly one per settled instrument — the predicted dust, and there is no sweep"
       />
-      <Tile k="block" v={block ? num(block) : null} sub="chain 196" />
+      <Tile i={4} k="block" n={block === undefined ? null : Number(block)} sub="chain 196" />
     </div>
   );
 }
 
-function Tile({ k, v, sub }: { k: string; v: string | null; sub?: string }) {
+/**
+ * A figure counts up the first time it is seen.
+ *
+ * The em dash is not a zero and never animates: a figure the chain has not
+ * answered for yet must not spend a second looking like a small number on its
+ * way up to the real one. Only a value we actually have is allowed to move.
+ */
+function Tile({ i, k, n, sub }: { i: number; k: string; n: number | null; sub?: string }) {
   return (
-    <div
+    <Rise
+      delay={i * 70}
       style={{
         background: "var(--card)",
         border: "1px solid var(--rule)",
@@ -61,7 +69,11 @@ function Tile({ k, v, sub }: { k: string; v: string | null; sub?: string }) {
       }}
     >
       <div className="v" style={{ fontSize: 26 }}>
-        {v ?? <span className="dim">—</span>}
+        {n === null || !Number.isFinite(n) ? (
+          <span className="dim">—</span>
+        ) : (
+          <Count value={n} format={(v) => num(Math.round(v))} />
+        )}
       </div>
       <div className="k" style={{ marginTop: 6, marginBottom: 0 }}>
         {k}
@@ -71,6 +83,6 @@ function Tile({ k, v, sub }: { k: string; v: string | null; sub?: string }) {
           {sub}
         </div>
       )}
-    </div>
+    </Rise>
   );
 }
