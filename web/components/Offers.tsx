@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { usePublicClient } from "wagmi";
 import type { PublicClient } from "viem";
 import { readOffer, type Offer, type Series } from "@/lib/reads";
-import { MAKER, scanAddr } from "@/lib/chain";
+import Link from "next/link";
+import { MAKER } from "@/lib/chain";
 import { fromUnits, num } from "@/lib/format";
 
 /*
@@ -74,16 +75,16 @@ export default function Offers({ series }: { series: Series[] }) {
             return (
               <tr key={s.addr}>
                 <td className="name">
-                  <strong>Series #{s.index}</strong>
+                  {/* The row goes to the instrument's own page rather than to a
+                      block explorer. A reader clicking a series number wants
+                      the terms and what happened to it, not raw calldata. */}
+                  <Link href={`/orders/${s.addr}`}>
+                    <strong>Series #{s.index}</strong>
+                  </Link>
                   <br />
-                  <a
-                    className="mono go"
-                    href={scanAddr(s.addr)}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
+                  <span className="mono go dim">
                     {s.addr.slice(0, 6)}…{s.addr.slice(-4)}
-                  </a>
+                  </span>
                 </td>
                 <td className="opt">
                   #{String(s.terms?.circuitId ?? "?")}
@@ -112,13 +113,9 @@ export default function Offers({ series }: { series: Series[] }) {
                   )}
                 </td>
                 <td>
-                  {live ? (
-                    <a className="go" href="#desk">
-                      Take one →
-                    </a>
-                  ) : (
-                    <span className="dim go">—</span>
-                  )}
+                  <Link className="go" href={`/orders/${s.addr}`}>
+                    {live ? "Take one →" : "Look →"}
+                  </Link>
                 </td>
               </tr>
             );

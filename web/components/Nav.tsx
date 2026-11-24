@@ -9,6 +9,7 @@ import { short } from "@/lib/format";
 const links = [
   { href: "/how", label: "How it works" },
   { href: "/app", label: "Price it" },
+  { href: "/orders", label: "Orders" },
   { href: "/verify", label: "Verify" },
 ];
 

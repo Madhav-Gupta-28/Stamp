@@ -2,59 +2,56 @@
 
 import Link from "next/link";
 import Stats from "@/components/Stats";
-import Simulator from "@/components/Simulator";
-import SeriesCard from "@/components/SeriesCard";
 import { HeroSplit } from "@/components/HeroSplit";
 import { Machine } from "@/components/mech/Machine";
 import { Magnetic, Rise, SmoothScroll, WordReveal } from "@/components/Motion";
-import { REPO } from "@/lib/chain";
 import { useSeries } from "@/lib/useStamp";
+import { fmtW, pct } from "@/lib/format";
 
 /**
  * The landing page.
  *
- * It is written against one test: a stranger with no context, ten seconds, and
- * no patience. In that time they have to learn what the thing does, see it do
- * it, and find the one button. Everything that failed that test is gone —
- * including four paragraphs that described the instrument before letting
- * anybody touch it, and a band of caveats that belongs on /verify, where a
- * reader has already decided they care.
+ * Written against one test: a stranger, ten seconds, no patience and no idea
+ * what a structured product is. In that time they have to learn what the thing
+ * does, watch it do it, and find the one button.
  *
- * So the headline says what it DOES rather than what it is built from. "The
- * payoff is a chip" is the most interesting sentence in this project and it is
- * the wrong first sentence: it describes our implementation to somebody who
- * does not yet know what we implemented. The chip is the second sentence.
+ * So the headline is a promise rather than a description. "Split a deposit into
+ * a floor and the upside" names a mechanism to somebody who has not yet been
+ * given a reason to want one; "Keep the floor. Sell the upside." is the same
+ * fact as an offer, and an offer is a thing a reader can decide about.
  *
- * There is one call to action above the fold, not three. Three buttons is a
- * menu, and a menu is a decision — which is exactly what a reader who does not
- * yet know what this is cannot make.
+ * The simulator used to sit here under its own heading. It is gone — the hero
+ * already demonstrates the split with nothing to fill in, and a form on a
+ * landing page asks a stranger to do work before they know why. It is the whole
+ * subject of /app, one click away.
  */
 export default function Home() {
   const { data: series } = useSeries();
-  // Phase 1 is settled; phase 0 is open. A settled one is a finished lifecycle,
-  // which is the only kind that proves anything to somebody arriving now.
+  // Phase 1 is settled. A finished lifecycle is the only kind that proves
+  // anything to somebody who has just arrived.
   const settled = (series ?? []).filter((s) => s.health?.phase === 1);
 
   return (
     <>
       <SmoothScroll />
 
-      {/* ── what it does, demonstrated ─────────────────────────────────────── */}
-      <section className="band open" style={{ paddingTop: 76, paddingBottom: 52 }}>
+      {/* ── the offer, demonstrated ───────────────────────────────────────── */}
+      <section className="band open" style={{ paddingTop: 80, paddingBottom: 60 }}>
         <div className="wrap hero-two">
           <div>
-            <p className="eyebrow">X Layer mainnet · chain 196</p>
-            <WordReveal as="h1" className="claim" style={{ maxWidth: "14ch", marginTop: 14 }}>
-              Split a deposit into a floor and the upside.
+            <p className="eyebrow" style={{ fontSize: 10 }}>
+              X Layer mainnet
+            </p>
+            <WordReveal as="h1" className="claim" style={{ maxWidth: "11ch", marginTop: 14 }}>
+              Keep the floor. Sell the upside.
             </WordReveal>
-            <Rise as="p" className="lede" delay={100} style={{ marginTop: 20, fontSize: 19 }}>
-              Two tokens. One keeps you safe if the price falls, the other keeps the gains if it
-              rises. A <strong>chip</strong> decides the split — so neither side can change the
-              terms, and nobody has to be trusted to do it fairly.
+            <Rise as="p" className="lede" delay={100} style={{ marginTop: 20, fontSize: 19, maxWidth: "36ch" }}>
+              One deposit becomes two tokens. One protects you. One bets. A{" "}
+              <strong>chip</strong> decides the line, and nobody can move it.
             </Rise>
             <Rise className="row" delay={180} style={{ marginTop: 30 }}>
               <Magnetic>
-                <Link className="btn" href="#try">
+                <Link className="btn" href="/app">
                   Try it — no wallet
                 </Link>
               </Magnetic>
@@ -74,27 +71,14 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ── do it ─────────────────────────────────────────────────────────── */}
-      <section className="band" id="try">
-        <div className="wrap">
-          <div className="shead">
-            <h2>Move the price. The chip answers.</h2>
-            <span className="eyebrow">no wallet · nothing moves</span>
-          </div>
-          <Rise delay={60} style={{ marginTop: 20 }}>
-            <Simulator series={series ?? []} />
-          </Rise>
-        </div>
-      </section>
-
-      {/* ── why it is safe ────────────────────────────────────────────────── */}
+      {/* ── why a stranger's payoff is safe ───────────────────────────────── */}
       <section className="band">
         <div className="wrap">
           <div className="shead">
             <h2>Nobody has to review the payoff.</h2>
-            <span className="eyebrow">the machine</span>
+            <span className="eyebrow">the chip</span>
           </div>
-          <Rise delay={60} style={{ marginTop: 20 }}>
+          <Rise delay={60} style={{ marginTop: 22 }}>
             <Machine />
           </Rise>
           <Rise className="row" delay={120} style={{ marginTop: 22 }}>
@@ -109,47 +93,72 @@ export default function Home() {
       <section className="band">
         <div className="wrap">
           <div className="shead">
-            <h2>It has settled twice, with real money.</h2>
+            <h2>It has settled twice, for real.</h2>
             <span className="eyebrow">read from the chain, now</span>
           </div>
-          <Rise as="p" className="note" delay={60} style={{ marginTop: 14, maxWidth: "58ch" }}>
-            One of them against a circuit a stranger wrote, which we have never read. Conservation
-            held to the unit on both.
-          </Rise>
-          <div className="grid" style={{ marginTop: 20 }}>
+
+          <div style={{ marginTop: 20 }}>
             {settled.map((s, i) => (
-              <Rise key={s.addr} delay={i * 90}>
-                <SeriesCard s={s} />
+              <Rise key={s.addr} delay={i * 110} className="vrow">
+                <div className="beside" style={{ gap: 20, alignItems: "center" }}>
+                  <div>
+                    <strong style={{ fontSize: 17 }}>Series #{s.index}</strong>
+                    <p className="note" style={{ margin: "4px 0 0" }}>
+                      {s.terms?.circuitId === 16n
+                        ? "A circuit a stranger wrote. We have never read it."
+                        : "Our own $50,000 collar, proved on all 16,777,216 inputs."}
+                    </p>
+                  </div>
+                  {/* Truncated. The full weight is nineteen significant
+                      digits, which overran its column and collided with the
+                      figure beside it; every digit of it is on /verify and on
+                      that instrument's own page, where the exactness is the
+                      point rather than the noise. */}
+                  <div className="tiles" style={{ gap: 10 }}>
+                    <div>
+                      <span className="k">Settled at w</span>
+                      <span className="v sm mono">
+                        {s.health ? fmtW(s.health.w).slice(0, 10) : "—"}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="k">The floor got</span>
+                      <span className="v sm floor">{s.health ? pct(s.health.w) : "—"}</span>
+                    </div>
+                    <div>
+                      <span className="k">The upside got</span>
+                      <span className="v sm up">
+                        {s.health ? pct(10n ** 18n - s.health.w) : "—"}
+                      </span>
+                    </div>
+                  </div>
+                </div>
               </Rise>
             ))}
             {settled.length === 0 && <p className="note">Reading X Layer…</p>}
           </div>
+
+          <Rise as="p" className="note" delay={200} style={{ marginTop: 18 }}>
+            Two wallets, start to finish. Conservation held to the unit on both.
+          </Rise>
         </div>
       </section>
 
       {/* ── close ─────────────────────────────────────────────────────────── */}
-      <section className="band open" style={{ paddingBottom: 96 }}>
+      <section className="band open" style={{ paddingBottom: 100 }}>
         <div className="wrap" style={{ textAlign: "center" }}>
-          <WordReveal className="claim sm" style={{ maxWidth: "18ch", margin: "0 auto" }}>
-            There is one resting on mainnet right now.
+          <WordReveal className="claim sm" style={{ maxWidth: "16ch", margin: "0 auto" }}>
+            One is resting on mainnet. Go take it.
           </WordReveal>
-          <Rise
-            as="p"
-            className="note"
-            delay={100}
-            style={{ margin: "16px auto 0", maxWidth: "50ch" }}
-          >
-            Anyone can take it. It costs a few thousandths of a cent in gas and nothing else.
+          <Rise as="p" className="note" delay={100} style={{ margin: "16px auto 0", maxWidth: "42ch" }}>
+            A few thousandths of a cent in gas. That is the entire cost.
           </Rise>
           <Rise className="row" delay={160} style={{ marginTop: 28, justifyContent: "center" }}>
             <Magnetic>
-              <Link className="btn" href="/app">
-                Take one
+              <Link className="btn" href="/orders">
+                See the open orders
               </Link>
             </Magnetic>
-            <a className="btn ghost" href={REPO} target="_blank" rel="noreferrer">
-              Read the source
-            </a>
           </Rise>
         </div>
       </section>

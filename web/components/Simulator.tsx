@@ -5,9 +5,8 @@ import { usePublicClient } from "wagmi";
 import type { PublicClient } from "viem";
 import { lensAbi } from "@/lib/abi";
 import { LENS } from "@/lib/chain";
-import { ONE, faultName, fmtW, fromUnits, mulDiv, short, toUnits } from "@/lib/format";
+import { ONE, faultName, fmtW, fromUnits, mulDiv, toUnits } from "@/lib/format";
 import type { Series } from "@/lib/reads";
-import { Cast } from "./bits";
 
 /**
  * Price it yourself.
@@ -238,16 +237,6 @@ export default function Simulator({ series }: { series: Series[] }) {
 
       <div className="log">{msg}</div>
 
-      {s && (
-        <Cast
-          cmd={
-            `cast call ${LENS} \\\n` +
-            `  'payoffCurve(address,uint256,uint256,uint256)(uint256[],uint256[],uint8[])' \\\n` +
-            `  ${s.addr} ${toUnits(raw, dp) ?? 0} ${toUnits(raw, dp) ?? 0} 1 \\\n` +
-            `  --rpc-url https://xlayerrpc.okx.com`
-          }
-        />
-      )}
     </div>
   );
 }
@@ -294,20 +283,18 @@ function describe(
       <br />
       100 {sym} would split into <b>{fromUnits(fl, decimals)}</b> to the floor claim and{" "}
       <b>{fromUnits(up, decimals)}</b> to the upside claim
+      {/* The dust was three lines explaining why one unit stays behind. It is
+          a real and slightly surprising fact, so it is still stated — but the
+          argument for it belongs in §8.3, which is linked, rather than in a
+          readout somebody is scanning while they drag a slider. */}
       {dust > 0n ? (
         <>
-          , leaving <b>{dust.toString()}</b> unit{dust === 1n ? "" : "s"} in the vault — the two
-          legs are burned by different people at different times, so each payout floors
-          independently and neither can be the other&rsquo;s remainder.
+          , leaving <b>{dust.toString()}</b> unit{dust === 1n ? "" : "s"} behind — each leg floors
+          independently.
         </>
       ) : (
         ", exactly."
       )}
-      <br />
-      <span className="dim">
-        eth_call → StampLens.payoffCurve({short(s.addr)}, {x.toString()}, {x.toString()}, 1) → the
-        processor&rsquo;s eval()
-      </span>
     </>
   );
 }

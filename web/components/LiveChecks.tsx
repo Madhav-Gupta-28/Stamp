@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+
 import { useQueryClient } from "@tanstack/react-query";
 import { useChecks } from "@/lib/useStamp";
 import type { CheckResult } from "@/lib/checks";
@@ -24,7 +24,6 @@ import { Cast } from "./bits";
 export default function LiveChecks() {
   const { data, isFetching, refetch } = useChecks();
   const qc = useQueryClient();
-  const [open, setOpen] = useState<string | null>(null);
 
   // Before the first answers arrive, show the checks that are *about* to run
   // with their expectations, so the page states what it will accept as a pass
@@ -66,42 +65,33 @@ export default function LiveChecks() {
         </button>
       </div>
 
+      {/* One line per check, with the reasoning and the command folded under
+          it. Thirteen checks that each took five lines made the page that
+          carries them five screens long, which is its own kind of dishonesty:
+          nobody scrolls that far, so the evidence may as well not be there.
+          The state, the claim and the figure the chain returned are what a
+          reader scans; everything else is what they open when one surprises
+          them. */}
       <div style={{ marginTop: 18 }}>
         {rows.map((r) => {
           const state = data ? r.state : "pending";
           return (
-            <div className="vrow" key={r.id}>
-              <div className="vhead">
+            <details className="vrow check" key={r.id}>
+              <summary>
                 <span className={`vstate ${state}`}>
                   {state === "pass" ? "pass" : state === "fail" ? "fail" : state === "unknown" ? "no answer" : "…"}
                 </span>
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontWeight: 500 }}>{r.claim}</div>
-                  <div className="note" style={{ marginTop: 4 }}>
-                    <span className="dim">expects</span> <span className="mono">{r.expect}</span>
-                    {r.got && (
-                      <>
-                        {" · "}
-                        <span className="dim">got</span> <span className="mono">{r.got}</span>
-                      </>
-                    )}
-                  </div>
-                  {r.why && (
-                    <p className="note" style={{ marginTop: 8, marginBottom: 0 }}>
-                      {r.why}
-                    </p>
-                  )}
-                  <button
-                    className="btn ghost sm"
-                    style={{ marginTop: 10 }}
-                    onClick={() => setOpen(open === r.id ? null : r.id)}
-                  >
-                    {open === r.id ? "Hide the call" : "Don’t trust this page — run it yourself"}
-                  </button>
-                  {open === r.id && <Cast cmd={r.cast} />}
-                </div>
+                <span className="cl">{r.claim}</span>
+                {r.got && <span className="got mono">{r.got}</span>}
+              </summary>
+              <div className="why">
+                <p className="note" style={{ marginTop: 0 }}>
+                  <span className="dim">expects</span> <span className="mono">{r.expect}</span>
+                </p>
+                {r.why && <p className="note">{r.why}</p>}
+                <Cast cmd={r.cast} />
               </div>
-            </div>
+            </details>
           );
         })}
       </div>

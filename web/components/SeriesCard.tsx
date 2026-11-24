@@ -74,7 +74,7 @@ export default function SeriesCard({ s }: { s: Series }) {
       </div>
 
       <div className="row" style={{ marginTop: 14, alignItems: "center" }}>
-        <Link className="btn ghost sm" href={`/app/${s.addr}`}>
+        <Link className="btn ghost sm" href={`/orders/${s.addr}`}>
           Everything about it
         </Link>
         <span className="note" style={{ margin: 0 }}>

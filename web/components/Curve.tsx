@@ -124,14 +124,24 @@ export default function CurveChart({
           )}
         </span>
       </div>
-      {curve.degraded && (
-        <p className="note" style={{ marginTop: 8, marginBottom: 0 }}>
-          Drawn at {curve.points} points rather than 33. Evaluating this netlist is expensive
-          enough that a finer sweep exceeds the node&rsquo;s 50,000,000 gas limit for a single
-          call — so the curve is coarser, and it is still the circuit&rsquo;s own answer at every
-          point shown.
-        </p>
-      )}
+      {/* Compact means the chart is sitting beside something else that is
+          making the argument, so the caveat rides on the figure as a clause
+          instead of as a paragraph under it. The fact still has to be stated:
+          a coarser curve is a real difference, and hiding it would be exactly
+          the kind of flattering drawing this project says it does not do. */}
+      {curve.degraded &&
+        (compact ? (
+          <p className="note" style={{ marginTop: 6, marginBottom: 0, fontSize: 12 }}>
+            {curve.points} points, not 33 — a finer sweep exceeds the node&rsquo;s gas limit.
+          </p>
+        ) : (
+          <p className="note" style={{ marginTop: 8, marginBottom: 0 }}>
+            Drawn at {curve.points} points rather than 33. Evaluating this netlist is expensive
+            enough that a finer sweep exceeds the node&rsquo;s 50,000,000 gas limit for a single
+            call — so the curve is coarser, and it is still the circuit&rsquo;s own answer at every
+            point shown.
+          </p>
+        ))}
     </div>
   );
 }

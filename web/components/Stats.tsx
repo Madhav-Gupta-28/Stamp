@@ -2,20 +2,23 @@
 
 import { fromUnits, num } from "@/lib/format";
 import { Count, Rise } from "@/components/Motion";
-import { useBlockNumber, useOffer, useSeries } from "@/lib/useStamp";
+import { useOffer, useSeries } from "@/lib/useStamp";
 
 /**
- * Four numbers, read live, above the fold.
+ * Three numbers, read live, above the fold.
  *
- * The point of putting them here rather than in prose is that a reader deciding
- * in eight seconds whether this is real needs evidence, not adjectives — and
- * "995 legs resting" is evidence in a way "live on mainnet" is not. Every one of
- * them is an `eth_call` from the reader's browser, and the legs figure is the
- * one we do not control: anybody can take them away.
+ * A reader deciding in eight seconds whether this is real needs evidence, not
+ * adjectives — and "995 resting" is evidence in a way "live on mainnet" is not.
+ * The legs figure is the one we do not control: anybody can take them away.
+ *
+ * It was five. The block height and the stranded-dust count went, because a
+ * strip of numbers only works if a stranger can read every label without
+ * stopping, and "units of collateral stranded" is a sentence that stops them to
+ * explain a rounding argument they have not been given yet. It is still on
+ * /verify, where that argument is the subject.
  */
 export default function Stats() {
   const { data: series } = useSeries();
-  const { data: block } = useBlockNumber();
   const open = series?.find((s) => s.health?.phase === 0);
   const scale = open?.claimScale ?? null;
   const { data: offer } = useOffer(open?.addr, scale);
@@ -24,28 +27,17 @@ export default function Stats() {
   // Leg counts are in the hundreds, so narrowing to Number below is exact. It would
   // not be for a raw token balance, which is why only counts are passed to <Count>.
   const legs = offer && scale ? offer.escrowed / scale : null;
-  const dust =
-    series
-      ?.filter((s) => s.health?.phase === 1)
-      .reduce((a, s) => a + (s.health?.collateralHeld ?? 0n), 0n) ?? null;
 
   return (
     <div className="tiles">
-      <Tile i={0} k="instruments on the factory" n={series ? series.length : null} />
+      <Tile i={0} k="instruments" n={series ? series.length : null} />
       <Tile
         i={1}
-        k="legs resting on mainnet"
+        k="legs on offer"
         n={legs === null ? null : Number(legs)}
-        sub={offer ? `at ${fromUnits(offer.askPerLeg, offer.quoteCheck.decimals)} ${offer.quoteCheck.symbol} each` : undefined}
+        sub={offer ? `${fromUnits(offer.askPerLeg, offer.quoteCheck.decimals)} ${offer.quoteCheck.symbol} each` : undefined}
       />
-      <Tile i={2} k="lifecycles settled" n={settled} sub="both legs claimed on each" />
-      <Tile
-        i={3}
-        k="units of collateral stranded"
-        n={dust === null ? null : Number(dust)}
-        sub="exactly one per settled instrument — the predicted dust, and there is no sweep"
-      />
-      <Tile i={4} k="block" n={block === undefined ? null : Number(block)} sub="chain 196" />
+      <Tile i={2} k="settled, start to finish" n={settled} />
     </div>
   );
 }

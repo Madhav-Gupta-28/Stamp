@@ -41,28 +41,22 @@ export default function Verify() {
       <SmoothScroll />
 
       {/* ── the fastest way to disprove it ────────────────────────────────── */}
-      <section className="band open" style={{ paddingTop: 76, paddingBottom: 48 }}>
+      <section className="band open" style={{ paddingTop: 72, paddingBottom: 40 }}>
         <div className="wrap">
-          <h1 className="claim" style={{ maxWidth: "16ch" }}>
-            Try to disprove it.
-          </h1>
-          <p className="lede" style={{ marginTop: 20, maxWidth: "54ch" }}>
-            Every number here was read from X Layer mainnet. Nothing below asks to be believed —
-            run this and it will tell you if we are wrong.
+          <h1 className="claim sm">Try to disprove it.</h1>
+          <p className="lede" style={{ marginTop: 14, maxWidth: "46ch" }}>
+            Nothing here asks to be believed. Run this and it will tell you if we are wrong.
           </p>
           <Cast
             cmd={
               `git clone ${REPO} && cd Stamp\n` +
-              `./verify.sh            # 84 checks against live X Layer\n` +
-              `./verify.sh --offline  # the local proofs alone, no RPC\n` +
-              `./verify.sh --full     # adds the 437-processor census and TAP-02 conformance\n` +
-              `forge test             # 357 tests\n` +
-              `node tools/site_check.mjs   # drives this page's own script against the chain`
+              `./verify.sh      # 84 checks against live X Layer\n` +
+              `forge test       # 357 tests`
             }
           />
-          <p className="note" style={{ marginTop: 14 }}>
-            It exits non-zero on any divergence. Writing it falsified one of our own claims within
-            the hour —{" "}
+          <p className="note" style={{ marginTop: 12 }}>
+            It exits non-zero on any divergence — and falsified one of our own claims within the
+            hour of being written (
             <a
               href={spec("1620-a-nonexistent-chainlink-round-returns-160-bytes-of-zero-wrong-in-detail")}
               target="_blank"
@@ -70,30 +64,21 @@ export default function Verify() {
             >
               §16.20
             </a>
-            .
+            ).
           </p>
-
-          <nav className="jump" aria-label="On this page">
-            <a href="#now">13 checks running now</a>
-            <a href="#chain">What is on chain</a>
-            <a href="#tested">What we tested</a>
-            <a href="#wrong">What we got wrong</a>
-          </nav>
         </div>
       </section>
 
       {/* ── 1. what re-checks itself ──────────────────────────────────────── */}
-      <section className="band" id="now">
+      <section className="band tight" id="now">
         <div className="wrap">
           <div className="shead">
             <h2>Thirteen checks are running in your browser right now.</h2>
             <span className="eyebrow">live eth_calls · no backend</span>
           </div>
-          <Rise as="p" className="note" style={{ marginTop: 14, maxWidth: "70ch" }}>
-            Each states what it expects <em>before</em> it runs, so this page cannot decide what
-            counts as a pass after seeing the answer. One that cannot reach a node says{" "}
-            <strong>no answer</strong> rather than showing a tick. Every row hands you the{" "}
-            <span className="mono">cast</span> command that made it.
+          <Rise as="p" className="note" style={{ marginTop: 12, maxWidth: "62ch" }}>
+            Each states what it expects <em>before</em> it runs. Open any row for the reasoning and
+            the <span className="mono">cast</span> command that made it.
           </Rise>
           <Rise delay={60} style={{ marginTop: 20 }}>
             <LiveChecks />
@@ -102,22 +87,22 @@ export default function Verify() {
       </section>
 
       {/* ── 2. what exists ───────────────────────────────────────────────── */}
-      <section className="band" id="chain">
+      <section className="band tight" id="chain">
         <div className="wrap">
           <div className="shead">
             <h2>All of it is on mainnet, and none of it is ours to change.</h2>
             <span className="eyebrow">chain 196</span>
           </div>
-          <Rise as="p" className="note" style={{ marginTop: 14, maxWidth: "70ch" }}>
-            Built {BUILT.from} → {BUILT.to}, with mainnet sessions on{" "}
+          <Rise as="p" className="note" style={{ marginTop: 10, maxWidth: "62ch" }}>
+            Built {BUILT.from} → {BUILT.to}, in mainnet sessions on{" "}
             {MAINNET_SESSIONS.map((m, i) => (
               <span key={m.date}>
                 {i > 0 ? " and " : ""}
-                <strong>{m.date}</strong> ({m.txs} transactions)
+                <strong>{m.date}</strong>
               </span>
             ))}
-            . Both dates are the chain&rsquo;s, read back from the blocks rather than from notes —
-            an earlier version of this line was wrong by five days (
+            . Both dates are the chain&rsquo;s — an earlier version of this line was wrong by five
+            days (
             <a
               href={spec("1635-first-commit-2026-11-14-wrong-and-it-was-in-the-line-judges-were-most-likely-to-check")}
               target="_blank"
@@ -270,22 +255,6 @@ circuitInfo(5).gateCount        385      resolved through both references, not 0
               are the bytes that settled.
             </p>
           </Fold>
-        </div>
-      </section>
-
-      {/* ── 3. what was tested, and what it found ─────────────────────────── */}
-      <section className="band" id="tested">
-        <div className="wrap">
-          <div className="shead">
-            <h2>We audited it against its own specification, and it bit back.</h2>
-            <span className="eyebrow">357 tests · 84 checks</span>
-          </div>
-          <Rise as="p" className="note" style={{ marginTop: 14, maxWidth: "70ch" }}>
-            Every vulnerability below is pinned by a test that fails without the fix — including
-            the two that were <strong>accepted rather than fixed</strong>, which are pinned so
-            nobody closes them from the wrong end.
-          </Rise>
-
           <Fold summary="What each layer of testing actually establishes" hint="6 layers">
             <div className="wide">
               <table className="libtable">
@@ -367,30 +336,21 @@ circuitInfo(5).gateCount        385      resolved through both references, not 0
       </section>
 
       {/* ── 4. what is wrong with it ──────────────────────────────────────── */}
-      <section className="band" id="wrong">
+      <section className="band tight" id="wrong">
         <div className="wrap">
           <div className="shead">
             <h2>{CORRECTION_COUNT} things we said that turned out to be wrong.</h2>
             <span className="eyebrow">and how each one was caught</span>
           </div>
-          <Rise as="p" className="note" style={{ marginTop: 14, maxWidth: "70ch" }}>
+          <Rise as="p" className="note" style={{ marginTop: 10, maxWidth: "62ch" }}>
             Including one about this project&rsquo;s own first commit date, in the line a judge is
-            most likely to check. A reader facing twenty claims cannot check them all — so what
-            they are really deciding is whether we would say so when one turned out to be false.
-            Eight are below; the rest are in{" "}
-            <a
-              href={spec("16-corrections--claims-that-were-wrong-and-how-they-were-caught")}
-              target="_blank"
-              rel="noreferrer"
-            >
-              ARCHITECTURE.md §16
-            </a>
-            .
+            most likely to check. A reader cannot check twenty claims — what they are really
+            deciding is whether we would say so when one turned out to be false.
           </Rise>
 
-          <div style={{ marginTop: 20 }}>
-            {CORRECTIONS.map((c) => (
-              <div className="vrow" key={c.claim}>
+          <Fold summary="Read all eight, and how each one was caught" hint={`${CORRECTION_COUNT} in total`}>
+            {CORRECTIONS.map((c, i) => (
+              <div className="vrow" key={c.claim} style={i === 0 ? { borderTop: "none" } : undefined}>
                 <div className="vhead">
                   <span className="vstate retracted">wrong</span>
                   <div style={{ flex: 1 }}>
@@ -412,7 +372,7 @@ circuitInfo(5).gateCount        385      resolved through both references, not 0
                 </div>
               </div>
             ))}
-          </div>
+          </Fold>
 
           <Fold summary="And the limits we have not solved" hint={`${LIMITS.length} · stated rather than hidden`}>
             {LIMITS.map((l, i) => (
@@ -434,7 +394,7 @@ circuitInfo(5).gateCount        385      resolved through both references, not 0
       </section>
 
       {/* ── what it cost, and what is left ────────────────────────────────── */}
-      <section className="band open" style={{ paddingBottom: 96 }}>
+      <section className="band tight open" style={{ paddingBottom: 92 }}>
         <div className="wrap">
           <div className="shead">
             <h2>
@@ -442,12 +402,10 @@ circuitInfo(5).gateCount        385      resolved through both references, not 0
             </h2>
             <span className="eyebrow">reconciled to the wei</span>
           </div>
-          <Rise as="p" className="note" style={{ marginTop: 14, maxWidth: "70ch" }}>
-            And {SPEND.bem}, out of a {SPEND.float} float. Read from the two wallets&rsquo; live
-            balances, so it cannot drift from them without <span className="mono">verify.sh</span>{" "}
-            noticing — an earlier version was stale by 0.000164 OKB because the standing offer
-            spent real gas after the reconciliation was taken, which is why the subtraction is
-            shown rather than the answer.
+          <Rise as="p" className="note" style={{ marginTop: 10, maxWidth: "62ch" }}>
+            And {SPEND.bem}, out of a {SPEND.float} float — read from the two wallets&rsquo; live
+            balances, so it cannot drift from them without{" "}
+            <span className="mono">verify.sh</span> noticing.
           </Rise>
 
           <Fold summary="Every line of it, and the reconciliation" hint={SPEND.total}>
