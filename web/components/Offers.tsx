@@ -6,7 +6,7 @@ import type { PublicClient } from "viem";
 import { readOffer, type Offer, type Series } from "@/lib/reads";
 import Link from "next/link";
 import { MAKER } from "@/lib/chain";
-import { fromUnits, num } from "@/lib/format";
+import { fromUnits } from "@/lib/format";
 
 /*
   Every order anybody can take, read from the chain as you look at it.
@@ -35,11 +35,21 @@ export default function Offers({ series }: { series: Series[] }) {
       const out = await Promise.all(
         series.map(async (s) => ({
           s,
-          // One leg, so the "cost of one" column is a real quote rather than a
-          // unit price we computed ourselves and hoped matched.
-          offer: s.claimScale
-            ? await readOffer(client as PublicClient, s.addr, MAKER, s.claimScale)
-            : null,
+          // Quoted twice, because `takeable` is answered for the amount ASKED FOR and
+          // both obvious amounts are wrong:
+          //
+          //   one whole leg  -> more than a fractional offer holds, takeable: false
+          //   one unit       -> cost rounds to 0, and a take that costs nothing is
+          //                     refused, so again takeable: false
+          //
+          // Both made a resting offer read "none resting". So: ask once for a nominal
+          // amount to learn `escrowed`, then ask again for exactly that, which is the
+          // honest question anyway -- can this offer be taken, in full, right now.
+          offer: await (async () => {
+            const probe = await readOffer(client as PublicClient, s.addr, MAKER, 1n);
+            if (!probe || probe.escrowed === 0n) return probe;
+            return readOffer(client as PublicClient, s.addr, MAKER, probe.escrowed);
+          })(),
         })),
       );
       if (!dead) setRows(out);
@@ -60,17 +70,22 @@ export default function Offers({ series }: { series: Series[] }) {
             <th className="opt">Circuit</th>
             <th>Legs on offer</th>
             <th className="opt">Ask per leg</th>
-            <th>One leg costs</th>
+            <th>Take it all</th>
             <th />
           </tr>
         </thead>
         <tbody>
           {rows.map(({ s, offer }) => {
             const open = s.health?.phase === 0;
-            const live = open && offer && offer.takeable && offer.escrowed > 0n;
+            const live = open && offer && offer.escrowed > 0n && offer.takeable;
             const qd = offer?.quoteCheck.decimals ?? 6;
             const qsym = offer?.quoteCheck.symbol || "sQUOTE";
-            const legs = offer && s.claimScale ? offer.escrowed / s.claimScale : null;
+            // Legs are NOT whole. `claimScale` is 10**decimals of the collateral, so on an
+            // 18-decimal token like wNVDAx a $2 position is 0.0132 legs and integer division
+            // rendered it as "0" -- an offer that exists and looks empty. Shown at the
+            // collateral's own precision instead.
+            const legs =
+              offer && s.terms ? fromUnits(offer.escrowed, s.terms.decimals, 6) : null;
 
             return (
               <tr key={s.addr}>
@@ -95,7 +110,7 @@ export default function Offers({ series }: { series: Series[] }) {
                 </td>
                 <td>
                   {live ? (
-                    <strong>{num(legs ?? 0n)}</strong>
+                    <strong>{legs ?? "—"}</strong>
                   ) : (
                     <span className="dim">{open ? "none resting" : "settled"}</span>
                   )}
@@ -104,6 +119,9 @@ export default function Offers({ series }: { series: Series[] }) {
                   {live ? `${fromUnits(offer!.askPerLeg, qd)} ${qsym}` : <span className="dim">—</span>}
                 </td>
                 <td>
+                  {/* The cost of taking the WHOLE offer, computed the way the vault
+                      computes it: escrowed * askPerLeg / claimScale. More useful than the
+                      price of one leg when the offer is a fraction of one. */}
                   {live ? (
                     <strong>
                       {fromUnits(offer!.cost, qd)} {qsym}

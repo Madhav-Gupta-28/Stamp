@@ -5,7 +5,7 @@ import { useAccount, useConnect, usePublicClient, useSwitchChain, useWalletClien
 import type { PublicClient } from "viem";
 import { erc20Abi, seriesAbi } from "@/lib/abi";
 import { MAKER, scanTx, xLayer } from "@/lib/chain";
-import { MAX_UINT256, fromUnits, num, short, toCount } from "@/lib/format";
+import { MAX_UINT256, fromUnits, num, short, toUnits } from "@/lib/format";
 import { readOffer, readWallet, type Offer, type Series } from "@/lib/reads";
 import { Addr } from "./bits";
 
@@ -32,10 +32,14 @@ import { Addr } from "./bits";
  *    Cheap to get wrong, too: `maxCost` was already exact, so the worst case
  *    was a revert rather than an overpayment — which is precisely what stopped
  *    anybody noticing. Capping the damage is not the same as refusing to act.
- * 2. **`BigInt()` on a typed leg count.** It accepts "0x2", "0b11" and "0o7" as
+ * 2. **`BigInt()` on a typed leg amount.** It accepts "0x2", "0b11" and "0o7" as
  *    numbers and throws V8's internal message ("Cannot convert 1.5 to a
- *    BigInt") straight onto the page. `toCount` takes plain digits or returns
- *    null.
+ *    BigInt") straight onto the page. `toUnits` parses a plain decimal at the
+ *    collateral's own precision, or returns null. It used to be `toCount`,
+ *    which took whole numbers only -- correct for a 6-decimal stand-in where a
+ *    leg is a unit, and wrong the moment the collateral was wNVDAx, where a
+ *    two-dollar position is 0.0132 of one leg and "1" is more than the offer
+ *    holds.
  * 3. **A shared guard restored the button's caption**, turning "Connected" back
  *    into "Connect a wallet" — a button inviting a connection it had already
  *    made. Nothing here writes a caption from a finally block; captions are
@@ -67,9 +71,13 @@ export default function Desk({ series }: { series: Series[] }) {
   );
   const [busy, setBusy] = useState<string | null>(null);
 
-  const legs = toCount(legsRaw);
+  // Legs are divisible. A leg is `claimScale` units of collateral, and on an 18-decimal
+  // collateral a two-dollar position is a hundredth of one -- so the quantity a taker types
+  // is parsed at the collateral's precision rather than as a whole number.
+  const dec = s?.terms?.decimals ?? 18;
+  const amount = toUnits(legsRaw, dec);
+  const legs = amount;
   const scale = s?.claimScale ?? null;
-  const amount = legs !== null && legs > 0n && scale ? legs * scale : null;
   const wrongChain = isConnected && chainId !== undefined && chainId !== xLayer.id;
 
   /* ---- reads ------------------------------------------------------------------------------ */
@@ -144,10 +152,10 @@ export default function Desk({ series }: { series: Series[] }) {
   async function take() {
     if (!s || !scale || !client || !wallet) throw new Error("the desk is not ready");
     // (2) a leg count is a quantity somebody typed, not a numeric literal.
-    const n = toCount(legsRaw);
-    if (n === null) throw new Error("the number of legs must be plain digits");
-    if (n <= 0n) throw new Error("buy at least one leg");
-    const want = n * scale;
+    const n = toUnits(legsRaw, s.terms?.decimals ?? 18);
+    if (n === null) throw new Error("the amount must be a plain decimal number");
+    if (n <= 0n) throw new Error("buy more than zero");
+    const want = n;
 
     // (1) Read the offer fresh, directly, not from any cache, and refuse on silence.
     const fresh = await readOffer(client as PublicClient, s.addr, MAKER, want);
@@ -159,7 +167,7 @@ export default function Desk({ series }: { series: Series[] }) {
     setOffer(fresh);
     if (!fresh.takeable) throw new Error("the offer is not takeable right now");
     if (want > fresh.escrowed) {
-      throw new Error(`the offer only has ${num(fresh.escrowed / scale)} legs left`);
+      throw new Error(`the offer only has ${fromUnits(fresh.escrowed, s.terms?.decimals ?? 18)} legs left`);
     }
 
     // `maxCost` is the exact quoted cost, never a blank cheque: if the maker has
@@ -199,7 +207,7 @@ export default function Desk({ series }: { series: Series[] }) {
 
   const qd = offer?.quoteCheck.decimals ?? 6;
   const qsym = offer?.quoteCheck.symbol ?? "quote";
-  const legsLeft = offer && scale ? offer.escrowed / scale : null;
+  const legsLeft = offer && s?.terms ? fromUnits(offer.escrowed, s.terms.decimals, 6) : null;
   const canTake =
     !!offer && offer.takeable && !!amount && !!address && offer.escrowed >= amount && !busy;
 
@@ -261,7 +269,7 @@ export default function Desk({ series }: { series: Series[] }) {
         </div>
         <div>
           <div className="k">legs still on offer</div>
-          <div className="v">{legsLeft === null ? "—" : num(legsLeft)}</div>
+          <div className="v">{legsLeft ?? "—"}</div>
         </div>
       </div>
 
