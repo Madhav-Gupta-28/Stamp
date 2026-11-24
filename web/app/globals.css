@@ -800,3 +800,19 @@ table.libtable tr.hero td { background: var(--accent-soft); font-weight: 600; }
 .theirs { color: var(--muted); }
 .split-sub { font: 500 11.5px/1.3 var(--mono); color: var(--faint); margin-top: 5px; }
 .split-top { align-items: flex-start; }
+
+/* ---- the exponent check -------------------------------------------------- */
+
+.scale { border: 1px solid var(--rule); border-radius: 10px; background: var(--card); padding: 20px 22px; }
+.scale-row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 7px 0; }
+.scale-row + .scale-row { border-top: 1px solid var(--rule); }
+.scale-row .k { margin: 0; }
+.scale-big {
+  display: flex; align-items: center; justify-content: center; gap: 28px;
+  margin: 16px 0; padding: 18px; border-radius: 8px; background: var(--sunk);
+  text-align: center; flex-wrap: wrap;
+}
+.scale-big b { display: block; font-size: 24px; font-weight: 600; color: var(--ink); margin-top: 6px;
+               font-variant-numeric: tabular-nums; }
+.scale-big b.bad { color: var(--crit); }
+.scale-arrow { font: 400 22px var(--mono); color: var(--upside-ink); }

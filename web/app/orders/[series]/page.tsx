@@ -3,6 +3,7 @@
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import SpecTables from "@/components/SpecTables";
+import ScaleCheck from "@/components/ScaleCheck";
 import CurveChart from "@/components/Curve";
 import { Addr, Cast, Tx } from "@/components/bits";
 import { Rise, SmoothScroll } from "@/components/Motion";
@@ -128,6 +129,23 @@ export default function SeriesPage() {
         </div>
       </section>
 
+      {/* ── has anything happened to the collateral? ──────────────────────── */}
+      {h && h.phase === 0 && h.collateralHeld !== h.seniorSupply && (
+        <section className="band tight">
+          <div className="wrap">
+            <div className="err">
+              <strong>The vault holds more collateral than it has claims against it.</strong>{" "}
+              {t ? fromUnits(h.collateralHeld, t.decimals) : "—"} held against{" "}
+              {t ? fromUnits(h.seniorSupply, t.decimals) : "—"} of claims. On a tokenised equity
+              the usual cause is a <strong>corporate action</strong> — a split mints new tokens to
+              every holder, and this vault is a holder, so its balance moves while the claims
+              against it cannot. The strike in the circuit is denominated in the old price. Read
+              the terms before trading this.
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* ── the picture ───────────────────────────────────────────────────── */}
       <section className="band" style={{ paddingTop: 30 }}>
         <div className="wrap">
@@ -140,6 +158,21 @@ export default function SeriesPage() {
           </Rise>
         </div>
       </section>
+
+      {/* ── what the circuit is actually handed ───────────────────────────── */}
+      {s.sources.length > 0 && (
+        <section className="band tight">
+          <div className="wrap">
+            <div className="shead">
+              <h2>What the circuit is actually handed</h2>
+              <span className="eyebrow">§14 item 16 · the exponent</span>
+            </div>
+            <Rise style={{ marginTop: 18 }}>
+              <ScaleCheck s={s} />
+            </Rise>
+          </div>
+        </section>
+      )}
 
       {/* ── the detail, folded ────────────────────────────────────────────── */}
       <section className="band tight">
