@@ -127,6 +127,23 @@ export const KNOWN_SERIES = [
   },
 ] as const;
 
+/**
+ * The NVDA attestation oracle, deployed 2026-11-25.
+ *
+ * Author-operated, and it says so itself: `description()` returns
+ * "NVDA / USD (Stamp first-party attestation, NOT a decentralised oracle)". It exists
+ * because every third-party equity price on X Layer is closed -- Data Streams is $150/mo,
+ * the push feeds are crypto only, Pyth is not deployed, RedStone's gateway answers 403.
+ * No owner, no pause, no transfer; append-only rounds; 300 bps move cap.
+ */
+export const NVDA_ATTESTOR = "0xeC6799ADF9779Ca3709c372bba507aFaeDAeC4E8" as const;
+
+/** Wrapped NVIDIA xStock. The WRAPPER, because raw NVDAx rebases via `multiplier()`. */
+export const WNVDAX = "0xa8ddb5Cd96b5222AFe198316E9A57CAA642850D5" as const;
+
+/** Chainlink OKB/USD on X Layer. Free to read, 8 decimals, verified answering "OKB / USD". */
+export const OKB_USD_FEED = "0x4Ff345b18a2bF894F8627F41501FBf30d5C5e7BE" as const;
+
 /** The maker resting the standing offer on series #3. */
 export const MAKER = "0x3Db269371064CE030856778340E2053a2d77e5fa" as const;
 /** The wallet that took the other side of both finished lifecycles. */
