@@ -4,6 +4,7 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import SpecTables from "@/components/SpecTables";
 import ScaleCheck from "@/components/ScaleCheck";
+import Multiplier from "@/components/Multiplier";
 import CurveChart from "@/components/Curve";
 import { Addr, Cast, Tx } from "@/components/bits";
 import { Rise, SmoothScroll } from "@/components/Motion";
@@ -169,6 +170,7 @@ export default function SeriesPage() {
             </div>
             <Rise style={{ marginTop: 18 }}>
               <ScaleCheck s={s} />
+              <Multiplier s={s} />
             </Rise>
           </div>
         </section>
