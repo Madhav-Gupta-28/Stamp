@@ -65,14 +65,16 @@ export function HeroSplit() {
     const start = performance.now();
     const loop = (t: number) => {
       if (running) {
-        // 10s there and back, eased at the turns so it breathes.
+        // 18s there and back. It was 10, which is a legible sweep for somebody
+        // who already knows what the two numbers mean and a blur for anybody
+        // else — the figure has to be readable at a glance, not merely alive.
         //
         // The low end sits just under the strike rather than well under it.
         // Below $50,000 the floor keeps everything, so the figure parks on
         // 100.0 / 0.0 with a solid navy bar — which is a true answer and a
         // useless demonstration, because the one thing this hero exists to
         // show is the line MOVING.
-        const phase = (((t - start) / 10_000) % 1) * Math.PI * 2;
+        const phase = (((t - start) / 18_000) % 1) * Math.PI * 2;
         const u = (1 - Math.cos(phase)) / 2;
         paint(47_000 + u * (114_000 - 47_000));
       }
@@ -87,8 +89,15 @@ export function HeroSplit() {
 
   return (
     <div className="split" ref={root}>
+      {/* The headline above says "stock" because that is the word that makes a
+          stranger understand in one read. This figure is one real instrument,
+          so it names itself rather than letting the mismatch sit there: the
+          generic claim, and an instance of it that settled on mainnet. */}
       <div className="split-top">
-        <span className="split-lab">If bitcoin ends at</span>
+        <div>
+          <span className="split-lab">If it ends at</span>
+          <div className="split-sub">$50,000 bitcoin collar · live</div>
+        </div>
         <span className="split-px">$72,000</span>
       </div>
 

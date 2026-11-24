@@ -41,9 +41,7 @@ export function Machine() {
       ]}
       cap={
         <>
-          112 gates. 784 bytes. There is no opcode in a netlist that could{" "}
-          <em>express</em> the question — so a payoff a stranger wrote is one{" "}
-          <strong>nobody has to review</strong>.
+          112 gates. 784 bytes. <strong>No opcode for any of it.</strong>
         </>
       }
     />

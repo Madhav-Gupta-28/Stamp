@@ -39,7 +39,9 @@ export function Rows({
   rows: readonly RowSpec[];
   cap?: React.ReactNode;
 }) {
-  const [ref, n] = useSteps<HTMLElement>(rows.length, 620);
+  // 900ms, not 620. A row arriving is a claim being made, and three claims
+  // in under two seconds is a slideshow rather than an argument.
+  const [ref, n] = useSteps<HTMLElement>(rows.length, 900);
 
   return (
     <figure className="plate rows" ref={ref} style={{ margin: 0 }}>

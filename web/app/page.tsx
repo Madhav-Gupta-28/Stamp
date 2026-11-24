@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import Stats from "@/components/Stats";
 import { HeroSplit } from "@/components/HeroSplit";
 import { Machine } from "@/components/mech/Machine";
 import { Magnetic, Rise, SmoothScroll, WordReveal } from "@/components/Motion";
+import { scanAddr } from "@/lib/chain";
 import { useSeries } from "@/lib/useStamp";
 import { fmtW, pct } from "@/lib/format";
 
@@ -46,8 +46,8 @@ export default function Home() {
               Keep the floor. Sell the upside.
             </WordReveal>
             <Rise as="p" className="lede" delay={100} style={{ marginTop: 20, fontSize: 19, maxWidth: "36ch" }}>
-              One deposit becomes two tokens. One protects you. One bets. A{" "}
-              <strong>chip</strong> decides the line, and nobody can move it.
+              One <span className="hl">stock</span> becomes two tokens. One protects you. One
+              bets. A <span className="hl">chip</span> decides the line, and nobody can move it.
             </Rise>
             <Rise className="row" delay={180} style={{ marginTop: 30 }}>
               <Magnetic>
@@ -61,13 +61,6 @@ export default function Home() {
           <Rise className="hero-fig" delay={240}>
             <HeroSplit />
           </Rise>
-        </div>
-      </section>
-
-      {/* ── live numbers ──────────────────────────────────────────────────── */}
-      <section className="band tight">
-        <div className="wrap">
-          <Stats />
         </div>
       </section>
 
@@ -102,7 +95,14 @@ export default function Home() {
               <Rise key={s.addr} delay={i * 110} className="vrow">
                 <div className="beside" style={{ gap: 20, alignItems: "center" }}>
                   <div>
-                    <strong style={{ fontSize: 17 }}>Series #{s.index}</strong>
+                    <a
+                      href={scanAddr(s.addr)}
+                      target="_blank"
+                      rel="noreferrer"
+                      style={{ fontSize: 17, fontWeight: 600 }}
+                    >
+                      Series #{s.index} ↗
+                    </a>
                     <p className="note" style={{ margin: "4px 0 0" }}>
                       {s.terms?.circuitId === 16n
                         ? "A circuit a stranger wrote. We have never read it."

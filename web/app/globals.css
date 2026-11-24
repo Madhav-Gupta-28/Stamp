@@ -762,3 +762,41 @@ table.libtable tr.hero td { background: var(--accent-soft); font-weight: 600; }
   .check .got { display: none; }
   .check .why { padding-left: 0; }
 }
+
+/* A word the sentence turns on. Amber, because on this site amber already
+   means "the side that bets" — so highlighting the nouns of the offer in it
+   is the same signal doing a second job, not a new one to learn. */
+.hl { color: var(--upside-ink); font-weight: 600; }
+
+/* ---- choose your half ----------------------------------------------------
+   Two intents, not two tabs. A tab says "there is more content over here"; a
+   choice says "which of these are you". The second is the question somebody
+   arriving at this page actually has, and the answer changes what every number
+   below it means rather than which numbers are shown. */
+
+.halves { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 680px) { .halves { grid-template-columns: 1fr; } }
+
+.half {
+  display: block; width: 100%; text-align: left; cursor: pointer;
+  border: 1.5px solid var(--rule-2); border-radius: 10px; background: var(--card);
+  padding: 18px 20px; transition: border-color .18s ease, background .18s ease;
+  font: inherit; color: inherit;
+}
+.half:hover { border-color: var(--ink-2); }
+.half:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.half b { display: block; font-size: 18px; font-weight: 600; color: var(--ink); }
+.half small { display: block; margin-top: 5px; font-size: 14px; color: var(--muted); }
+
+.half[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.half[aria-pressed="true"] b { color: var(--accent); }
+.half.up[aria-pressed="true"] { border-color: var(--upside); background: var(--upside-soft); }
+.half.up[aria-pressed="true"] b { color: var(--upside-ink); }
+
+/* The readout's emphasis follows the choice: your half is the big navy or
+   amber figure, the other one is grey. Colour is never the only signal — the
+   label above each says whose it is in words. */
+.yours { font-size: 30px; font-weight: 600; }
+.theirs { color: var(--muted); }
+.split-sub { font: 500 11.5px/1.3 var(--mono); color: var(--faint); margin-top: 5px; }
+.split-top { align-items: flex-start; }

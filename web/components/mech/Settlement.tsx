@@ -43,9 +43,7 @@ export function Settlement() {
       ]}
       cap={
         <>
-          Even a barrier — &ldquo;has it <em>ever</em> touched B&rdquo; — is a function of four
-          named readings, so one transaction settles it. On this real path{" "}
-          <span className="mono">t2</span> at <strong>$63,210</strong> knocked it out.
+          Even a barrier is a function of four named readings — one transaction settles it.
         </>
       }
     />

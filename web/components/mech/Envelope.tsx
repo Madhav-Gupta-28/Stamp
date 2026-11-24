@@ -36,10 +36,8 @@ export function EnvelopeMech() {
       ]}
       cap={
         <>
-          The vault clamps it <strong>outside</strong> the chip —{" "}
-          <span className="mono">w = min(num, den) × 1e18 / den</span> — so dividing the deposit in
-          two is the only thing any payoff can ever do. The author&rsquo;s fee is capped at{" "}
-          <strong>0.50%</strong> in the same arithmetic.
+          The vault clamps it <strong>outside</strong> the chip. The author&rsquo;s fee is capped
+          at <strong>0.50%</strong> by the same arithmetic.
         </>
       }
     />

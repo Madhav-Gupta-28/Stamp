@@ -3,10 +3,9 @@
 import { Machine } from "@/components/mech/Machine";
 import { EnvelopeMech } from "@/components/mech/Envelope";
 import { Settlement } from "@/components/mech/Settlement";
-import CurveChart from "@/components/Curve";
 import { Rise, SmoothScroll, WordReveal } from "@/components/Motion";
 import { CIRCUIT_BEACON, REPO, STAMP_CPU, repoFile, spec } from "@/lib/chain";
-import { useCurve, useSeries } from "@/lib/useStamp";
+
 
 /**
  * How it works, in three pictures.
@@ -23,11 +22,6 @@ import { useCurve, useSeries } from "@/lib/useStamp";
  * meant to be the whole point.
  */
 export default function How() {
-  const { data: series } = useSeries();
-  const list = series ?? [];
-  const a = useCurve(list[0]);
-  const b = useCurve(list[1]);
-
   return (
     <>
       <SmoothScroll />
@@ -61,21 +55,6 @@ export default function How() {
       >
         <Machine />
 
-        {/* The two curves used to be a section of /app arguing that the lens
-            flatters nothing. They belong here: they are simply what two
-            different chips answer, which is this chapter's claim with the
-            evidence attached. */}
-        <Rise delay={120} style={{ marginTop: 18 }}>
-          <div className="beside" style={{ alignItems: "start", gap: 18 }}>
-            <CurveChart curve={a.data} label="Payoff curve for series #1" compact />
-            <CurveChart curve={b.data} label="Payoff curve for series #2" compact />
-          </div>
-          <p className="cap" style={{ textAlign: "center", margin: "14px auto 0" }}>
-            Two chips, same lens. Ours is a clean floor; a stranger&rsquo;s is jagged, because it is
-            a logic circuit and not a financial payoff — and a drawing that smoothed it into
-            something plausible would be <strong>lying</strong>.
-          </p>
-        </Rise>
       </Chapter>
 
       <Chapter

@@ -25,7 +25,19 @@ import type { Series } from "@/lib/reads";
  * concrete: the two legs are burned by different people at different times, so
  * each payout floors independently and neither can be the other's remainder.
  */
-export default function Simulator({ series }: { series: Series[] }) {
+export default function Simulator({
+  series,
+  /**
+   * Which claim the reader said they were. It changes nothing the chain is
+   * asked and nothing that is shown — only which of the two figures is the big
+   * one, because "16.67%" means something different to somebody buying the
+   * upside than it does to somebody keeping the floor.
+   */
+  half = "upside",
+}: {
+  series: Series[];
+  half?: "floor" | "upside";
+}) {
   const client = usePublicClient();
   const usable = useMemo(() => series.filter((s) => s.sources.length > 0 && s.terms), [series]);
 
@@ -207,12 +219,16 @@ export default function Simulator({ series }: { series: Series[] }) {
               <div className="v">{faulted ? "—" : fmtW(out.w).slice(0, 10)}</div>
             </div>
             <div>
-              <div className="k">to the floor</div>
-              <div className="v floor">{floorPct === null ? "—" : floorPct.toFixed(2) + "%"}</div>
+              <div className="k">{half === "floor" ? "your half keeps" : "the floor keeps"}</div>
+              <div className={`v floor ${half === "floor" ? "yours" : "theirs"}`}>
+                {floorPct === null ? "—" : floorPct.toFixed(2) + "%"}
+              </div>
             </div>
             <div>
-              <div className="k">to the upside</div>
-              <div className="v up">{upPct === null ? "—" : upPct.toFixed(2) + "%"}</div>
+              <div className="k">{half === "upside" ? "your half keeps" : "the upside keeps"}</div>
+              <div className={`v up ${half === "upside" ? "yours" : "theirs"}`}>
+                {upPct === null ? "—" : upPct.toFixed(2) + "%"}
+              </div>
             </div>
             <div>
               <div className="k">circuit fault</div>

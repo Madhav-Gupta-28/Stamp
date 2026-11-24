@@ -45,13 +45,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 <span className="footmark">
                   Stamp<span>.</span>
                 </span>
-                <span className="footbuilt">Built on X Layer</span>
               </div>
+              {/* Only the places this page cannot take you itself. The nav at the
+                  top already holds every page on the site, so repeating it here
+                  was a second copy of a menu the reader has not left. */}
               <nav>
-                <a href="/how">How it works</a>
-                <a href="/app">Price it</a>
-                <a href="/orders">Orders</a>
-                <a href="/verify">Verify</a>
                 <a href={REPO} target="_blank" rel="noreferrer">
                   GitHub
                 </a>
