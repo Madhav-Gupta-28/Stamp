@@ -1,5 +1,6 @@
 "use client";
 
+import StrikePicker from "@/components/StrikePicker";
 import { Machine } from "@/components/mech/Machine";
 import { EnvelopeMech } from "@/components/mech/Envelope";
 import { Settlement } from "@/components/mech/Settlement";
@@ -71,6 +72,14 @@ export default function How() {
         ]}
       >
         <EnvelopeMech />
+
+        <Rise delay={140} style={{ marginTop: 26 }}>
+          <p className="sub" style={{ marginBottom: 14 }}>
+            And you pick the chip. The factory has no owner and no whitelist, so a strike is
+            something you tape out rather than something we approve.
+          </p>
+          <StrikePicker />
+        </Rise>
       </Chapter>
 
       <Chapter
