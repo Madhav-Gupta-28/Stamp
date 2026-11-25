@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { num } from "@/lib/format";
+import { TAPEOUT_OKB, useOkbUsd } from "@/components/TapeCost";
 
 /*
   Pick your own strike.
@@ -30,8 +31,6 @@ import { num } from "@/lib/format";
 const BITS = 24;
 const CAP = 2 ** BITS - 1; // 16,777,215 cents = $167,772.15
 const GATES = 112; // measured by the compiler, and constant across strikes
-const TAPEOUT_OKB = 0.0013;
-const OKB_USD = 81.26; // read from Chainlink OKB/USD on X Layer, 2026-11-25
 
 /**
  * Strikes already taped out, so the answer says what is free and what is not.
@@ -69,7 +68,11 @@ export default function StrikePicker() {
     return { ok: true as const, dollars, cents, existing: EXISTING[cents] };
   }, [raw]);
 
-  const usd = (TAPEOUT_OKB * OKB_USD).toFixed(2);
+  // This was a hardcoded 81.26, annotated "read from Chainlink OKB/USD on 2026-11-25" --
+  // a measurement with an expiry date, written as though it were a constant. It is the
+  // feed now, and the dollar figure simply does not render if the feed will not answer.
+  const okb = useOkbUsd();
+  const usd = okb === null ? null : (TAPEOUT_OKB * okb).toFixed(2);
 
   return (
     <div className="panel">
@@ -115,7 +118,7 @@ export default function StrikePicker() {
             <div>
               <div className="k">what that costs</div>
               <div className="v sm floor">
-                {TAPEOUT_OKB} OKB · ${usd}
+                {TAPEOUT_OKB} OKB{usd ? ` · $${usd}` : ""}
               </div>
             </div>
           </div>
@@ -131,7 +134,9 @@ export default function StrikePicker() {
               <>
                 <span className="dim">Not taped out yet.</span> Nobody has made a $
                 {r.dollars.toLocaleString("en-US", { minimumFractionDigits: 2 })} collar on this
-                processor. Making it costs <strong>${usd}</strong> once and it exists forever —
+                processor. Making it costs{" "}
+                <strong>{usd ? `$${usd}` : `${TAPEOUT_OKB} OKB`}</strong> once and it exists
+                forever —
                 and <strong>you</strong> would hold its NFT, so every instrument anyone later
                 builds on your strike pays you up to 0.50%.
               </>
@@ -143,7 +148,8 @@ export default function StrikePicker() {
                 "fifteen cents", which was true when OKB was $112 and is not now that the feed
                 says $81.26. A price in prose is a price that goes stale quietly. */}
             A strike is a constant <em>compiled into a netlist</em>, not a field in a config. That
-            is why it costs <strong>${usd}</strong> rather than nothing — and why it is permanent,
+            is why it costs <strong>{usd ? `$${usd}` : `${TAPEOUT_OKB} OKB`}</strong> rather than
+            nothing — and why it is permanent,
             public, and earns for whoever paid for it.{" "}
             <strong>
               The factory has no owner and no whitelist, so none of this needs our permission.

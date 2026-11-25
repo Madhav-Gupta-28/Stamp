@@ -833,3 +833,43 @@ table.libtable tr.hero td { background: var(--accent-soft); font-weight: 600; }
   cursor: pointer;
 }
 .linkish:hover { color: var(--ink); }
+
+/* ── the idle-capital measurement ───────────────────────────────────────────
+   Two figures and a bar whose emptiness is the argument. The bar is not
+   decoration: at 0.006% it is visibly, almost comically empty, which says the
+   thing faster than the number does. */
+.idle { border: 1px solid var(--rule); border-radius: 10px; padding: 22px 24px; background: var(--card); }
+.idle-two { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; }
+.idle-two > div { display: flex; flex-direction: column; gap: 3px; }
+.idle-big { font-family: var(--mono); font-size: clamp(26px, 4.4vw, 38px); line-height: 1.05; letter-spacing: -0.02em; }
+.idle-big.bad { color: var(--warn, #9a3412); }
+.idle-bar { position: relative; height: 10px; margin-top: 20px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 9%, transparent); overflow: hidden; }
+.idle-bar i { position: absolute; inset: 0 auto 0 0; display: block; border-radius: 999px; background: var(--warn, #9a3412); }
+.idle-foot { margin: 12px 0 0; font-size: 14px; color: var(--muted); }
+@media (max-width: 640px) {
+  .idle { padding: 18px 16px; }
+  .idle-two { grid-template-columns: 1fr; gap: 18px; }
+}
+
+/* ── the four options ───────────────────────────────────────────────────────
+   Three rows a reader already recognises, and a fourth that is the product.
+   The win row is the only one that is not muted, so the eye lands on it
+   without the copy having to say "and ours is better". */
+.opts { border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; background: var(--card); }
+.opts-head, .opts-row { display: grid; grid-template-columns: 1.1fr 1fr 1.6fr; gap: 20px; padding: 14px 20px; align-items: baseline; }
+.opts-head { font: 500 10px/1.3 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--rule); background: color-mix(in srgb, var(--ink) 3%, transparent); }
+.opts-row + .opts-row { border-top: 1px solid var(--rule); }
+.opts-what { font-weight: 600; font-size: 16px; }
+.opts-what em { display: inline-block; margin-right: 8px; padding: 1px 6px; border-radius: 4px; font: 600 9px/1.6 var(--mono); letter-spacing: .08em; text-transform: uppercase; font-style: normal; background: var(--up, #1d4ed8); color: #fff; vertical-align: 2px; }
+.opts-keep { font-size: 14px; color: var(--muted); }
+.opts-cost { font-size: 14px; }
+.opts-cost.bad { color: var(--warn, #9a3412); }
+.opts-cost.good { color: var(--good, #15803d); font-weight: 500; }
+.opts-row.win { background: color-mix(in srgb, var(--up, #1d4ed8) 5%, transparent); }
+.opts-row.win .opts-keep { color: var(--ink); }
+@media (max-width: 760px) {
+  .opts-head { display: none; }
+  .opts-row { grid-template-columns: 1fr; gap: 4px; padding: 14px 16px; }
+  .opts-keep::before { content: "keeps: "; color: var(--muted); }
+  .opts-cost::before { content: "costs: "; color: var(--muted); font-weight: 400; }
+}

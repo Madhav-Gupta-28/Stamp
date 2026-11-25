@@ -2,6 +2,9 @@
 
 import Link from "next/link";
 import { HeroSplit } from "@/components/HeroSplit";
+import Idle from "@/components/Idle";
+import TapeCost from "@/components/TapeCost";
+import Options from "@/components/Options";
 import { Machine } from "@/components/mech/Machine";
 import { Magnetic, Rise, SmoothScroll, WordReveal } from "@/components/Motion";
 import { scanAddr } from "@/lib/chain";
@@ -60,6 +63,40 @@ export default function Home() {
 
           <Rise className="hero-fig" delay={240}>
             <HeroSplit />
+          </Rise>
+        </div>
+      </section>
+
+      {/* ── the problem, before the mechanism ─────────────────────────────────
+          This section did not exist for most of the build, and its absence was the
+          single biggest hole in the project. The page explained beautifully what
+          Stamp DOES and never once said why anybody would want it. A mechanism is
+          not a reason. */}
+      <section className="band">
+        <div className="wrap">
+          <div className="shead">
+            <h2>A tokenised share can only sit there.</h2>
+            <span className="eyebrow">the problem</span>
+          </div>
+
+          <Rise delay={60} style={{ marginTop: 22 }}>
+            <Idle />
+          </Rise>
+
+          <Rise as="p" className="lede" delay={140} style={{ marginTop: 30, maxWidth: "54ch" }}>
+            A share is sold to you as one thing, so you own all of the upside and all of the
+            downside <span className="hl">bundled together</span>. There are three ways to
+            change that, and every one of them takes something away.
+          </Rise>
+
+          <Rise delay={180} style={{ marginTop: 20 }}>
+            <Options />
+          </Rise>
+
+          <Rise as="p" className="note" delay={260} style={{ marginTop: 18, maxWidth: "62ch" }}>
+            Lending is real and it is not a straw man &mdash; NVDAx is live collateral on
+            Kamino, NestUSD, Kraken and Bybit. But a loan can be liquidated, and none of those
+            lenders is on X Layer. <strong>Here, holding is the whole list.</strong>
           </Rise>
         </div>
       </section>
@@ -198,6 +235,72 @@ export default function Home() {
           <Rise className="row" delay={240} style={{ marginTop: 20 }}>
             <Link className="btn ghost sm" href="/orders/0xEC10A1C759B7Ba6d292E2fa6DaBe08040f8c04ad">
               Everything about series #4
+            </Link>
+          </Rise>
+        </div>
+      </section>
+
+      {/* ── who gets paid ─────────────────────────────────────────────────── */}
+      <section className="band">
+        <div className="wrap">
+          <div className="shead">
+            {/* Computed, not written. "Eleven cents" was true at OKB $81 and is one
+                market move from being a figure a judge can disprove by reading the tile
+                directly below it. The fallback is the OKB amount, which never goes
+                stale, so the heading is never a dash and never wrong. */}
+            <h2>
+              <TapeCost /> buys a payoff that earns forever.
+            </h2>
+            <span className="eyebrow">the business, already running</span>
+          </div>
+
+          <Rise as="p" className="lede" delay={60} style={{ marginTop: 14, maxWidth: "56ch" }}>
+            A strike is not a setting. It is a <span className="hl">chip you own</span> &mdash;
+            an NFT &mdash; and everyone who ever builds an instrument on it pays you.
+          </Rise>
+
+          <div className="tiles" style={{ marginTop: 22 }}>
+            {[
+              ["to tape one out", <TapeCost key="c" />, "0.0013 OKB, once, and it exists forever"],
+              ["you hold", "the NFT", "ownerOf(id) — nobody can take or dilute it"],
+              ["you earn", "up to 0.50%", "of everything anyone mints against your strike"],
+              ["Stamp takes", "nothing", "no protocol fee, no owner, no treasury"],
+            ].map(([k, v, sub], i) => (
+              <Rise
+                key={String(k)}
+                delay={i * 70}
+                style={{
+                  background: "var(--card)",
+                  border: "1px solid var(--rule)",
+                  borderRadius: 8,
+                  padding: "14px 16px",
+                }}
+              >
+                <span className="k">{k}</span>
+                <div className="v" style={{ fontSize: 21, marginTop: 4 }}>
+                  {v}
+                </div>
+                <div className="note" style={{ fontSize: 12, marginTop: 3 }}>
+                  {sub}
+                </div>
+              </Rise>
+            ))}
+          </div>
+
+          <Rise as="p" className="note" delay={220} style={{ marginTop: 20, maxWidth: "66ch" }}>
+            <strong>This is not a plan, it is a receipt.</strong> The fee has fired twice on
+            mainnet. Series #4 deposited{" "}
+            <span className="mono">13,241,584,659,653,276</span> of real wrapped NVIDIA and
+            minted <span className="mono">13,175,376,736,355,010</span> of claims; the{" "}
+            <span className="mono">66,207,923,298,266</span> difference is exactly 0.50%, and it
+            went to whoever holds circuit&nbsp;#6. It is capped in code, it cannot be raised, and
+            Stamp has no privileged position &mdash; it earns the same way anyone else would, by
+            authoring circuits other people choose to use.
+          </Rise>
+
+          <Rise className="row" delay={260} style={{ marginTop: 20 }}>
+            <Link className="btn ghost sm" href="/how#strike">
+              Tape out your own strike
             </Link>
           </Rise>
         </div>

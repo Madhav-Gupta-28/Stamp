@@ -73,7 +73,7 @@ export default function How() {
       >
         <EnvelopeMech />
 
-        <Rise delay={140} style={{ marginTop: 26 }}>
+        <Rise id="strike" delay={140} style={{ marginTop: 26, scrollMarginTop: 90 }}>
           <p className="sub" style={{ marginBottom: 14 }}>
             And you pick the chip. The factory has no owner and no whitelist, so a strike is
             something you tape out rather than something we approve.

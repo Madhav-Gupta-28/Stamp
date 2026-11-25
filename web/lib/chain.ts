@@ -160,6 +160,17 @@ export const NVDA_ATTESTOR = "0xeC6799ADF9779Ca3709c372bba507aFaeDAeC4E8" as con
 export const NVDA_CIRCUIT_ID = 6;
 
 /** Wrapped NVIDIA xStock. The WRAPPER, because raw NVDAx rebases via `multiplier()`. */
+/**
+ * The rebasing NVIDIA stock token, and the Uniswap v4 singleton.
+ *
+ * Both are here so the site can MEASURE the thing it claims rather than printing a figure
+ * somebody typed. v4 keeps every pool's reserves in one contract, so the PoolManager's
+ * balance of a token is that token's entire v4 depth -- one `balanceOf` answers "how much
+ * of this is tradeable on the chain's main venue".
+ */
+export const NVDAX = "0xc845b2894dBddd03858fd2D643B4eF725fE0849d" as const;
+export const POOL_MANAGER = "0x360E68faCcca8cA495c1B759Fd9EEe466db9FB32" as const;
+
 export const WNVDAX = "0xa8ddb5Cd96b5222AFe198316E9A57CAA642850D5" as const;
 
 /** Chainlink OKB/USD on X Layer. Free to read, 8 decimals, verified answering "OKB / USD". */
