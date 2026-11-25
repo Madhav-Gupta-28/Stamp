@@ -150,6 +150,24 @@ export function Rise({
   as?: "div" | "section" | "article" | "li" | "p";
   id?: string;
 }) {
+  /*
+    Scroll-triggered entrance. Do not "fix" this without reading the next paragraph.
+
+    This was rewritten three times chasing a bug that did not exist. Sections of the
+    landing page measured at opacity 0 in an automated browser, including the hero, and
+    each rewrite -- an IntersectionObserver replacement, an rAF poll, then a pure CSS
+    keyframe -- made the measurement worse rather than better.
+
+    The cause was the harness: the tab was running with `document.hidden === true`, which
+    pauses rAF and CSS animations but NOT IntersectionObserver. So `whileInView` below was
+    the one approach that still fired there, and every replacement for it was strictly
+    less observable in exactly that environment. Nothing was ever wrong for a real reader.
+
+    The lesson is the one already in section 16's list: two measurements agreeing is not
+    corroboration when they share a failure mode. Three mechanisms failing together was
+    evidence about the harness, not about three bugs. Before changing this again, check
+    `document.hidden` first.
+  */
   const reduce = useReducedMotion();
   const Tag = motion[as];
   return (

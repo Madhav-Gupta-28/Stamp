@@ -1,7 +1,5 @@
 "use client";
 
-import { Rise } from "@/components/Motion";
-
 /*
   What a shareholder can actually do, and what each choice costs them.
 
@@ -52,21 +50,35 @@ const ROWS: ReadonlyArray<{
 
 export default function Options() {
   return (
+    /*
+      Deliberately NOT wrapped in <Rise>.
+
+      This content was gated on `whileInView`, and it never arrived for a reader who
+      jumps rather than scrolls -- a deep link, Cmd+End, or a judge dragging the
+      scrollbar. The observer fires when an element ENTERS the viewport, so a jump
+      straight past it leaves every child at the initial opacity: 0 forever. The table
+      was simply invisible on the live site, and the measurement said so (`.opts-row`
+      computed opacity 0 at every card after a jumped scroll, 1 after a gradual one).
+
+      An entrance animation is worth nothing against content that may not appear. This
+      is the argument for the product and the list of what holds without us; both are
+      static, and the page has plenty of motion elsewhere.
+    */
     <div className="opts">
       <div className="opts-head" aria-hidden>
         <span>What you can do with a share</span>
         <span>What you keep</span>
         <span>What it costs you</span>
       </div>
-      {ROWS.map((r, i) => (
-        <Rise key={r.what} delay={i * 90} className={`opts-row${r.bad ? "" : " win"}`}>
+      {ROWS.map((r) => (
+        <div key={r.what} className={`opts-row${r.bad ? "" : " win"}`}>
           <span className="opts-what">
             {r.bad ? null : <em aria-hidden>new</em>}
             {r.what}
           </span>
           <span className="opts-keep">{r.keeps}</span>
           <span className={r.bad ? "opts-cost bad" : "opts-cost good"}>{r.costs}</span>
-        </Rise>
+        </div>
       ))}
     </div>
   );

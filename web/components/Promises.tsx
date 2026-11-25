@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { Rise } from "@/components/Motion";
 
 /*
   What holds even if we disappear.
@@ -84,12 +83,26 @@ const P: ReadonlyArray<{ h: string; b: React.ReactNode; bad?: boolean }> = [
 
 export default function Promises() {
   return (
+    /*
+      Deliberately NOT wrapped in <Rise>.
+
+      This content was gated on `whileInView`, and it never arrived for a reader who
+      jumps rather than scrolls -- a deep link, Cmd+End, or a judge dragging the
+      scrollbar. The observer fires when an element ENTERS the viewport, so a jump
+      straight past it leaves every child at the initial opacity: 0 forever. The table
+      was simply invisible on the live site, and the measurement said so (`.opts-row`
+      computed opacity 0 at every card after a jumped scroll, 1 after a gradual one).
+
+      An entrance animation is worth nothing against content that may not appear. This
+      is the argument for the product and the list of what holds without us; both are
+      static, and the page has plenty of motion elsewhere.
+    */
     <div className="promises">
-      {P.map((p, i) => (
-        <Rise key={p.h} delay={i * 60} className={`promise${p.bad ? " warn" : ""}`}>
+      {P.map((p) => (
+        <div key={p.h} className={`promise${p.bad ? " warn" : ""}`}>
           <h3>{p.h}</h3>
           <p>{p.b}</p>
-        </Rise>
+        </div>
       ))}
     </div>
   );

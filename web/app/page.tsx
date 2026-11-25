@@ -81,9 +81,11 @@ export default function Home() {
             <span className="eyebrow">the problem</span>
           </div>
 
-          <Rise delay={60} style={{ marginTop: 22 }}>
+          {/* Static. See the note in Options.tsx: a <Rise> here leaves the block at
+              opacity 0 for anyone who jumps rather than scrolls. */}
+          <div style={{ marginTop: 22 }}>
             <Idle />
-          </Rise>
+          </div>
 
           <Rise as="p" className="lede" delay={140} style={{ marginTop: 30, maxWidth: "54ch" }}>
             A share is sold to you as one thing, so you own all of the upside and all of the
@@ -91,9 +93,9 @@ export default function Home() {
             change that, and every one of them takes something away.
           </Rise>
 
-          <Rise delay={180} style={{ marginTop: 20 }}>
+          <div style={{ marginTop: 20 }}>
             <Options />
-          </Rise>
+          </div>
 
           <Rise as="p" className="note" delay={260} style={{ marginTop: 18, maxWidth: "62ch" }}>
             Lending is real and it is not a straw man &mdash; NVDAx is live collateral on
@@ -116,9 +118,9 @@ export default function Home() {
           {/* The claim and its evidence in the same breath. Saying "proved on all
               16,777,216 inputs" and then making a reader take it on faith is the
               shape of exactly the trust this section says it removes. */}
-          <Rise delay={120} style={{ marginTop: 26 }}>
+          <div style={{ marginTop: 26 }}>
             <Prove />
-          </Rise>
+          </div>
 
           <Rise className="row" delay={180} style={{ marginTop: 22 }}>
             <Link className="btn ghost sm" href="/how">
@@ -322,9 +324,9 @@ export default function Home() {
             <h2>What you can check without trusting us.</h2>
             <span className="eyebrow">properties of code, not policies</span>
           </div>
-          <Rise delay={60} style={{ marginTop: 22 }}>
+          <div style={{ marginTop: 22 }}>
             <Promises />
-          </Rise>
+          </div>
           <Rise as="p" className="note" delay={200} style={{ marginTop: 16, maxWidth: "62ch" }}>
             Every one of these is a check in <span className="mono">./verify.sh</span> or on{" "}
             <Link href="/verify">/verify</Link>, so the promise and its test ship together.
