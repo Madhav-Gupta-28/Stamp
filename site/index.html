@@ -241,7 +241,7 @@ button.act[disabled]{opacity:.45;cursor:not-allowed}
       </div>
       <div class="row" id="wActs" hidden>
         <div class="field"><label for="takeAmt">Legs to buy</label>
-          <input type="number" id="takeAmt" min="1" step="1" value="1"></div>
+          <input type="text" inputmode="decimal" id="takeAmt" value="1"></div>
         <div class="field"><label>Cost</label>
           <div class="v mono" id="takeCost" style="font-size:19px;padding-bottom:4px">—</div></div>
         <button class="act ghost" id="wFaucet" type="button">1 · Get 10 sQUOTE</button>
@@ -465,6 +465,45 @@ function toCount(str){
   const t = String(str).trim();
   return /^\d+$/.test(t) ? BigInt(t) : null;
 }
+/*
+  Legs are divisible, and this page used to assume they were not.
+
+  A leg is `claimScale` units of collateral. Series #3 carries 6-decimal collateral with
+  claimScale 1e6, so one leg is one whole token and `escrowed / claimScale` in integer
+  arithmetic is the leg count. Series #4 is a real tokenised equity on 18-decimal
+  collateral bought with two dollars: its entire depth is 13,175,376,736,355,010 units
+  against a claimScale of 1e18, and that same integer division renders it **0**. The desk
+  shows the newest open series, so the day series #4 existed this page began reporting an
+  empty offer, a cost of 0, and a Take button that would not arm.
+
+  Six places is the precision of the READOUT, not a limit on what may be taken -- the
+  amount signed is computed from the typed string against claimScale, below.
+*/
+const LEG_PREC = 6;
+const LEG_UNIT = 1000000n;            // 10n ** BigInt(LEG_PREC)
+
+/** The leg count of `units` of collateral, as a decimal string. */
+function legsOf(units, claimScale){
+  if (!claimScale) return "0";
+  return fromUnits(BigInt(units) * LEG_UNIT / BigInt(claimScale), LEG_PREC);
+}
+
+/**
+ * Collateral units for a typed leg count, or null if it is not a positive number.
+ *
+ * Deliberately stricter than Number(): it rejects "0x2", "0b11", "1e3", "-1", "" and "."
+ * exactly as `toCount` did, because every one of those is something a BigInt constructor
+ * or a float would accept and turn into a quantity nobody typed.
+ */
+function legsToUnits(str, claimScale){
+  const m = String(str == null ? "" : str).trim().match(/^(\d*)(?:\.(\d*))?$/);
+  if (!m) return null;
+  if (m[1] === "" && (m[2] === undefined || m[2] === "")) return null;
+  const scaled = BigInt((m[1] || "0") + (m[2] || "").slice(0, LEG_PREC).padEnd(LEG_PREC, "0"));
+  if (scaled <= 0n) return null;
+  return scaled * BigInt(claimScale) / LEG_UNIT;
+}
+
 /* mulDiv, floored -- the same direction StampSeries._claim rounds. */
 const mulDiv = (a,b,c) => (BigInt(a) * BigInt(b)) / BigInt(c);
 
@@ -876,8 +915,8 @@ function deskFind(){
 async function deskRead(){
   const s = WAL.s;
   if (!s) return;
-  const legs = toCount(document.getElementById("takeAmt").value);
-  const amount = legs && legs > 0n ? legs * s.claimScale : s.claimScale;
+  const amount = legsToUnits(document.getElementById("takeAmt").value, s.claimScale)
+              || s.claimScale;
   // The quote about to be fetched is for THIS amount. Drop the previous one first: a quote that
   // has gone stale must not be able to survive a failed refresh and be spent on the next take.
   WAL.offer = null;
@@ -899,7 +938,17 @@ async function deskRead(){
     WAL.offer = {escrowed, ask, quote, cost, takeable};
     WAL.quotedFor = amount;          // what `cost` is the price of, checked again before signing
     s.quote = quote;
-    document.getElementById("balE").textContent = fromUnits(escrowed / s.claimScale, 0);
+    document.getElementById("balE").textContent = legsOf(escrowed, s.claimScale);
+    // Open on a quantity that can actually be bought. Once per series, and only when the
+    // offer is smaller than what is asked for -- overwriting a number somebody typed on
+    // purpose would be worse than quoting one they cannot afford.
+    if (WAL.pickedFor !== s.addr){
+      WAL.pickedFor = s.addr;
+      if (escrowed > 0n && amount > escrowed){
+        document.getElementById("takeAmt").value = legsOf(escrowed, s.claimScale);
+        return deskRead();
+      }
+    }
     document.getElementById("takeCost").textContent =
       fromUnits(cost, s.quoteDecimals) + " " + (s.quoteSymbol || "quote");
     document.getElementById("wTake").disabled = !takeable || !WAL.acct || escrowed < amount;
@@ -920,7 +969,7 @@ async function deskRead(){
     document.getElementById("balA").textContent =
       !r[2] ? "—" : (allow > (1n<<200n) ? "unlimited" : fromUnits(allow, qd));
     document.getElementById("balJ").textContent =
-      r[3] ? fromUnits(U(r[3],0) / s.claimScale, 0) : "—";
+      r[3] ? legsOf(U(r[3],0), s.claimScale) : "—";
   }
 }
 
@@ -1019,10 +1068,9 @@ function wireDesk(){
   }, "wApprove"));
 
   document.getElementById("wTake").addEventListener("click", () => guard(async () => {
-    const legs = toCount(document.getElementById("takeAmt").value);
-    if (legs === null) throw new Error("the number of legs must be plain digits");
-    if (legs <= 0n) throw new Error("buy at least one leg");
-    const amount = legs * WAL.s.claimScale;
+    const amount = legsToUnits(document.getElementById("takeAmt").value, WAL.s.claimScale);
+    if (amount === null) throw new Error("the number of legs must be plain digits");
+    if (amount <= 0n) throw new Error("buy at least one leg");
 
     await deskRead();
     const o = WAL.offer;
@@ -1035,14 +1083,20 @@ function wireDesk(){
       throw new Error("the quote on screen is for a different size than the one being bought");
     if (!o.takeable) throw new Error("the offer is not takeable right now");
     if (amount > o.escrowed) throw new Error("the offer only has " +
-      (o.escrowed / WAL.s.claimScale).toString() + " legs left");
+      legsOf(o.escrowed, WAL.s.claimScale) + " legs left");
     // maxCost is the exact quoted cost, not a blank cheque: if the maker has changed the ask
     // between the quote and the signature, this reverts instead of overpaying.
+    // `legs` used to be the parsed whole number. It is gone -- the quantity is carried as
+    // collateral units now, since a leg is divisible -- so the label is formatted from the
+    // amount actually being signed. Naming the dead variable here threw a ReferenceError
+    // while evaluating send()'s third argument, which meant no transaction was built at all.
+    const shown = legsOf(amount, WAL.s.claimScale);
+    const one = amount === BigInt(WAL.s.claimScale);
     await send(WAL.s.addr,
       SEL.take + eAdr(MAKER) + eU(amount) + eU(o.cost),
-      "Take " + legs + " leg" + (legs===1n?"":"s"));
-    wlog('<span class="good">Done.</span> You hold ' + legs.toString() + ' upside claim' +
-      (legs===1n?"":"s") + ' on ' + link(WAL.s.addr) + '. It is an ERC-20 at ' +
+      "Take " + shown + " leg" + (one ? "" : "s"));
+    wlog('<span class="good">Done.</span> You hold ' + shown + ' upside claim' +
+      (one ? "" : "s") + ' on ' + link(WAL.s.addr) + '. It is an ERC-20 at ' +
       link(WAL.s.juniorAddr) + ' — it settles against the circuit, and nobody can change the terms.');
   }, "wTake"));
 }

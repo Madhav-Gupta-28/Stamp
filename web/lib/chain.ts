@@ -89,7 +89,7 @@ export const CEREBR = "0xB04EB79D1A5EECaabAAfF7B77d7c27578EE693FF" as const;
  */
 export const CIRCUIT_BEACON = "0xf70d1ed4f62CF3780157B0b421b7E2F45bD0991C" as const;
 
-/* ---- the three instruments that exist ---------------------------------------------------- */
+/* ---- the four instruments that exist ---------------------------------------------------- */
 
 /**
  * The series are **discovered from the factory**, not read from here: this list

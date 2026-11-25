@@ -134,13 +134,23 @@ const WAL = g("WAL");
 console.log("  legs on offer:", el("balE").textContent);
 console.log("  cost for 1:   ", el("takeCost").textContent);
 chk("the desk found the open series", !!WAL.s && WAL.s.health.phase === 0);
-chk("legs on offer is a real non-zero number",
-  /^[\d,]+$/.test(el("balE").textContent) && el("balE").textContent !== "0");
-chk("one leg costs 1 sQUOTE", el("takeCost").textContent === "1 sQUOTE");
+// These used to be pinned to series #3 -- "995 legs", "1 sQUOTE", "claimScale === 1000000n".
+// The desk shows the NEWEST open series, so every one of them broke the day series #4 was
+// created: a real tokenised equity on 18-decimal collateral, whose whole depth is 0.013175
+// of a leg. Pinning the expected answer to one instrument made this suite a test of which
+// series happened to be newest. Each check below is now the INVARIANT it was reaching for.
+const legsTxt = el("balE").textContent;
+chk("legs on offer is a real non-zero number, whole or fractional",
+  /^[\d,]*\.?\d+$/.test(legsTxt) && Number(legsTxt.replace(/,/g, "")) > 0);
+chk("the cost quoted is the ask applied to the size asked for",
+  WAL.offer.cost === WAL.offer.ask * WAL.quotedFor / WAL.s.claimScale);
 chk("the quote asset was read from the chain",
   WAL.s.quote.toLowerCase() === "0x2a3074db80dc6e6b68ff88ef0e56833bcea52121");
 chk("the offer is takeable", WAL.offer.takeable === true);
-chk("claimScale was read, not assumed", WAL.s.claimScale === 1000000n);
+chk("claimScale was read, not assumed, and is a power of ten",
+  WAL.s.claimScale > 0n && /^10*$/.test(WAL.s.claimScale.toString()));
+chk("the desk opens on a size that can actually be bought",
+  WAL.quotedFor <= WAL.offer.escrowed);
 
 // ---------------------------------------------------------------------------------------
 // The take path, driven for real against the live chain with a wallet that records instead
@@ -170,8 +180,14 @@ chk("the account is shown", /on X Layer$/.test(el("wWho").textContent));
 
 // A leg count is a quantity somebody typed, not a numeric literal. `BigInt()` accepted "0x2"
 // as two and threw its own internal text onto the page for "1.5".
+//
+// "1.5" has moved OUT of this list. It was rejected because `BigInt("1.5")` throws, and the
+// cure at the time -- whole digits only -- refused a quantity the contract has always taken:
+// `take` is denominated in collateral units, so one and a half legs is 1,500,000 of them on
+// series #3. Rejecting it was a parser limitation dressed up as a rule. It is a good case now,
+// checked below. "1e3" stays hostile: exponent notation is how a typo becomes a thousand.
 const press = () => el("wTake")._ls.click();
-for (const bad of ["1.5", "1e3", "abc", "0x2", "0b11", "-1", "", "0", "."]) {
+for (const bad of ["1e3", "abc", "0x2", "0b11", "-1", "", "0", "."]) {
   el("takeAmt").value = bad;
   sent.length = 0;
   await press();
@@ -181,10 +197,24 @@ for (const bad of ["1.5", "1e3", "abc", "0x2", "0b11", "-1", "", "0", "."]) {
 }
 
 // The calldata for a real take, checked field by field.
-el("takeAmt").value = "3";
+//
+// The size is chosen against what is actually resting rather than hardcoded to 3. Three legs
+// is more than series #4 holds in total, so a fixed 3 tested the "offer only has N legs left"
+// refusal while claiming to test the take path.
+const legsToUnits = g("legsToUnits");
+const SIZE = WAL.offer.escrowed >= 3n * WAL.s.claimScale
+  ? "1.5"                                   // fractional, and well inside a deep offer
+  : g("legsOf")(WAL.offer.escrowed, WAL.s.claimScale);
+const WANT = legsToUnits(SIZE, WAL.s.claimScale);
+el("takeAmt").value = SIZE;
+// Setting .value does not fire `input`, so the desk has not re-quoted and Take is still
+// disabled from the last hostile string -- and a click on a disabled button is a silent
+// no-op, which reads here as "the take path is broken". A real typist fires the handler;
+// this is that handler.
+await g("deskRead")();
 sent.length = 0;
 await press();
-chk("three legs builds exactly one transaction", sent.length === 1);
+chk(`a size of ${SIZE} legs builds exactly one transaction`, sent.length === 1);
 if (sent.length === 1) {
   const d = sent[0].data.replace(/^0x/, "");
   chk("it goes to the series, not the lens",
@@ -192,9 +222,9 @@ if (sent.length === 1) {
   chk("the selector is take()", "0x" + d.slice(0, 8) === SEL.take);
   chk("the maker is the one resting the offer",
     "0x" + d.slice(32, 72) === g("MAKER").toLowerCase());
-  chk("the amount is 3 x claimScale",
-    BigInt("0x" + d.slice(72, 136)) === 3n * WAL.s.claimScale);
-  chk("maxCost is the quote for 3, not a blank cheque",
+  chk("the amount is the typed size against claimScale, fraction and all",
+    BigInt("0x" + d.slice(72, 136)) === WANT);
+  chk("maxCost is the quote for that size, not a blank cheque",
     BigInt("0x" + d.slice(136, 200)) === WAL.offer.cost &&
     BigInt("0x" + d.slice(136, 200)) !== (1n << 256n) - 1n);
   chk("the calldata is exactly 4 + 32*3 bytes", d.length / 2 === 100);

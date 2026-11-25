@@ -11,7 +11,9 @@ Read with [ARCHITECTURE.md](./ARCHITECTURE.md) (the specification and the reason
 - **Dates:** built 2026-11-19 → 2026-11-23; mainnet sessions on **20 Nov** (18 transactions) and
   **23 Nov** (4). Both dates are the chain's, read back from the blocks in section 2
 - **Site:** <https://stamp-xlayer.vercel.app>
-- **Total real spend:** **0.024509 OKB** (≈ $1.91) and **0.13 BEM**, from a 0.1 OKB float
+- **Total real spend:** **0.029942 OKB** (≈ $2.43) and **0.14 BEM**, from a 0.1 OKB float.
+  A further **0.025 OKB** left the float to buy the wNVDAx that series #4 escrows — an asset
+  the vault holds, not a cost, so it is on its own line rather than folded into the total
 
 ---
 
@@ -145,7 +147,7 @@ privileged withdrawal and this protocol has none.
 | **Fork tests** | the real factory, real feed, real interpreter, real processors | 20 files, 176 tests, all against X Layer state |
 | **Stateful invariants** | 10 properties survive arbitrary call sequences | 256 × 64 by default; re-run for the audit at **2,000 runs × 256 depth — ~358,000 calls, zero reverts, zero discards** |
 | **`./verify.sh`** | every claim in the specification, re-checked against the live chain | **84 checks**, 87 with `--full` |
-| **The site's own script** | that the page *works*, not merely that it parses | `tools/site_check.mjs` drives `site/index.html`'s JavaScript against live X Layer in Node — **53 checks**, including hostile input and the whole take path against a recording wallet |
+| **The site's own script** | that the page *works*, not merely that it parses | `tools/site_check.mjs` drives `site/index.html`'s JavaScript against live X Layer in Node — **52 checks**, including hostile input and the whole take path against a recording wallet |
 | **Mainnet** | that it works where it cannot be mocked | 2 full lifecycles, 6 circuits, 3 series, 2 wallets |
 
 ### The things only mainnet could establish
@@ -223,14 +225,18 @@ without the fix.
 | Processor | 0.10 BEM |
 | Gas, everything in this session | 0.000197 OKB |
 | Series #3: create, mint, approve, open the standing offer | 0.000164 OKB |
-| **Total** | **0.024509 OKB ≈ $1.91**, and 0.13 BEM |
+| **Total** | **0.029942 OKB ≈ $2.43**, and 0.14 BEM |
 | Remaining | 0.072498 OKB, 0.0075 BEM, plus 0.002992 still in the taker wallet |
 
 The taker wallet spent **0.0000079 OKB** of a 0.003 float across both lifecycles, and 0.002992
 of it is still there. Reconciled against the wallets, to the wei:
 
 ```
-0.1  -  0.072498438557810222  -  0.002992160678336766  =  0.024509400763853012
+0.1  -  0.042064942491135418  -  0.002992160678336766  =  0.054942896830527816
+         maker, now               taker, now                left the float
+
+0.054942896830527816  -  0.025000000000000000  =  0.029942896830527816
+   left the float            bought collateral          protocol spend
          maker, now               taker, now                total spent
 ```
 

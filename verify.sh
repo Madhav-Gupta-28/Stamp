@@ -401,7 +401,7 @@ assert "the netlist on chain is byte-identical to the committed fixture" \
 # is the app and not a stale static deploy, and that it cannot be framed.
 #
 # site/index.html is still in this repository and still driven against live X Layer by
-# tools/site_check.mjs below. It is the legacy single-file page, kept because its 53 checks are
+# tools/site_check.mjs below. It is the legacy single-file page, kept because its 52 checks are
 # a real test of the money path and because section 16.36 is about it.
 if command -v curl >/dev/null 2>&1; then
   hdrs=$(curl -s -D - -o /tmp/stamp-site.$$ --max-time 20 https://stamp-xlayer.vercel.app 2>/dev/null || true)
@@ -500,6 +500,54 @@ if [ "$MODE" = "--full" ]; then
 else
   note ""
   note "run with --full to add the every-processor census and the TAP-02 conformance suite"
+fi
+
+
+# =============================================================================== series #4
+#
+# The real tokenised equity, and the oracle it declares. These exist because series #4 is
+# the only instrument here whose price source is one WE operate, and a claim like that is
+# worth more as a check somebody else can run than as a paragraph we wrote.
+
+SERIES4=0xEC10A1C759B7Ba6d292E2fa6DaBe08040f8c04ad  # the $156.00 NVIDIA collar
+ATTESTOR=0xeC6799ADF9779Ca3709c372bba507aFaeDAeC4E8
+WNVDAX=0xa8ddb5Cd96b5222AFe198316E9A57CAA642850D5
+
+note ""
+note "series #4 -- real wrapped NVIDIA, and the oracle it names"
+
+assert "the attestor calls itself a first-party attestation, not a decentralised oracle" \
+  '"NVDA / USD (Stamp first-party attestation, NOT a decentralised oracle)"' \
+  "$(call $ATTESTOR 'description()(string)')"
+
+assert "the attestor's publisher is the maker" \
+  "0x3Db269371064CE030856778340E2053a2d77e5fa" \
+  "$(call $ATTESTOR 'publisher()(address)')"
+
+# A contract with no owner cannot answer owner(). A revert here is the pass.
+if call $ATTESTOR 'owner()(address)' >/dev/null 2>&1; then
+  bad "the attestor has an owner() -- it is supposed to have none"
+else
+  ok "the attestor has no owner(), so the publisher cannot be handed to anyone"
+fi
+
+assert "the attestor reports 8 decimals, the scale Stamp already reads" \
+  "8" "$(call $ATTESTOR 'decimals()(uint8)')"
+
+assert "circuit #6 clamps 20,000 cents to the 15,600 strike on X Layer's own interpreter" \
+  "0xf03c00" "$(call $STAMP_CPU 'eval(uint256,bytes)(bytes)' 6 0x204e00)"
+
+assert "circuit #6 passes a price below the strike straight through" \
+  "0x623c00" "$(call $STAMP_CPU 'eval(uint256,bytes)(bytes)' 6 0x623c00)"
+
+assert "series #4's collateral is wNVDAx, a real tokenised equity and not a stand-in" \
+  '"wNVDAx"' "$(call $WNVDAX 'symbol()(string)')"
+
+held4=$(call $WNVDAX 'balanceOf(address)(uint256)' $SERIES4 | awk '{print $1}')
+if [ "${held4:-0}" -gt 0 ] 2>/dev/null; then
+  ok "series #4 escrows real wNVDAx ($held4 units)"
+else
+  bad "series #4 holds no wNVDAx"
 fi
 
 # =============================================================================== verdict

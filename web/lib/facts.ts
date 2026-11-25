@@ -50,7 +50,7 @@ export const SPEND = {
   lines: [
     ["Deploy the protocol and run series #1 end to end", "0.000444 OKB"],
     ["Buy 0.1375 BEM", "0.017200 OKB"],
-    ["Five tape-outs (circuits #1–#5, 0.0013 each)", "0.006500 OKB"],
+    ["Five tape-outs (circuits #1\u2013#5, 0.0013 each)", "0.006500 OKB"],
     ["Gas, everything else in that session", "0.000197 OKB"],
     ["Series #3: create, mint, approve, open the standing offer", "0.000164 OKB"],
     ["Buy 0.0403 BEM more, for circuit #6", "0.004000 OKB"],

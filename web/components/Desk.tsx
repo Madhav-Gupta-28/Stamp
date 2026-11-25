@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAccount, useConnect, usePublicClient, useSwitchChain, useWalletClient } from "wagmi";
 import type { PublicClient } from "viem";
 import { erc20Abi, seriesAbi } from "@/lib/abi";
@@ -8,6 +8,24 @@ import { MAKER, scanTx, xLayer } from "@/lib/chain";
 import { MAX_UINT256, fromUnits, num, short, toUnits } from "@/lib/format";
 import { readOffer, readWallet, type Offer, type Series } from "@/lib/reads";
 import { Addr } from "./bits";
+
+/**
+ * The exact decimal string for `v` units: no grouping, no rounding, so
+ * `toUnits(exactUnits(v, d), d) === v`.
+ *
+ * `fromUnits` is for DISPLAY -- it groups the whole part with commas and takes a
+ * `maxFrac` that rounds. Neither is survivable here, because the quantity field is
+ * read back through `toUnits` to compute the cost: a value that does not round-trip
+ * quotes a different number than the one on screen, and a comma makes `toUnits`
+ * return null, which reads to the page as "nothing typed".
+ */
+function exactUnits(v: bigint, decimals: number): string {
+  if (decimals === 0) return v.toString();
+  const d = v.toString().padStart(decimals + 1, "0");
+  const whole = d.slice(0, d.length - decimals);
+  const frac = d.slice(d.length - decimals).replace(/0+$/, "");
+  return frac ? `${whole}.${frac}` : whole;
+}
 
 /**
  * Take the live offer.
@@ -71,6 +89,22 @@ export default function Desk({ series }: { series: Series[] }) {
   );
   const [busy, setBusy] = useState<string | null>(null);
 
+  /*
+    Which series we have already chosen an opening quantity for.
+
+    The quantity defaulted to a hardcoded "1". That is a fine opening bid on series
+    #3, which rests 995 whole legs, and an impossible one on series #4 -- a real
+    tokenised equity bought with two dollars, whose entire depth is 0.013175 of a
+    leg. The desk shows the NEWEST open series, so the moment series #4 existed the
+    primary Take button on this site quoted a cost of 0 and refused to arm, which is
+    the one path here that has to work on a stranger's first click.
+
+    So the opening quantity is the whole offer when the offer is smaller than one
+    leg. Clamping rather than defaulting would be worse: it would silently overwrite
+    a number somebody deliberately typed.
+  */
+  const pickedFor = useRef<string | null>(null);
+
   // Legs are divisible. A leg is `claimScale` units of collateral, and on an 18-decimal
   // collateral a two-dollar position is a hundredth of one -- so the quantity a taker types
   // is parsed at the collateral's precision rather than as a whole number.
@@ -87,6 +121,10 @@ export default function Desk({ series }: { series: Series[] }) {
     const want = amount ?? scale;
     const o = await readOffer(client as PublicClient, s.addr, MAKER, want);
     setOffer(o);
+    if (o && s.addr !== pickedFor.current) {
+      pickedFor.current = s.addr;
+      if (o.escrowed > 0n && want > o.escrowed) setLegsRaw(exactUnits(o.escrowed, dec));
+    }
     if (address && o && s.terms) {
       setBal(
         await readWallet(
@@ -283,6 +321,15 @@ export default function Desk({ series }: { series: Series[] }) {
             value={legsRaw}
             onChange={(e) => setLegsRaw(e.target.value)}
           />
+          {offer && offer.escrowed > 0n && (
+            <button
+              type="button"
+              className="linkish"
+              onClick={() => setLegsRaw(exactUnits(offer.escrowed, dec))}
+            >
+              all {fromUnits(offer.escrowed, dec, 6)} of it
+            </button>
+          )}
         </div>
         <div className="field" style={{ flex: "0 1 180px" }}>
           <label>Cost</label>

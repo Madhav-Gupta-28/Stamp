@@ -816,3 +816,20 @@ table.libtable tr.hero td { background: var(--accent-soft); font-weight: 600; }
                font-variant-numeric: tabular-nums; }
 .scale-big b.bad { color: var(--crit); }
 .scale-arrow { font: 400 22px var(--mono); color: var(--upside-ink); }
+
+/* A control that reads as a link: the "take the whole offer" shortcut beside the
+   quantity field. It is a button because it acts, not navigates — a link here
+   would be a lie to a screen reader and to a middle click. */
+.linkish {
+  background: none;
+  border: 0;
+  padding: 2px 0 0;
+  margin: 0;
+  font: inherit;
+  font-size: 11px;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.linkish:hover { color: var(--ink); }
