@@ -2,24 +2,57 @@
 
 # Stamp
 
-**An open instrument set: anyone can publish a payoff as a chip, and a vault will settle
-against it without reviewing it.**
+**Split a tokenised stock into a floor and the upside. Keep the half you want, sell the
+other. No borrowing, so nothing can be liquidated.**
 
-A Stamp instrument's payoff function is a **taped-out logic circuit** on X Layer — a netlist
-NFT — not a contract. A netlist has no opcode that could read the clock, see the caller or
-touch storage, and the interpreter that runs it has had its ownership **renounced**. So
-"neither side can change the terms" stops being a promise backed by a team and becomes a
-property of the chain.
+### The problem
+
+A share is sold to you as one thing, so you hold all of the upside and all of the downside
+bundled together. On X Layer there are three ways to change that, and every one takes
+something away:
+
+| What you can do with a share | What you keep | What it costs you |
+| --- | --- | --- |
+| **Hold it** | all of the upside | all of the downside, with no protection at any price |
+| **Sell it** | cash, today | the position — you are out, and you cannot be half out |
+| **Borrow against it** | the shares, plus cash | a debt that can be **liquidated** — and on X Layer, no lender takes it at all |
+| **Split it** *(Stamp)* | whichever half you want, and cash for the other | **nothing that can be taken from you** |
+
+Lending is not a straw man: NVDAx is live collateral on Kamino, NestUSD (65% LTV), Kraken's
+vaults and Bybit. Every one of them can be liquidated, and **not one is on X Layer**.
+
+So the shares sit there. Measured on chain, and measured again live on the
+[landing page](https://stamp-xlayer.vercel.app/):
+
+> **$71.8M** of tokenised NVIDIA exists on X Layer. **$4,076** of it is in a market —
+> 26.37 shares across every Uniswap v4 pool combined. **0.006%.**
+
+Floor + Upside = the deposit at **every** price, so the vault is solvent by construction.
+There is no option writer, no counterparty and no debt — which is why there is nothing a
+price move can liquidate.
+
+### And nobody has to review the payoff
+
+A structured product's payoff is normally Solidity you have to audit. A Stamp instrument's
+payoff is a **taped-out logic circuit** on X Layer — a netlist NFT — proved on **all
+16,777,216 inputs** before a transistor is spent. A netlist has no opcode that could read the
+clock, see the caller or touch storage, and the interpreter that runs it has had its ownership
+**renounced**. So "neither side can change the terms" stops being a promise backed by a team
+and becomes a property of the chain.
 
 That is what lets the vault accept an instrument written by a **stranger** — with no whitelist,
 no review, no bond and no curator. Series #1 proves it: it settles against
 [Cerebr's circuit 16](https://www.okx.com/web3/explorer/xlayer/address/0xB04EB79D1A5EECaabAAfF7B77d7c27578EE693FF),
 a circuit we did not write, cannot change and have never read.
 
-The **first instrument** written in it is a collar: sell the upside above a strike, keep the
-floor. Post it at a price you name, and anyone can take the other side. There is no pool, no
-market maker and no liquidity assumption — two people who disagree about a price, and a chip
-that settles between them.
+### And the author gets paid
+
+A strike is not a setting, it is a chip you own. Taping one out costs **0.0013 OKB** (about
+eleven cents at the time of writing, and computed from Chainlink on the site rather than
+written down), and everyone who ever mints an instrument against it pays the holder up to
+**0.50%** — forever. **Stamp itself takes nothing:** no protocol fee, no owner, no treasury.
+It earns the same way anyone else would, by authoring circuits other people choose to use.
+The fee has already fired twice on mainnet, including against real tokenised NVIDIA.
 
 ---
 

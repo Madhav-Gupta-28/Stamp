@@ -873,3 +873,17 @@ table.libtable tr.hero td { background: var(--accent-soft); font-weight: 600; }
   .opts-keep::before { content: "keeps: "; color: var(--muted); }
   .opts-cost::before { content: "costs: "; color: var(--muted); font-weight: 400; }
 }
+
+/* ── the live exhaustive proof ──────────────────────────────────────────────
+   A counter, a bar and one line. The bar fills in about a second, which is
+   the whole effect: sixteen million inputs is an abstraction until a reader
+   watches it go by. */
+.prove { border: 1px solid var(--rule); border-radius: 10px; padding: 20px 22px; background: var(--card); }
+.prove-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+.prove-n { font-size: clamp(22px, 3.6vw, 32px); letter-spacing: -0.02em; margin-top: 3px; }
+.prove-of { font-size: 13px; color: var(--muted); letter-spacing: 0; }
+.prove-bar { position: relative; height: 8px; margin-top: 16px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 9%, transparent); overflow: hidden; }
+.prove-bar i { position: absolute; inset: 0 auto 0 0; display: block; border-radius: 999px; background: var(--good, #15803d); transition: width .12s linear; }
+.prove-bar i.bad { background: var(--warn, #9a3412); }
+.prove-foot { margin: 12px 0 0; font-size: 13px; color: var(--muted); min-height: 2.6em; }
+@media (max-width: 560px) { .prove { padding: 16px; } .prove-top { gap: 12px; } }

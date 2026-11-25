@@ -5,6 +5,7 @@ import { HeroSplit } from "@/components/HeroSplit";
 import Idle from "@/components/Idle";
 import TapeCost from "@/components/TapeCost";
 import Options from "@/components/Options";
+import Prove from "@/components/Prove";
 import { Machine } from "@/components/mech/Machine";
 import { Magnetic, Rise, SmoothScroll, WordReveal } from "@/components/Motion";
 import { scanAddr } from "@/lib/chain";
@@ -111,7 +112,14 @@ export default function Home() {
           <Rise delay={60} style={{ marginTop: 22 }}>
             <Machine />
           </Rise>
-          <Rise className="row" delay={120} style={{ marginTop: 22 }}>
+          {/* The claim and its evidence in the same breath. Saying "proved on all
+              16,777,216 inputs" and then making a reader take it on faith is the
+              shape of exactly the trust this section says it removes. */}
+          <Rise delay={120} style={{ marginTop: 26 }}>
+            <Prove />
+          </Rise>
+
+          <Rise className="row" delay={180} style={{ marginTop: 22 }}>
             <Link className="btn ghost sm" href="/how">
               The other two pictures
             </Link>
