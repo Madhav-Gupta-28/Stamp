@@ -5,6 +5,7 @@ import { HeroSplit } from "@/components/HeroSplit";
 import Idle from "@/components/Idle";
 import TapeCost from "@/components/TapeCost";
 import Options from "@/components/Options";
+import Promises from "@/components/Promises";
 import Prove from "@/components/Prove";
 import { Machine } from "@/components/mech/Machine";
 import { Magnetic, Rise, SmoothScroll, WordReveal } from "@/components/Motion";
@@ -310,6 +311,23 @@ export default function Home() {
             <Link className="btn ghost sm" href="/how#strike">
               Tape out your own strike
             </Link>
+          </Rise>
+        </div>
+      </section>
+
+      {/* ── what holds without us ─────────────────────────────────────────── */}
+      <section className="band">
+        <div className="wrap">
+          <div className="shead">
+            <h2>What you can check without trusting us.</h2>
+            <span className="eyebrow">properties of code, not policies</span>
+          </div>
+          <Rise delay={60} style={{ marginTop: 22 }}>
+            <Promises />
+          </Rise>
+          <Rise as="p" className="note" delay={200} style={{ marginTop: 16, maxWidth: "62ch" }}>
+            Every one of these is a check in <span className="mono">./verify.sh</span> or on{" "}
+            <Link href="/verify">/verify</Link>, so the promise and its test ship together.
           </Rise>
         </div>
       </section>

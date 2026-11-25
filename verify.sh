@@ -503,6 +503,25 @@ else
 fi
 
 
+
+note ""
+note "keeping the floor -- the half the page used to refuse to do"
+
+s3_senior=$(call $SERIES3 'senior()(address)' | awk '{print $1}')
+maker_floor=$(call "$s3_senior" 'balanceOf(address)(uint256)' $MAKER | awk '{print $1}')
+
+if [ "${maker_floor:-0}" -gt 0 ] 2>/dev/null; then
+  ok "the maker holds $((maker_floor / 1000000)) floor claims on series 3, from open()"
+else
+  bad "the maker holds no floor claims, so open() has never been exercised"
+fi
+
+# open() mints the two legs in equal amounts, keeps the senior and escrows the junior. So
+# while the maker has neither claimed nor cancelled, those two numbers are the same number
+# -- which is the whole "keep the floor, sell the upside" shape, stated as an equality.
+assert "and exactly that many upside legs are escrowed against them" \
+  "$maker_floor" "$s3_escrowed"
+
 # =============================================================================== series #4
 #
 # The real tokenised equity, and the oracle it declares. These exist because series #4 is

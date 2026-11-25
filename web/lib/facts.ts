@@ -89,6 +89,13 @@ export const ORACLE_ROUTES = [
 
 export const SILICON = [
   {
+    what: "Keep the floor: open() on series #3, 10 sCOLL in",
+    detail:
+      "the exact call /app builds. 9.95 of each leg minted, 0.05 to the circuit author, " +
+      "the offer going 995 -> 1,004.95 legs and the floor staying with the maker",
+    tx: "0x69ce86091e92648c0ff2e280c36e60b0eae01e42d165b82ce3b14f4494da4e9c",
+  },
+  {
     what: "Buy 0.1375 BEM for 0.0172 OKB",
     detail: "Uniswap v3 BEM/WOKB, 1% fee tier",
     tx: "0xa94357520fd9650209d25f7b2458e5c2451c2deb52ceaed817adaac1adba0c47",

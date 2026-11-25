@@ -85,6 +85,45 @@ instrument set is to author the instruments in it.
 
 ## 4. The market, sized honestly
 
+### The market this sits in
+
+Tokenised equities are the fastest-growing category of real-world asset on chain, and the
+most actively traded one by a wide margin.
+
+| | | |
+| --- | --- | --- |
+| Tokenised equities, market value | **~$4.8B** | November 2026 |
+| Growth over the preceding year | **~2,800%** | from ~$963M in January 2026 |
+| Share of the RWA market by value | **8%** | of ~$34.5B total |
+| Share of RWA **on-chain trading activity** | **93%** | 8% of the value, almost all of the trading |
+| xStocks specifically | **$874M** | September 2026 |
+| Share of the global equity market | **~0.003%** | of roughly $150T |
+
+Figures vary between sources by methodology — market cap against AUM, whether ETFs and
+pre-IPO tokens are counted — so the range reported across trackers in November 2026 is
+roughly **$4.6B–$4.9B**. The direction is not in dispute and the ordering is the point: this
+is a small, fast-growing market whose holders trade more than any other RWA cohort.
+
+### The demand is already proven, by the thing we are not
+
+A tokenised share can be held or sold, and holders evidently want a third option, because
+lending markets have been built to give them one:
+
+| Venue | What it offers against NVDAx | The catch |
+| --- | --- | --- |
+| **Kamino** (Solana) | borrow against xStocks, Chainlink-priced | liquidation |
+| **NestUSD** | mint nUSD at **65% LTV**, 3% APR | liquidation |
+| **Kraken** vaults | ~1.8% net APY on NVDAx | liquidation, 3-day withdrawal |
+| **Bybit** | margin, crypto loans, institutional loans | liquidation, and centralised |
+
+Every one of them takes the same shape — **keep the exposure, add a debt** — and every one
+can be liquidated. **None of them is on X Layer.**
+
+Splitting is the same demand with the debt removed. Floor + Upside = the deposit at every
+price, so the vault is solvent by construction: there is no borrow, no margin, no counterparty
+and nothing a price move can seize. That is not a better rate than Kamino's, it is a different
+risk shape, and it is the one a holder who cannot stomach a liquidation actually wants.
+
 ### What is reachable today
 
 | Segment | Size | Reachable how |
@@ -110,10 +149,18 @@ yet**, and we measured that ourselves rather than discovering it later:
 - Uniswap v4's singleton holds **0.311 NVDAx** across every pool ([§3.10](./ARCHITECTURE.md#310-the-underlying-tokenised-equity-on-x-layer)).
 - WBTC has roughly **$126** of liquidity on the chain ([§3.18](./ARCHITECTURE.md#318-what-x-layer-will-actually-sell-you-measured-on-20-november)).
 
-So both live series use an openly mintable stand-in, labelled as such everywhere it appears. The
-protocol is correct and the market is early. That is the honest order of those two facts, and it
-is the right order for infrastructure: **the instrument set has to exist before there is anything
-to trade in it.**
+Series #1–#3 therefore use an openly mintable stand-in, labelled as such everywhere it appears.
+**Series #4 does not**: it escrows real `wNVDAx`, bought from the only pool on the chain that
+holds any, which is how we know how thin that pool is.
+
+And the thinness is the opportunity rather than a caveat. Measured live on the landing page:
+
+> **$71.8M** of tokenised NVIDIA exists on X Layer. **$4,076** of it is in a market — 26.37
+> shares across every Uniswap v4 pool combined. **0.006%.**
+
+Seventy-one million dollars of equity exposure is sitting on this chain with nothing to do.
+The protocol is correct and the market is early, and that is the right order for
+infrastructure: **the instrument set has to exist before there is anything to trade in it.**
 
 ## 5. Unit economics
 

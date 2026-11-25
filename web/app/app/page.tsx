@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import Simulator from "@/components/Simulator";
 import Desk from "@/components/Desk";
+import Floor from "@/components/Floor";
 import { Rise, SmoothScroll, useReducedMotion } from "@/components/Motion";
 import { num } from "@/lib/format";
 import { useBlockNumber, useSeries } from "@/lib/useStamp";
@@ -18,12 +19,12 @@ import { useBlockNumber, useSeries } from "@/lib/useStamp";
  * which is the question somebody arriving actually has, and the answer changes
  * what every figure below it is FOR rather than which figures are shown.
  *
- * Only one of the two halves can be acted on today, and the page says so
- * instead of pretending otherwise. The offer resting on mainnet sells upside
- * legs, because the maker kept the floor; minting the other side means creating
- * an instrument, which the contracts allow and this page does not yet do.
- * Hiding that behind a disabled button would be the kind of flattering
- * interface the rest of the project argues against.
+ * Both halves act now. For most of the build the floor side said "this page
+ * does not do it yet", which was honest and was also half the product missing.
+ * It turned out to be one call: `open(amount, askPerLeg, quote)` mints both
+ * legs, hands the senior to the caller and escrows the junior at the caller's
+ * own price -- so keeping the floor and selling the upside is not a sequence
+ * this page has to choreograph, it is a function the contract already had.
  */
 export default function AppPage() {
   const { data: series, error } = useSeries();
@@ -119,19 +120,16 @@ export default function AppPage() {
               ) : (
                 <>
                   <div className="shead">
-                    <h2>The floor is the side the maker kept.</h2>
-                    <span className="eyebrow">honestly, not yet</span>
+                    <h2>Keep it now.</h2>
+                    <span className="eyebrow">real money · mainnet</span>
+                  </div>
+                  <div style={{ marginTop: 20 }}>
+                    <Floor series={list} />
                   </div>
                   <p className="note" style={{ marginTop: 14, maxWidth: "58ch" }}>
-                    Holding it means <strong>creating</strong> an instrument rather than taking
-                    one. The contracts allow anybody to do that; this page does not do it yet, and
-                    a disabled button pretending otherwise would be worse than saying so.
+                    You become the maker: you hold the protected half, and the half you did not
+                    want is on the book at the price you set.
                   </p>
-                  <div className="row" style={{ marginTop: 18 }}>
-                    <button className="btn" type="button" onClick={() => setHalf("upside")}>
-                      Buy the upside instead
-                    </button>
-                  </div>
                 </>
               )}
             </motion.div>

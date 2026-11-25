@@ -887,3 +887,15 @@ table.libtable tr.hero td { background: var(--accent-soft); font-weight: 600; }
 .prove-bar i.bad { background: var(--warn, #9a3412); }
 .prove-foot { margin: 12px 0 0; font-size: 13px; color: var(--muted); min-height: 2.6em; }
 @media (max-width: 560px) { .prove { padding: 16px; } .prove-top { gap: 12px; } }
+
+/* ── the guarantees ─────────────────────────────────────────────────────────
+   Six cards, the last one amber because it is the exception rather than a
+   promise. Listing it beside the others is what makes the others credible. */
+.promises { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--rule); border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; }
+.promise { background: var(--card); padding: 18px 20px; }
+.promise h3 { margin: 0 0 7px; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+.promise p { margin: 0; font-size: 13.5px; line-height: 1.55; color: var(--muted); }
+.promise.warn { background: color-mix(in srgb, var(--warn, #9a3412) 6%, var(--card)); }
+.promise.warn h3 { color: var(--warn, #9a3412); }
+@media (max-width: 900px) { .promises { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 600px) { .promises { grid-template-columns: 1fr; } }

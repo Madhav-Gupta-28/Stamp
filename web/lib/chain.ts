@@ -168,6 +168,15 @@ export const NVDA_CIRCUIT_ID = 6;
  * balance of a token is that token's entire v4 depth -- one `balanceOf` answers "how much
  * of this is tradeable on the chain's main venue".
  */
+/**
+ * The stand-in quote asset the live offers are priced in.
+ *
+ * A maker picks the quote when they call `open`, so this is a DEFAULT and not a protocol
+ * constant -- the contract takes any ERC-20 except the collateral itself. It is the one
+ * the resting offers use, and its faucet is public, which is why the floor desk offers it.
+ */
+export const SQUOTE = "0x2a3074DB80DC6E6B68ff88Ef0E56833bCEA52121" as const;
+
 export const NVDAX = "0xc845b2894dBddd03858fd2D643B4eF725fE0849d" as const;
 export const POOL_MANAGER = "0x360E68faCcca8cA495c1B759Fd9EEe466db9FB32" as const;
 

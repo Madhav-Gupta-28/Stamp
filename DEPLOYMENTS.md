@@ -460,3 +460,20 @@ exactly 0.50% to `ownerOf(6)`.
 
 Series #4 declares an oracle we operate, because every third-party equity price on X Layer
 is closed — eight routes, measured, in `ORACLE_ROUTES` and on `/verify#oracle`.
+
+### Keeping the floor, exercised
+
+`open(amount, askPerLeg, quote)` mints both legs, hands the senior to the caller and escrows
+the junior at the caller's own price — so "keep the floor, sell the upside" is one call the
+contract always had, and was only ever missing from the page.
+
+| | |
+| --- | --- |
+| `open(10 sCOLL, 1 sQUOTE, sQUOTE)` on series #3 | [`0x69ce8609…`](https://www.okx.com/web3/explorer/xlayer/tx/0x69ce86091e92648c0ff2e280c36e60b0eae01e42d165b82ce3b14f4494da4e9c) |
+| gas | 109,355 |
+| minted | 9.95 of each leg — 10 sCOLL in, **0.05 to `ownerOf(2)`**, exactly 0.50% |
+| the offer | 995,000,000 → **1,004,950,000** units |
+| the floor | stayed with the maker: `senior.balanceOf(maker)` = 1,004,950,000 |
+
+The collateral is `sCOLL`, whose `mint` is public, so a reader can hold a real floor claim on
+a real vault for the price of gas.
