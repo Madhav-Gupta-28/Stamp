@@ -86,7 +86,7 @@ export default function Home() {
       <section className="band">
         <div className="wrap">
           <div className="shead">
-            <h2>It has settled twice, for real.</h2>
+            <h2>Two have settled, with real money.</h2>
             <span className="eyebrow">read from the chain, now</span>
           </div>
 
@@ -140,6 +140,65 @@ export default function Home() {
 
           <Rise as="p" className="note" delay={200} style={{ marginTop: 18 }}>
             Two wallets, start to finish. Conservation held to the unit on both.
+          </Rise>
+        </div>
+      </section>
+
+      {/* ── the real equity ───────────────────────────────────────────────── */}
+      <section className="band">
+        <div className="wrap">
+          <div className="shead">
+            <h2>And one of them is real NVIDIA.</h2>
+            <span className="eyebrow">series #4 · open now</span>
+          </div>
+          <Rise as="p" className="lede" delay={60} style={{ marginTop: 14, maxWidth: "58ch" }}>
+            Not a stand-in. <strong>wNVDAx</strong> — wrapped NVIDIA stock — split at{" "}
+            <span className="hl">$156.00</span> by a chip we taped out for eleven cents and
+            proved on all 16,777,216 inputs.
+          </Rise>
+
+          <div className="tiles" style={{ marginTop: 22 }}>
+            {[
+              ["the collateral", "wNVDAx", "real wrapped NVIDIA"],
+              ["the chip", "circuit #6", "min(x, 15600) · 112 gates"],
+              ["the strike", "$156.00", "you can pick your own"],
+              ["resting now", "0.0132 legs", "1 sQUOTE each, anyone can take"],
+            ].map(([k, v, sub], i) => (
+              <Rise
+                key={k}
+                delay={i * 70}
+                style={{
+                  background: "var(--card)",
+                  border: "1px solid var(--rule)",
+                  borderRadius: 8,
+                  padding: "14px 16px",
+                }}
+              >
+                <span className="k">{k}</span>
+                <div className="v" style={{ fontSize: 21, marginTop: 4 }}>
+                  {v}
+                </div>
+                <div className="note" style={{ fontSize: 12, marginTop: 3 }}>
+                  {sub}
+                </div>
+              </Rise>
+            ))}
+          </div>
+
+          <Rise as="p" className="note" delay={200} style={{ marginTop: 18, maxWidth: "66ch" }}>
+            <strong>And the uncomfortable part, stated here rather than found later.</strong> Its
+            price comes from an oracle <strong>we operate</strong>. Every third-party equity price
+            on X Layer is paywalled or absent — we tried eight routes and measured each one. That
+            is a weaker guarantee than series #1–#3, which settle against Chainlink and need no
+            trust in us at all, and it is written into this instrument&rsquo;s terms, so it is in
+            its address before anyone trades.{" "}
+            <Link href="/verify">See all eight.</Link>
+          </Rise>
+
+          <Rise className="row" delay={240} style={{ marginTop: 20 }}>
+            <Link className="btn ghost sm" href="/orders/0xEC10A1C759B7Ba6d292E2fa6DaBe08040f8c04ad">
+              Everything about series #4
+            </Link>
           </Rise>
         </div>
       </section>

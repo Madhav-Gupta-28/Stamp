@@ -291,7 +291,7 @@ exactly that and nothing else. There is no protocol-level feed address, no
 governance over price sources, and no admin who can repoint one.
 
 The reference observation source is **Chainlink Data Streams**, which on X Layer is
-live, free and permissionless ([§3.9](#39-chainlink-data-streams-on-x-layer-live-free-and-permissionless)).
+live and permissionless to **verify**, though a report costs $150/month to **fetch** ([§3.9](#39-chainlink-data-streams-on-x-layer-the-verifier-is-free-the-data-is-not)).
 That shape is unusually good for this design, because the price arrives as a
 **report the settler supplies and Chainlink's own verifier checks**:
 
@@ -916,7 +916,16 @@ The prefix hash from [§3.3](#33-all-430-processors-exhaustively) is recorded in
 document as a **fact**, not compiled into a contract as a **dependency**. That
 distinction is the whole lesson.
 
-### 3.9 Chainlink Data Streams on X Layer: live, free and permissionless
+### 3.9 Chainlink Data Streams on X Layer: the verifier is free, the data is not
+
+> **Corrected 2026-11-25.** This section used to be titled *"live, free and
+> permissionless"*, and that was wrong by half. Everything below about the **verifier**
+> still holds and was re-checked on the date above: it takes no fee, has no allowlist, and
+> rejects a forged report by routing. What we never checked was the other half — getting a
+> report at all. Chainlink's self-service portal prices a single stream at **$150 per
+> month with no free tier**, so "free" described the half we had measured and silently
+> generalised to the half we had not. The gate in `Instrument.sol` was always the honest
+> part; the heading was not.
 
 ```sh
 V=0xcE73c8ad08CBDEaCa6078BF0627C8fe0a9a536E7
@@ -3076,7 +3085,7 @@ end-to-end test behind it:
 | `test/unit/QuoteCheck.t.sol` | `StampLens` claimed to flag non-standard quote tokens and did not. Now it does, against raw returns `abi.encode` cannot produce. | 14 |
 | `test/unit/GateCounts.t.sol` | Gate counts set the cost table in this document and nothing asserted them. | 4 |
 | `test/fork/RefComposition.t.sol` | **The component library did not exist.** [§6.5](#65-the-component-library--built-measured-and-narrower-than-it-looked) argued it was "the real product" and the compiler had never emitted a REF. Now it does, and the measurement narrowed the claim. | 6 |
-| `test/fork/DataStreams.t.sol` | [§3.9](#39-chainlink-data-streams-on-x-layer-live-free-and-permissionless) asserted the verifier was live, free and permissionless in prose. Now each is a test, and what is still unproven is a test too. | 8 |
+| `test/fork/DataStreams.t.sol` | [§3.9](#39-chainlink-data-streams-on-x-layer-the-verifier-is-free-the-data-is-not) asserted the verifier was live, free and permissionless in prose. Now each is a test, and what is still unproven is a test too. | 8 |
 | `test/fork/BarrierPath.t.sol` | **The barrier was listed as needing a latch, and it does not.** Two series read the same four real Chainlink rounds and differ only in the barrier level; one survives and pays, the other is knocked out ([§6.6](#66-a-barrier-needs-no-latch-it-needs-a-declared-schedule)). | 9 |
 | `test/unit/Drift.t.sol` | Per-source instants silently broke `challenge`, which compared every reading to the global settlement instant. The max-drift rule is pinned here, including the sideways-walk attack it refuses. | 7 |
 | `test/fork/Adversarial.t.sol` | **The audit suite.** Three-way interleaved lifecycle with solvency re-asserted after *every* state change, cross-maker escrow isolation, self-take, donation, three reentrancy shapes through a hostile quote token, every timing boundary to the second, fallback races, and a pin that breaks after settlement. | 19 |

@@ -430,3 +430,33 @@ Measured on a fork in `test/fork/MainnetSequence.t.sol` and
 
 `mintPrice` is a `createCPU` parameter and is set to 0, so minting transistors costs only the
 0.01 BEM protocol fee rather than the per-gate price a post-migration CPU would charge.
+
+## 25 November 2026 — a real tokenised equity
+
+| What | Address / hash |
+| --- | --- |
+| `StampPriceAttestor` — NVDA/USD, author-operated and says so on chain | `0xeC6799ADF9779Ca3709c372bba507aFaeDAeC4E8` |
+| deploy | `0x079f8943fe48f52f6fc24d46df8fd068f33afc671d5bb3cc2a771df1be7a4f1b` |
+| first attested price — $154.59, round 1 | `0xa7b685936d3fbc4569e2e9a5e3f8e7e22cef5ec8e6650c922ec550615ed1c7a4` |
+| BEM top-up, Uniswap v3 BEM/WOKB 1% tier | `0x49590b6e1a1c3e4db6f0f8decd816569360d653a8725655d4ade1f75ca1d6420` |
+| circuit **#6** — `min(x, 15600)`, the $156.00 NVDA collar | `0x4f9ea3e214ee21db21ba728b6a53ef57b8a247552d7f3ebd10017cba1e8a5998` |
+| **series #4** — real wNVDAx collateral | `0xEC10A1C759B7Ba6d292E2fa6DaBe08040f8c04ad` |
+| series #4 create | `0xa56c35f9c9fe2c6b318dcb559fdae84cb85ccb21be2fe71ee45f07e2c062460d` |
+| series #4 mint + open | `0xac0b937cc6635d7c894f0da7edd73e1e79b463b9c3673ad9c9a97ed89039df2b` |
+| wNVDAx (the **wrapper** — raw NVDAx rebases via `multiplier()`) | `0xa8ddb5Cd96b5222AFe198316E9A57CAA642850D5` |
+| Chainlink OKB/USD, free to read, 8 decimals | `0x4Ff345b18a2bF894F8627F41501FBf30d5C5e7BE` |
+
+Circuit #6 was proved on all 16,777,216 inputs before it was taped out, and X Layer's own
+interpreter agrees on both sides of the strike:
+
+```sh
+cast call $CPU "eval(uint256,bytes)(bytes)" 6 0x623c00 ...   # 0x623c00  15,458 passes through
+cast call $CPU "eval(uint256,bytes)(bytes)" 6 0x204e00 ...   # 0xf03c00  20,000 clamps to 15,600
+```
+
+The author fee fired on a real equity: **13,241,584,659,653,276** deposited,
+**13,175,376,736,355,010** of claims minted, the difference of **66,207,923,298,266** being
+exactly 0.50% to `ownerOf(6)`.
+
+Series #4 declares an oracle we operate, because every third-party equity price on X Layer
+is closed — eight routes, measured, in `ORACLE_ROUTES` and on `/verify#oracle`.

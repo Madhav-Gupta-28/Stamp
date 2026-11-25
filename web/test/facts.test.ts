@@ -87,9 +87,29 @@ describe("the spend reconciliation still adds up", () => {
     expect(float - maker - taker).toBe(spent);
   });
 
-  it("and the headline figure matches the subtraction", () => {
-    expect(SPEND.total).toContain("0.024509");
-    expect(SPEND.reconciliation[0]).toContain("0.024509400763853012");
+  it("the second line nets out the collateral purchase", () => {
+    // Not everything that left the float was spent. 0.025 OKB bought the wNVDAx that
+    // series #4 escrows, which is an asset rather than a cost, so it is subtracted on
+    // its own line instead of being quietly folded into the headline.
+    const line = SPEND.reconciliation.find((l) => /=/.test(l) && !l.includes("0.1  -"))!;
+    const nums = line.match(/[\d.]+/g)!;
+    expect(nums).toHaveLength(3);
+    const toWei = (x: string) => {
+      const [w, f = ""] = x.split(".");
+      return BigInt(w + f.padEnd(18, "0").slice(0, 18));
+    };
+    const [left, collateral, protocol] = nums.map(toWei);
+    expect(left - collateral).toBe(protocol);
+  });
+
+  it("and the headline figure is a prefix of the protocol spend, never a rounding of it", () => {
+    // Derived, not pinned. A hardcoded literal here went stale the moment the project
+    // spent anything else, and a headline that rounds UP would overstate what was spent
+    // by a digit nobody could trace back to the subtraction.
+    const line = SPEND.reconciliation.find((l) => /=/.test(l) && !l.includes("0.1  -"))!;
+    const protocol = line.split("=")[1].trim();
+    const headline = SPEND.total.replace(" OKB", "");
+    expect(protocol.startsWith(headline)).toBe(true);
   });
 });
 

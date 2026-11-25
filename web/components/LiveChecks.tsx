@@ -66,7 +66,7 @@ export default function LiveChecks() {
       </div>
 
       {/* One line per check, with the reasoning and the command folded under
-          it. Thirteen checks that each took five lines made the page that
+          it. Checks that each took five lines made the page that
           carries them five screens long, which is its own kind of dishonesty:
           nobody scrolls that far, so the evidence may as well not be there.
           The state, the claim and the figure the chain returned are what a

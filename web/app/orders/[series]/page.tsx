@@ -8,7 +8,7 @@ import Multiplier from "@/components/Multiplier";
 import CurveChart from "@/components/Curve";
 import { Addr, Cast, Tx } from "@/components/bits";
 import { Rise, SmoothScroll } from "@/components/Motion";
-import { KNOWN_SERIES, LENS, MAKER, scanBlock, spec } from "@/lib/chain";
+import { KNOWN_SERIES, LENS, MAKER, NVDA_ATTESTOR, scanBlock, spec } from "@/lib/chain";
 import { fmtW, fromUnits, num, pct, phaseName } from "@/lib/format";
 import { LIFECYCLES, STANDING_OFFER } from "@/lib/facts";
 import { useCurve, useSeries } from "@/lib/useStamp";
@@ -159,6 +159,28 @@ export default function SeriesPage() {
           </Rise>
         </div>
       </section>
+
+      {/* ── whose oracle is this? ─────────────────────────────────────────── */}
+      {/* The contract says it in `description()`. Saying it only there would put the
+          disclosure where nobody reads and leave the page silent about the one thing a
+          buyer most needs to know. */}
+      {s.sources.some((x) => x.feed.toLowerCase() === NVDA_ATTESTOR.toLowerCase()) && (
+        <section className="band tight">
+          <div className="wrap">
+            <div className="err">
+              <strong>This instrument&rsquo;s price comes from an oracle we operate.</strong> Not
+              Chainlink, and not decentralised &mdash; the contract names itself that way on
+              chain. Every third-party equity price on X Layer is paywalled or absent; we tried
+              eight routes and measured each one.{" "}
+              <Link href="/verify#oracle">See all eight</Link>. It has no owner, no pause and an
+              immutable publisher, and the key can choose which prices exist but not which one
+              settles &mdash; anyone may replace a settlement with a reading closer to the
+              declared instant. Series #1&ndash;#3 need no trust in us; this one does, and it is
+              in its terms digest, hence in its address, before you trade.
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* ── what the circuit is actually handed ───────────────────────────── */}
       {s.sources.length > 0 && (

@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import LiveChecks from "@/components/LiveChecks";
+import { CHECKS } from "@/lib/checks";
 import { Cast } from "@/components/bits";
 import { Rise, SmoothScroll } from "@/components/Motion";
 import { REPO, spec } from "@/lib/chain";
-import { BUILT, CORRECTIONS, CORRECTION_COUNT, SPEND } from "@/lib/facts";
+import { BUILT, CORRECTIONS, CORRECTION_COUNT, ORACLE_ROUTES, SPEND } from "@/lib/facts";
 
 /**
  * Verify.
@@ -70,7 +71,10 @@ export default function Verify() {
       <section className="band tight">
         <div className="wrap">
           <div className="shead">
-            <h2>Thirteen of them are running in your browser right now.</h2>
+            {/* Derived, never written as a word. It said "Thirteen" after the count
+                had become seventeen, which is the same failure as a stale price in
+                prose -- a number a reader can disprove by counting. */}
+            <h2>{CHECKS.length} of them are running in your browser right now.</h2>
             <span className="eyebrow">live eth_calls · no backend</span>
           </div>
           <Rise as="p" className="note" style={{ marginTop: 12, maxWidth: "60ch" }}>
@@ -79,6 +83,60 @@ export default function Verify() {
           </Rise>
           <Rise delay={60} style={{ marginTop: 18 }}>
             <LiveChecks />
+          </Rise>
+        </div>
+      </section>
+
+      {/* ── why series #4 prices itself ───────────────────────────────────── */}
+      <section className="band tight" id="oracle">
+        <div className="wrap">
+          <div className="shead">
+            <h2>Series #4 declares an oracle we run, and here is why.</h2>
+            <span className="eyebrow">eight routes · all measured 2026-11-25</span>
+          </div>
+          <Rise as="p" className="note" style={{ marginTop: 12, maxWidth: "66ch" }}>
+            Series #1&ndash;#3 settle against Chainlink and need no trust in us. An equity
+            instrument cannot do that on this chain &mdash; and that is a measurement rather than
+            an excuse. Every route was tried, and every one is closed.
+          </Rise>
+          <Rise className="wide" delay={60} style={{ marginTop: 18 }}>
+            <table className="libtable">
+              <thead>
+                <tr>
+                  <th style={{ textAlign: "left" }}>Route</th>
+                  <th style={{ textAlign: "left" }}>What exists</th>
+                  <th style={{ textAlign: "left" }}>Why it is closed</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ORACLE_ROUTES.map(([route, exists, why]) => (
+                  <tr key={route}>
+                    <td style={{ textAlign: "left" }}>
+                      <strong>{route}</strong>
+                    </td>
+                    <td style={{ textAlign: "left" }} className="dim">
+                      {exists}
+                    </td>
+                    <td style={{ textAlign: "left" }} className="bad">
+                      {why}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Rise>
+          <Rise as="p" className="note" delay={100} style={{ marginTop: 16, maxWidth: "66ch" }}>
+            So <span className="mono">StampPriceAttestor</span> names itself for what it is, on
+            chain, where it cannot be edited out of a screenshot &mdash;{" "}
+            <strong>
+              &ldquo;NVDA / USD (Stamp first-party attestation, NOT a decentralised
+              oracle)&rdquo;
+            </strong>
+            . No owner, no pause, an immutable publisher, append-only rounds, and a move beyond
+            300 bps reverts. What the key <em>can</em> do is choose which prices exist. What it{" "}
+            <em>cannot</em> do is choose which one settles &mdash; anyone may replace a
+            settlement with a reading closer to the declared instant. That bound is the only one,
+            and a wrong price still settles if nobody posts a better-placed round.
           </Rise>
         </div>
       </section>

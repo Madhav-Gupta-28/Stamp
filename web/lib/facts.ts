@@ -25,14 +25,27 @@ export const MAINNET_SESSIONS = [
 ] as const;
 
 export const SPEND = {
-  total: "0.024509 OKB",
-  usd: "$1.91",
-  bem: "0.13 BEM",
+  /**
+   * Protocol spend. NOT the same as what left the float, and the difference is stated
+   * rather than netted away: 0.025 OKB was sent to a personal wallet on 25 November to
+   * buy the wNVDAx that series #4 holds as collateral. That is an asset sitting in a
+   * vault, not a cost, so it is excluded here and shown on its own line below.
+   */
+  // Truncated, not rounded, so the headline is literally findable in the subtraction
+  // below. 0.029943 would be the nearer figure and is not a prefix of 0.029942896...,
+  // and a headline a reader cannot trace to the arithmetic is the thing this block exists
+  // to prevent. test/facts.test.ts enforces it.
+  total: "0.029942 OKB",
+  usd: "$2.43",
+  bem: "0.14 BEM",
   float: "0.1 OKB",
   /** Reconciled against the two wallets' live balances, to the wei. */
   reconciliation: [
-    "0.1  -  0.072498438557810222  -  0.002992160678336766  =  0.024509400763853012",
-    "         maker, now               taker, now                total spent",
+    "0.1  -  0.042064942491135418  -  0.002992160678336766  =  0.054942896830527816",
+    "         maker, now               taker, now                left the float",
+    "",
+    "0.054942896830527816  -  0.025000000000000000  =  0.029942896830527816",
+    "   left the float            bought collateral          protocol spend",
   ],
   lines: [
     ["Deploy the protocol and run series #1 end to end", "0.000444 OKB"],
@@ -40,10 +53,37 @@ export const SPEND = {
     ["Five tape-outs (circuits #1–#5, 0.0013 each)", "0.006500 OKB"],
     ["Gas, everything else in that session", "0.000197 OKB"],
     ["Series #3: create, mint, approve, open the standing offer", "0.000164 OKB"],
+    ["Buy 0.0403 BEM more, for circuit #6", "0.004000 OKB"],
+    ["Deploy StampPriceAttestor and attest the first NVDA price", "0.000061 OKB"],
+    ["Tape out circuit #6 — the $156.00 NVDA collar", "0.001300 OKB"],
+    ["Series #4: create, approve, mint and open on real wNVDAx", "0.000077 OKB"],
     ["Processor (CPU #436)", "0.10 BEM"],
-    ["Transistor mints (112, 112, 385)", "0.03 BEM"],
+    ["Transistor mints (112, 112, 385, 112)", "0.04 BEM"],
   ] as const,
+  /** Not a cost. An asset the vault holds, and the reason the float moved further. */
+  collateralBought: "0.025 OKB -> 0.013242 wNVDAx, now escrowed in series #4",
 } as const;
+
+/* ---- the oracle problem, measured ------------------------------------------------------- */
+
+/**
+ * Why series #4 declares an oracle we operate.
+ *
+ * Every route to a third-party equity price on X Layer was tried on 2026-11-25 and every
+ * one is closed. This is the measurement that justifies `StampPriceAttestor` existing at
+ * all, and it is published because the alternative -- an author-run oracle with no
+ * explanation -- looks like laziness rather than the only remaining option.
+ */
+export const ORACLE_ROUTES = [
+  ["Chainlink Data Streams", "NVDA/USD exists", "$150/month, no free tier"],
+  ["Chainlink Data Feeds (push)", "live on X Layer", "crypto and FX only, no equities"],
+  ["Chainlink Functions", "a real DON", "no router on X Layer, and no LINK token"],
+  ["Pyth contracts", "has NVDA", "not deployed on X Layer at all"],
+  ["Pyth Hermes signed updates", "public metadata", "401 unauthorized on the signed endpoint"],
+  ["Wormhole core bridge", "would verify a Pyth VAA", "no core bridge on X Layer"],
+  ["RedStone gateway", "Equis used it in September", "403 Missing Authentication Token"],
+  ["Uniswap v4 TWAP on NVDAx", "a pool exists", "0.311 tokens across every pool"],
+] as const;
 
 /* ---- our own silicon -------------------------------------------------------------------- */
 
@@ -87,6 +127,36 @@ export const SILICON = [
     what: "Circuit #5 — min24, REF-composed",
     detail: "48 in / 24 out · 385 gates reported, 0 transistors burned",
     tx: "0xab54a5cbf0b62e6b08194314bec3aca07b30e9eb05ad2ab95c6ac344a419adff",
+  },
+  {
+    what: "Buy 0.0403 BEM more, for circuit #6",
+    detail: "Uniswap v3 BEM/WOKB 1% tier, the same route the first purchase used",
+    tx: "0x49590b6e1a1c3e4db6f0f8decd816569360d653a8725655d4ade1f75ca1d6420",
+  },
+  {
+    what: "StampPriceAttestor — the NVDA oracle, author-operated and says so",
+    detail: "0xeC6799ADF9779Ca3709c372bba507aFaeDAeC4E8",
+    tx: "0x079f8943fe48f52f6fc24d46df8fd068f33afc671d5bb3cc2a771df1be7a4f1b",
+  },
+  {
+    what: "First attested NVDA price — $154.59, Yahoo and Nasdaq at 102.6 bps apart",
+    detail: "round 1, with keccak256 of both raw responses recorded on chain",
+    tx: "0xa7b685936d3fbc4569e2e9a5e3f8e7e22cef5ec8e6650c922ec550615ed1c7a4",
+  },
+  {
+    what: "Circuit #6 — min(x, 15,600), the $156.00 NVDA collar",
+    detail: "112 gates, 784 bytes, 0 latches; eval(6, 0x204e00) returns 0xf03c00 on mainnet",
+    tx: "0x4f9ea3e214ee21db21ba728b6a53ef57b8a247552d7f3ebd10017cba1e8a5998",
+  },
+  {
+    what: "Series #4 — created on real wNVDAx at the address predict() named",
+    detail: "0xEC10A1C759B7Ba6d292E2fa6DaBe08040f8c04ad",
+    tx: "0xa56c35f9c9fe2c6b318dcb559fdae84cb85ccb21be2fe71ee45f07e2c062460d",
+  },
+  {
+    what: "Series #4 — minted both legs and opened the offer",
+    detail: "0.50% author fee taken on a real equity: 66,207,923,298,266 units to ownerOf(6)",
+    tx: "0xac0b937cc6635d7c894f0da7edd73e1e79b463b9c3673ad9c9a97ed89039df2b",
   },
 ] as const;
 

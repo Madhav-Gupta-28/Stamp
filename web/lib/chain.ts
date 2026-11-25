@@ -125,6 +125,16 @@ export const KNOWN_SERIES = [
       "each. It exists so that there is something to take today: series 1 and 2 are finished " +
       "lifecycles, which prove the mechanism and prove nothing to someone who arrives now.",
   },
+  {
+    n: 4,
+    addr: "0xEC10A1C759B7Ba6d292E2fa6DaBe08040f8c04ad",
+    title: "The $156.00 NVIDIA collar",
+    blurb:
+      "Real wrapped NVIDIA stock as collateral, not a stand-in. Circuit #6 on our own " +
+      "processor: min(x, 15,600) over 24 bits, proved on all 16,777,216 inputs before it was " +
+      "taped out. Its price source is an oracle WE operate and say so — every third-party " +
+      "equity price on X Layer is paywalled or absent, which is measured rather than asserted.",
+  },
 ] as const;
 
 /**

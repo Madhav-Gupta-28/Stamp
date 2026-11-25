@@ -1,6 +1,9 @@
 import type { PublicClient } from "viem";
 import { beaconAbi, erc20Abi, factoryAbi, feedAbi, lensAbi, seriesAbi, tapeOutAbi } from "./abi";
-import { CIRCUIT_BEACON, DEPLOYER, FACTORY, LENS, MAKER, STAMP_CPU } from "./chain";
+import {
+  CIRCUIT_BEACON, DEPLOYER, FACTORY, LENS, MAKER, NVDA_ATTESTOR, NVDA_CIRCUIT_ID,
+  STAMP_CPU, WNVDAX,
+} from "./chain";
 import { fromUnits, num } from "./format";
 
 /**
@@ -53,6 +56,12 @@ const RPC = "https://xlayerrpc.okx.com";
 
 const SERIES_1 = "0x752706fF54C93C2Bd699578b31D58c459138a903" as const;
 const SERIES_3 = "0xeB8A7e010E725026a0d5D51545e139213FAC8d70" as const;
+
+/** Just the two views the honesty checks need. */
+const attestorAbi = [
+  { inputs: [], name: "description", outputs: [{ type: "string" }], stateMutability: "view", type: "function" },
+  { inputs: [], name: "publisher", outputs: [{ type: "address" }], stateMutability: "view", type: "function" },
+] as const;
 
 export const CHECKS: Check[] = [
   {
@@ -310,6 +319,92 @@ export const CHECKS: Check[] = [
       };
     },
   },
+  {
+    id: "attestor-is-honest",
+    claim: "The NVDA oracle calls itself what it is, on chain.",
+    expect: 'description() containing "NOT a decentralised oracle"',
+    cast: `cast call ${NVDA_ATTESTOR} "description()(string)" --rpc-url ${RPC}`,
+    why:
+      "Series #4 settles against a price we publish, because every third-party equity price " +
+      "on X Layer is paywalled or absent. The disclosure is in the contract rather than only " +
+      "in our copy, so it cannot be edited out of a screenshot or forgotten in a video.",
+    run: async (client) => {
+      const d = (await client.readContract({
+        address: NVDA_ATTESTOR, abi: attestorAbi, functionName: "description",
+      })) as string;
+      return { got: d, pass: d.includes("NOT a decentralised oracle") };
+    },
+  },
+  {
+    id: "attestor-has-no-owner",
+    claim: "That oracle has no owner and its publisher cannot be moved.",
+    expect: "publisher() is the maker, and owner() does not exist",
+    cast: `cast call ${NVDA_ATTESTOR} "owner()(address)" --rpc-url ${RPC}   # reverts`,
+    why:
+      "The key can choose which prices exist. It cannot choose which one settles, because " +
+      "anyone may replace a settlement with a reading closer to the declared instant -- and " +
+      "it cannot be handed to anybody else, because there is no function that would do it.",
+    run: async (client) => {
+      const pub = (await client.readContract({
+        address: NVDA_ATTESTOR, abi: attestorAbi, functionName: "publisher",
+      })) as string;
+      let ownerExists = true;
+      try {
+        await client.readContract({
+          address: NVDA_ATTESTOR,
+          abi: [{ inputs: [], name: "owner", outputs: [{ type: "address" }], stateMutability: "view", type: "function" }],
+          functionName: "owner",
+        });
+      } catch {
+        ownerExists = false;
+      }
+      return {
+        got: `publisher ${pub.slice(0, 10)}…, owner() ${ownerExists ? "EXISTS" : "absent"}`,
+        pass: pub.toLowerCase() === MAKER.toLowerCase() && !ownerExists,
+      };
+    },
+  },
+  {
+    id: "nvda-circuit-computes",
+    claim: "Circuit #6 clamps a $200.00 price to the $156.00 strike, on X Layer's own interpreter.",
+    expect: "eval(6, 0x204e00) == 0xf03c00",
+    cast: `cast call ${STAMP_CPU} "eval(uint256,bytes)(bytes)" 6 0x204e00 --rpc-url ${RPC}`,
+    why:
+      "20,000 cents in, 15,600 cents out: the collar clamping at its strike. This is the " +
+      "interpreter TapeOut deployed, running a netlist proved on all 16,777,216 inputs before " +
+      "it was taped out. Not our arithmetic, and not a model of it.",
+    run: async (client) => {
+      const out = (await client.readContract({
+        address: STAMP_CPU, abi: tapeOutAbi, functionName: "eval",
+        args: [BigInt(NVDA_CIRCUIT_ID), "0x204e00"],
+      })) as string;
+      return { got: out, pass: out.toLowerCase() === "0xf03c00" };
+    },
+  },
+  {
+    id: "nvda-series-holds-real-stock",
+    claim: "Series #4 holds real wrapped NVIDIA stock, not a stand-in.",
+    expect: "its collateral is wNVDAx and the vault can pay what it owes",
+    cast: `cast call ${LENS} "health(address)" 0xEC10A1C759B7Ba6d292E2fa6DaBe08040f8c04ad --rpc-url ${RPC}`,
+    why:
+      "Every other live instrument uses an openly mintable stand-in, because WBTC has about " +
+      "$126 of liquidity on this chain. This one does not: the collateral is the wrapper of " +
+      "an actual tokenised equity, bought from the only pool that holds any.",
+    run: async (client) => {
+      const sym = (await client.readContract({
+        address: WNVDAX, abi: erc20Abi, functionName: "symbol",
+      })) as string;
+      const bal = (await client.readContract({
+        address: WNVDAX, abi: erc20Abi, functionName: "balanceOf",
+        args: ["0xEC10A1C759B7Ba6d292E2fa6DaBe08040f8c04ad"],
+      })) as bigint;
+      return {
+        got: `${fromUnits(bal, 18, 6)} ${sym} escrowed`,
+        pass: sym === "wNVDAx" && bal > 0n,
+      };
+    },
+  },
+
 ];
 
 /**
