@@ -44,7 +44,7 @@ const ROWS: ReadonlyArray<{
   {
     what: "Split it",
     keeps: "whichever half you want, and cash for the other",
-    costs: "nothing that can be taken from you — there is no debt to liquidate",
+    costs: "the half you sold, and nothing beyond it — there is no debt to liquidate",
   },
 ];
 

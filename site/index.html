@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Stamp</title>
+<title>Stamp — hold it, sell it, or split it</title>
 <!-- brand/favicon.svg, inlined: this page is one file and stays one file, and
      brand/ is not inside the deployed directory. -->
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'> <rect width='64' height='64' rx='10' fill='#1d3f7a'/> <g fill='none' stroke='#ffffff' stroke-width='3.5' stroke-linecap='square'> <rect x='15' y='15' width='34' height='34' rx='1.5'/> <path d='M15 23H8M15 41H8M49 23h7M49 41h7'/> <path d='M23 26h8c3 4 5.5 8 12 10' stroke-width='4'/> </g> </svg>">
-<meta name="description" content="Tokenised-asset instruments whose payoff is a taped-out logic circuit on X Layer. Read live from the chain, with no wallet.">
+<meta name="description" content="A tokenised share can only be held or sold. Stamp is the third option: split one into a floor and the upside, keep the half you want and sell the other. No borrowing, so nothing to liquidate. Read live from X Layer, with no wallet.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -168,9 +168,10 @@ button.act[disabled]{opacity:.45;cursor:not-allowed}
   <header class="title">
     <div>
       <h1>Stamp</h1>
-      <div class="sub">Instruments whose payoff is a <strong>taped-out logic circuit</strong>,
-      not a contract. Price one against the live chain with no wallet, or take the offer that is
-      resting on X&nbsp;Layer mainnet right now.</div>
+      <div class="sub">A tokenised share can only be <strong>held</strong> or <strong>sold</strong>.
+      Stamp is the third option: split one into a <strong>floor</strong> and the
+      <strong>upside</strong>, keep the half you want and sell the other. Price one against the
+      live chain with no wallet, or take the offer resting on X&nbsp;Layer mainnet right now.</div>
     </div>
     <div class="stamp">
       <div><span class="chip" id="status"><span class="dot"></span><span id="statusText">connecting</span></span></div>
@@ -180,10 +181,27 @@ button.act[disabled]{opacity:.45;cursor:not-allowed}
   </header>
 
   <p class="lede">A vault splits a deposit into a <strong>floor</strong> claim and an
-  <strong>upside</strong> claim. Which way the money goes is decided by a netlist NFT evaluated by
-  TapeOut's own interpreter — and the vault's arithmetic guarantees the split is all the circuit
-  can choose, however strange it is. <span class="note">So the payoff can be published, read and
-  checked by anyone, and nobody has to trust the author.</span></p>
+  <strong>upside</strong> claim, so a holder can keep the protection and sell the growth — or buy
+  the growth for a fraction of the asset — with nothing borrowed and nothing that can be
+  liquidated. Which way the money goes is decided by a netlist NFT evaluated by TapeOut's own
+  interpreter, and the vault's arithmetic guarantees the split is all the circuit can choose,
+  however strange it is. <span class="note">So the payoff can be published, read and checked by
+  anyone, and nobody has to trust the author.</span></p>
+
+  <p class="lede" style="margin-top:-6px">And it is not a new trade, only a new way to settle
+  one. Selling the upside is a <strong>covered call</strong> — income on an asset you were going
+  to sit on anyway. Buying it is a <strong>call</strong> — the rise, for a fraction of the price.
+  Both normally need a listed options market: a venue, a market maker to quote it, and margin
+  from whoever writes the option without owning the asset. This needs a deposit and somebody on
+  the other side.</p>
+
+  <p class="note" style="margin-top:-8px">A thin float is not an obstacle to splitting — it is
+  what removes the alternatives to it. The mechanism needs no depth at either end: the holder
+  already has the asset, and the other half goes at a price they name, to anyone who wants it.
+  <strong>One counterparty, not a market.</strong> And the instrument reachable today is not the
+  equity one — a collar on <strong>OKB</strong> needs no equity market and no oracle of ours,
+  because Chainlink's <span class="mono">OKB / USD</span> is live on this chain, free to read
+  and open to anyone.</p>
 
   <div id="error" hidden class="err"></div>
 
@@ -285,11 +303,23 @@ button.act[disabled]{opacity:.45;cursor:not-allowed}
     netlist on the processor and returns the weight. Same call, same answer, from a terminal.</p>
   </section>
 
+  <p class="note" style="margin-top:30px">A market is the next thing rather than a new idea. An
+  AMM for the two halves has to keep the price of the floor plus the price of the upside equal to
+  the deposit, and <span class="mono">redeem</span> is what makes that an arbitrage rather than a
+  hope: one of each converts back to the deposit at any time, before settlement or after. The
+  conservation it rests on is guaranteed at every price and has already held to the unit on two
+  settled series.</p>
+
   <footer>
     Stamp · X Layer mainnet (chain 196). Every figure is read from the chain as you look at it.
     The only transactions this page can build are the ones you press a button for, and it never
-    sees a key. Collateral and quote on every series are <strong>openly mintable stand-ins</strong>,
-    because WBTC has roughly $126 of liquidity on this chain — stated plainly rather than hidden.
+    sees a key. Collateral and quote on series <strong>#1–#3</strong> are
+    <strong>openly mintable stand-ins</strong>, because WBTC has roughly $126 of liquidity on
+    this chain — stated plainly rather than hidden. <strong>Series #4 is not a stand-in:</strong>
+    it holds real wrapped NVIDIA, and it settles against a price <strong>we publish
+    ourselves</strong>, because every third-party equity price on this chain is paywalled or
+    absent. That is a weaker guarantee than series #1–#3, which settle against Chainlink, and it
+    is written into the instrument's terms before anyone trades it.
   </footer>
 </div>
 

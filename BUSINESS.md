@@ -73,6 +73,21 @@ always pay what it owes. A high fee would push authors to write payoffs that are
 *write* rather than attractive to *hold*. 0.50% is high enough to matter on a position of size
 and low enough that it cannot be the reason an instrument exists.
 
+That is the design reason. The market reason is stronger and less flattering, so it is written
+down too. **0.50% of notional is a lot next to an option premium.** If the upside on a position
+sells for two percent of notional, fifty basis points is a quarter of the premium — well above
+what a venue charges to match the same trade off-chain. Circuit #6 charges the full ceiling, so
+the live demonstration is deliberately the worst case rather than a flattering one.
+
+What stops it staying there is not our restraint, it is that the fee is **contestable**.
+`min(x, 15600)` is 112 gates. Anyone can tape out the identical netlist — or a different one
+computing the same payoff — for 0.0013 OKB, point
+their own instrument at it and charge a basis point, and nothing in Stamp can prevent it —
+there is no registry to be excluded from and no owner to appeal to. So the expected price of a
+*commodity* payoff tends to zero, and the ceiling only ever gets paid for a payoff that is hard
+to design. The cap exists to make the worst case knowable before anyone deposits; competition
+decides the rest, and it is competition we deliberately cannot block.
+
 ### What Stamp itself takes
 
 **Nothing. There is no protocol fee, and there is no admin key to add one.** Three exits only —
@@ -100,8 +115,11 @@ most actively traded one by a wide margin.
 | Share of the global equity market | **~0.003%** | of roughly $150T |
 
 Figures vary between sources by methodology — market cap against AUM, whether ETFs and
-pre-IPO tokens are counted — so the range reported across trackers in November 2026 is
-roughly **$4.6B–$4.9B**. The direction is not in dispute and the ordering is the point: this
+pre-IPO tokens are counted — so the range reported across trackers in November 2026 runs
+from **$3.7B** (RWA.xyz, tokenised *stocks* only) to **$4.9B** (stocks and ETFs together).
+The $4.8B above is Binance Research on 10 November; OKX put it at $4.63B on 9 November.
+The lower bound is named deliberately: it is the figure a reader checking rwa.xyz will
+find, and a range that excluded it would be the flattering half of the evidence. The direction is not in dispute and the ordering is the point: this
 is a small, fast-growing market whose holders trade more than any other RWA cohort.
 
 ### The demand is already proven, by the thing we are not
@@ -128,7 +146,7 @@ risk shape, and it is the one a holder who cannot stomach a liquidation actually
 
 | Segment | Size | Reachable how |
 | --- | --- | --- |
-| **TapeOut circuit designers** | ~55 public projects building on TapeOut ([§3.12](./ARCHITECTURE.md#312-the-competitive-field-on-tapeout-measured)) | They are on GitHub and X today. Every one already knows how to tape out a circuit; none of them has a way to earn from one |
+| **TapeOut circuit designers** | **100** public projects building on TapeOut, from 93 distinct owners ([§3.12](./ARCHITECTURE.md#312-the-competitive-field-on-tapeout-measured)) | They are on GitHub and X today. Every one already knows how to tape out a circuit; none of them has a way to earn from one |
 | **X Layer DeFi users** | the chain's existing OKB/USDT holders | A collar on OKB needs no equity market, only a Chainlink feed, and X Layer has one |
 | **Structured-product desks** | the people who sell collars, barriers and autocallables off-chain today | Later. They need a real underlying with real depth, which is section 4.2 |
 
@@ -161,6 +179,40 @@ And the thinness is the opportunity rather than a caveat. Measured live on the l
 Seventy-one million dollars of equity exposure is sitting on this chain with nothing to do.
 The protocol is correct and the market is early, and that is the right order for
 infrastructure: **the instrument set has to exist before there is anything to trade in it.**
+
+That is the honest answer to "correct and unused", but it is only half of one, because it
+concedes more than it has to. **The thinness bounds the size of the market, not whether the
+mechanism works.** Splitting needs no depth at either end: the holder already holds the asset,
+and the other half is sold by naming a price anyone can take — one counterparty, not a market
+([§2.9](./ARCHITECTURE.md#29-a-counterparty-not-a-market)). A design that routed through an AMM
+could not function at $4,076 of depth; an RFQ needs one person on the other side. So the right
+statement of the risk is narrower than "no liquidity": it is that a thin float caps how large a
+position can be unwound, and that **no wallet outside this project has taken an offer yet** —
+which is a fact about adoption, not about the instrument, and the one number this project
+cannot generate for itself.
+
+And the asset where both problems vanish is already on the chain. A collar on **OKB** needs no
+equity market and no first-party oracle: Chainlink's `OKB / USD` feed is live on X Layer at
+`0x4Ff345b18a2bF894F8627F41501FBf30d5C5e7BE`, free to read and open to anyone, the same path
+series #1–#3 settle through. The equity series is the hard case and was chosen deliberately;
+the reachable one is the native asset, and it is a series creation away at ~0.00015 OKB.
+
+### What bounds this, beyond liquidity
+
+The payoff interpreter is TapeOut's, and TapeOut today means X Layer. So the serviceable
+market is not the $3.7–4.9B asset class above, it is the X Layer slice of it. That is the
+largest bound on this business and it is named here rather than left for a reader to find,
+because a bound a reader finds for themselves costs more than one we hand them.
+
+What is *not* bounded is the design. TAP-02 is a specification rather than a single
+deployment; `SourceKind` is an abstraction over price sources rather than a hard-wired feed —
+it already carries two mechanisms (`AggregatorV3`, live, and `DataStreamsV3`, implemented and
+deliberately gated until a signed report can be fetched, [§14 item
+1](./ARCHITECTURE.md#14-open-items-and-known-limits)), and adding a third is an enum member and
+a decoder rather than a redesign; and the vault's arithmetic — Floor + Upside = the
+deposit at every price — has no chain in it. The instrument set ports wherever a netlist
+interpreter and a price source both exist. The deployment does not port by itself, and today
+there is exactly one.
 
 ## 5. Unit economics
 
@@ -224,8 +276,23 @@ Stated because a business case that cannot be falsified is marketing:
 
 - **X Layer never gets a liquid underlying.** Then Stamp is correct and unused. This is the
   live risk and we are not able to retire it ourselves.
+- **Tokenised equities consolidate onto the chains their issuers run.** The issuers have their
+  own rails and every incentive to keep flow on them. If that happens, the supply sitting on X
+  Layer is a bridge artifact rather than a market, and the instrument set has to follow the
+  asset. The design ports (section 4); the deployment would have to be redone.
 - **Circuit designers do not want revenue enough to tape out a payoff.** Testable in two weeks
   by asking ten of them.
-- **Someone ships the same separation with a better surface.** Of ~55 TapeOut projects, **zero**
-  are instruments and **zero** settle against an unreviewed stranger's circuit today — but the
-  idea is not patentable and the moat is execution and the author relationships in item 1.
+- **Someone ships the same separation with a better surface.** Of **100** TapeOut projects,
+  **zero** are instruments and **zero** settle against an unreviewed stranger's circuit today —
+  but the idea is not patentable.
+- **The circuit library turns out not to be a moat.** This one deserves to be stated precisely,
+  because the obvious reading of it is wrong and flattering. Fees accrue to
+  `ownerOf(circuitId)`, so owning the circuits people use looks like an asset that compounds.
+  For a *commodity* payoff it is not: `min(x, 15600)` is 112 gates, anyone can tape out the
+  identical netlist (or a different one computing the same payoff) for 0.0013 OKB and point
+  their own instrument at it, and nothing in Stamp
+  prevents that — nor should it, since the whole argument is that no one can be excluded. **So
+  the library compounds only where the payoff is expensive to get right**: barriers with a
+  declared schedule, multi-source payoffs, anything path-dependent
+  ([§6.6](./ARCHITECTURE.md#66-a-barrier-needs-no-latch-it-needs-a-declared-schedule)). That is
+  where authoring effort belongs, and it is the honest answer to "what stops a fork".

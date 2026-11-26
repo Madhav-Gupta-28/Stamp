@@ -5,15 +5,27 @@ import { FACTORY, LENS, REPO, STAMP_CPU, scanAddr } from "@/lib/chain";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Stamp — payoffs as taped-out logic circuits on X Layer",
+  // The title and the social card are the first sentence anybody reads -- in a
+  // browser tab, in a Discord unfurl, in the submission form. They used to lead
+  // with "payoffs as taped-out logic circuits", which is the proof rather than
+  // the product: it tells a reader how we know the payoff is honest before they
+  // have been told what the payoff is for. Measured against the field it is also
+  // the one claim that is not ours -- roughly twenty TapeOut entries say some
+  // version of "a money rule, frozen as a circuit, nobody can change it". What
+  // no other entry says is that a tokenised share has exactly two uses and here
+  // is a third. So the third option leads, the instrument follows, and the chip
+  // arrives last as the mechanism that makes the line unmovable.
+  title: "Stamp — hold a tokenised share, sell it, or split it",
   description:
-    "An open instrument set: anyone can publish a payoff as a chip, and a vault settles against " +
-    "it without reviewing it. Neither side can change the terms, because the interpreter that " +
-    "runs them has no owner. Live on X Layer mainnet.",
+    "A tokenised share can only be held or sold. Stamp is the third option: split one into a " +
+    "floor that protects you and the upside that bets, keep the half you want and sell the " +
+    "other. Nothing is borrowed, so nothing can be liquidated. Live on X Layer mainnet.",
   openGraph: {
-    title: "Stamp — payoffs as taped-out logic circuits",
+    title: "Stamp — hold it, sell it, or split it",
     description:
-      "The payoff is a chip. A vault settles against it without reviewing it. Live on X Layer mainnet.",
+      "One tokenised share becomes two: keep the floor, sell the upside. No borrowing, so " +
+      "nothing to liquidate — and the line is set by a chip anyone can tape out and earn from. " +
+      "Live on X Layer mainnet.",
     type: "website",
   },
   // The avatar and header live in brand/. Point at whichever the design lands on.

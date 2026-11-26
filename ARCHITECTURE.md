@@ -1065,12 +1065,21 @@ about **fifty-five** public ones. That error is retracted in
 | **Fusebox** | Circuits as fuses on an agent wallet's payment line; each fuse pays its designer | Shares paying the circuit's author per evaluation. Authorises a payment rather than computing a payoff. |
 | **Tape Pool** | A BEM lending pool whose credit policy is a taped-out circuit | Nearest in finance. A loan book with no oracle, rather than a bilateral instrument. |
 | **Darwin** | Index baskets where a trade-policy circuit judges every leg | Nearest in markets. The circuit constrains execution; it does not define the payoff. |
+| **Voxro** | A paid inbox whose price is a **sequential** circuit: 3 LATCH bits hold the queue, and each unread message steps the quote from 1× to 4× | The strongest product in the field. Uses state where Stamp's circuits are purely combinational, and settles with no oracle by reading its own reply record. No collateral and no payoff — the circuit prices access, it does not divide value |
+| **Payproof** | Tax and payout rules (China bonus, Nigeria PAYE) as circuits, proved by **two independent tools** with mutation testing, every result attested on chain including the failures | The deepest verification work in the field, and deeper than Stamp's on *method*: Stamp sweeps 2²⁴ inputs with one algorithm cross-checked against a second evaluator; Payproof runs two separate provers and publishes what did not hold. Its circuits compute money, but from inputs a user types — no market price, no expiry, no two-sided claim |
+| **Bylaw** | Plain-English money rules compiled, proved over every input, locked as circuits; a savings circle, a payroll and a rule-gated wallet live on mainnet | Nearest in *posture*: ownerless, exhaustively proved, "nobody can change it, not even us". Three shipped products against Stamp's one. Its circuits authorise a transfer; none of them prices anything |
+| **Fusebox** | Circuits as fuses on an agent wallet's payment line; **9 fuses live, 4 of them by rival designers**, each paid per check | Shares Stamp's business model and has executed it further: third-party authors are already earning. Pays 90% of a per-check fee; Stamp pays up to 0.50% of notional. A fuse returns yes or no — it does not compute a quantity that divides a deposit |
+| **Cada Caso** | 23 circuits for legal and compliance logic, served entirely from DeWEB | The broadest ecosystem footprint: more circuits than Stamp and a page with no host at all |
+| **CircuitWill** | A money will: daily limits, trusted recipients, approvals, a freeze, each a circuit | Nearest in intent to an instrument, and **not deployed to mainnet** — built and tested on a fork only |
 | **Forgeout**, **PinCheck**, **Netlist**, **TapeProof** | Compiler, upgrade-diff, REF pre-flight, offline prover | Tooling beneath the instrument layer rather than competition in it. |
 | **OpenGate**, **Covenant**, **TapeRNG**, **Latch**, **StockRun** | Staking, tax routing, randomness, DCA vaults, supplier payouts | A circuit decides *whether* money moves. None computes *how much*. |
 
-**What the sweep establishes, and it is the claim that matters:** of ~55 public
-projects, **zero are derivatives, structured products or instruments**, and **zero
-settle against a payoff written by a stranger and never reviewed**. Every other
+**What the sweep establishes, and it is the claim that matters:** of **100** public
+projects — the exact count on 26 November 2026 of GitHub repositories whose
+description names both X Layer and TapeOut, from 93 distinct owners, 44 of them
+publishing a live link — **zero are derivatives, structured products or
+instruments**, and **zero settle against a payoff written by a stranger and never
+reviewed**. Every other
 project tapes out its own circuit and trusts it. Series #1 settling against Cerebr's
 circuit 16 — a circuit we did not write, cannot change and have never read — appears
 to be unique in the field, and it is the whole point of
@@ -1078,9 +1087,14 @@ to be unique in the field, and it is the whole point of
 
 **What the sweep also establishes, and it is uncomfortable:** seven or eight projects
 ship a transactable application, a demo video, a page served from DeWEB through
-TapeKit, and a named revenue model. Stamp ships none of those. That is recorded here
-because this document's rule is that measurements are written down whether or not
-they flatter the design.
+TapeKit, and a named revenue model. Stamp ships the application and the revenue
+model, and **not the video**. The DeWEB edition is a different case and should not be
+counted with it: it is absent by argument rather than by ordering. §2.10 sets out why —
+DeWEB proves that bytes match the hash their *publisher* declared, which is not the claim
+that matters here, and `termsDigest` gives the claim that does, for free. The publishing
+path is kept and tested for the day instruments are traded as assets rather than merely
+used. That is recorded here because this document's rule is that measurements are written
+down whether or not they flatter the design.
 
 ### 3.13 DeWEB is live, free to activate, and almost unused
 
@@ -3317,10 +3331,12 @@ that harder than anything else.
 | **9a** | **19 Nov** | *(done)* `StampLens`: terms, health with a live solvency check, circuit, raw netlist, the offer book, both payoff curves, and `checkQuote` | **done**: 9 fork tests + 14 unit. The curve is **the circuit's own answer** at every point, not a model of it ([§5.9](#59-stamplens--the-payoff-curve-is-the-circuit-not-a-model)) |
 | **G** | **19–20 Nov** | *(done)* **Gap audit**: every line of `src/` read against this document, and every promise in it re-checked. Closed: the two untested settlement paths, the four document defects, `verify.sh`, the `Makefile`, `DEPLOYMENTS.md`, the gate-count assertion, **REF composition**, the Data Streams properties, and **the barrier** — which turned out to need no latch at all | **done**: 287 tests, and `./verify.sh` passes 42 checks, 45 with `--full` ([§12.4](#124-the-reproduction-script-is-part-of-the-deliverable)). Seven circuits added — the digital, `minof2`, the `cmp`/`mux` components and the **barrier** — each verified on every input it can be given, or sampled through TAP-02's own evaluator where 2⁶⁸ inputs cannot be enumerated. Five claims corrected ([§16.20](#1620-a-nonexistent-chainlink-round-returns-160-bytes-of-zero-wrong-in-detail)–[§16.24](#1624-the-barrier-needs-nlatch--1-wrong-and-it-was-hiding-a-worse-problem)), the last of which was hiding a live bug in `challenge`. Left as a design boundary rather than a gap: latched circuits ([§14 item 12](#14-open-items-and-known-limits)) |
 | **9b** | ~~29–30 Nov~~ **20 Nov** | *(done)* The site, on top of the lens: the terms rendered live, both curves plotted, the component library | **done**: <https://stamp-xlayer.vercel.app> — one static file, no backend, instruments discovered from the factory and every figure an `eth_call` from the reader's own browser ([§3.22](#322-the-site-a-stranger-reads-an-instrument-with-no-wallet)) |
+| **9c** | **27 Nov** | **Mainnet:** series #5, a collar on **OKB** settling against Chainlink `OKB / USD` (`0x4Ff3…e7BE`, free to read, `description()` returns *"OKB / USD"*). This is the **reachable** instrument — no equity market and no first-party oracle — and it is the answer in code to "correct and unused" rather than in prose | a series whose weakest external link is Chainlink's DON and nothing of ours |
+| **9d** | **28 Nov** | **The first take by a wallet we do not control.** The one number this project cannot generate for itself: every settled lifecycle so far used two wallets, both ours. 1 sQUOTE a leg and the quote asset has a public faucet, so the cost to a stranger is gas | a `Taken` event from an address that is not ours, linked from `README.md` |
 | 10 | 1 Dec | **Mainnet:** settle that series and claim both legs | `Settled` and two `Claimed` transactions on chain |
 | 11 | 2 Dec | Data Streams path, **if** credentials have arrived; otherwise skip — the `AggregatorV3` path already settled a real series | a second series settled against a signed report |
 | 12 | 3 Dec | PR to TAP-02: the X Layer conformance run and the beacon-renouncement finding | PR number recorded in `README.md` |
-| 13 | 4 Dec | Feature freeze. `verify.sh` green, `DEPLOYMENTS.md`, README, repo cleaned for judging | `./verify.sh` exits 0 |
+| 13 | 4 Dec | Feature freeze. `verify.sh` green, `DEPLOYMENTS.md`, README, repo cleaned for judging and **made public** — the whole argument is "verify it yourself", which a private repository silently removes | `./verify.sh` exits 0, and the repository resolves for a logged-out reader |
 | 14 | 5 Dec | Record the 3-minute video: the problem, the two-wallet trade, the circuit, the business model | uploaded |
 | 15 | 6 Dec | Submit the form. **Buffer day** | submitted |
 | — | 7 Dec | Deadline. Unused on purpose | — |
@@ -4292,7 +4308,7 @@ Anything that must stay true has to be re-read, or pinned to the thing it descri
 | Its router (`factory()` and `WETH9()` both check out) / factory | `0x4f0c28f5926afda16bf2506d5d9e57ea190f9bca` / `0x4B2ab38DBF28D31D467aA8993f6c2585981D6804` |
 | **BEM/FAB Uniswap v4 pool** (fee 9,000, tickSpacing 180, no hooks) | id `0x63556b8d…cb29d` |
 | **Stamp processor** (CPU #436) / **Stamp transistors** | `0xCc42b53B967F341534F285010F4ffF67107B958a` / `0x168B2f9Bd80444b85783202455EFb54C7D80feD6` |
-| wNVDAx wrapper (holds 11,611 NVDAx) | `0xa8ddb5cd96b5222afe198316e9a57caa642850d5` |
+| wNVDAx wrapper (its NVDAx balance moves — 14,321.383 of a 450,582.452 supply, 3.178%, read from chain on 26 Nov; the figure is a reading, not a constant) | `0xa8ddb5cd96b5222afe198316e9a57caa642850d5` |
 | A CPU creation paid in **0.1 BEM**, `value = 0` (CPU #429, 18 Nov) | `0x47771e118ffa1bcbaba6ce0a7230e484eb44d414941a80050c4a232fa9eb3fe3` |
 | A tape-out paid in **0.0013 OKB native** (16 Nov, post fee change) | `0x7b79ae6fd1ffbe51d53abf8610c722cb06c19d82871178a67534829e6dd68a75` |
 | Tape-out receipts proving the REF burn rule | `#4` `0x4ace108c…30a8`, `#5` `0xc3e10087…b66e`, `#11` `0x69a23927…dce5`, `#12` `0x65fa37ad…48ea` |

@@ -48,7 +48,7 @@ export default function Verify() {
               cmd={
                 `git clone ${REPO} && cd Stamp\n` +
                 `./verify.sh      # 84 checks against live X Layer\n` +
-                `forge test       # 357 tests`
+                `forge test       # 370 tests`
               }
             />
           </div>

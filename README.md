@@ -2,8 +2,9 @@
 
 # Stamp
 
-**Split a tokenised stock into a floor and the upside. Keep the half you want, sell the
-other. No borrowing, so nothing can be liquidated.**
+**A tokenised share can only be held or sold. Stamp is the third option: split one into a
+floor and the upside, keep the half you want and sell the other. No borrowing, so nothing
+can be liquidated.**
 
 ### The problem
 
@@ -16,10 +17,25 @@ something away:
 | **Hold it** | all of the upside | all of the downside, with no protection at any price |
 | **Sell it** | cash, today | the position — you are out, and you cannot be half out |
 | **Borrow against it** | the shares, plus cash | a debt that can be **liquidated** — and on X Layer, no lender takes it at all |
-| **Split it** *(Stamp)* | whichever half you want, and cash for the other | **nothing that can be taken from you** |
+| **Split it** *(Stamp)* | whichever half you want, and cash for the other | **the half you sold, and nothing beyond it** — there is no debt to liquidate |
 
 Lending is not a straw man: NVDAx is live collateral on Kamino, NestUSD (65% LTV), Kraken's
 vaults and Bybit. Every one of them can be liquidated, and **not one is on X Layer**.
+
+And splitting is not a new trade, only a new way to settle one. Selling the upside is a
+**covered call** — income on shares you were going to sit on anyway. Buying it is a **call** —
+the rise, for a fraction of the price of a share. Both normally need a listed options market: a
+venue, a market maker to quote it, and margin from whoever writes the option without owning the
+stock. This needs a deposit and somebody on the other side. Splitting also does not hand you a
+market, it hands you a **limit price on half your risk** — an offer at a price you name, open to
+anyone, which is more than the float below will ever quote you.
+
+And the thin float is not an obstacle to splitting — it is what removes the alternatives to it.
+Depth would at least let a holder sell; without it there is nothing to sell into. Splitting
+needs no depth at either end: the holder already has the asset, and the other half goes at a
+price they name, to anyone who wants it — **one counterparty, not a market**
+([§2.9](./ARCHITECTURE.md#29-a-counterparty-not-a-market)). What a thin float bounds is how
+**large** a position can be unwound, not whether the instrument works.
 
 So the shares sit there. Measured on chain, and measured again live on the
 [landing page](https://stamp-xlayer.vercel.app/):
@@ -30,6 +46,13 @@ So the shares sit there. Measured on chain, and measured again live on the
 Floor + Upside = the deposit at **every** price, so the vault is solvent by construction.
 There is no option writer, no counterparty and no debt — which is why there is nothing a
 price move can liquidate.
+
+That invariant is also what a market would need. An AMM for the two halves has to keep
+`P(Floor) + P(Upside) = P(deposit)`, and `redeem` is what makes that an arbitrage rather than a
+hope: one of each converts back to the deposit at any time, before settlement or after — there
+is no phase guard on it. So a market is the next step rather than a new idea, and the
+conservation it would rest on is already live and has already held to the unit on two settled
+series.
 
 ### And nobody has to review the payoff
 
@@ -54,6 +77,16 @@ written down), and everyone who ever mints an instrument against it pays the hol
 It earns the same way anyone else would, by authoring circuits other people choose to use.
 The fee has already fired twice on mainnet, including against real tokenised NVIDIA.
 
+**And 0.50% is the ceiling, not the price.** On a position where the upside sells for two
+percent of notional, half a percent is a quarter of the premium — so a payoff that only one
+instrument ever uses is worth a ceiling fee, and a payoff everybody uses is not. `min(x, K)` is
+112 gates: anyone can tape out the identical netlist, or a different one computing the same
+payoff, for the same eleven cents, point their own
+instrument at it and charge a basis point, and nothing here can stop them — there is no
+registry to be kept out of and no owner to appeal to. The cap makes the worst case knowable
+before anyone deposits. Competition decides the rest, and it is competition we deliberately
+cannot block.
+
 ---
 
 ## For judges — X Layer TapeOut Accelerate
@@ -68,6 +101,8 @@ The fee has already fired twice on mainnet, including against real tokenised NVI
 | **TapeOut used** | **Circuits** — every settlement calls the processor's `eval` on chain, in the settling transaction. **Processor factory** — we bought BEM, created CPU #436 and taped out **six** circuits. **Transistors** — **721** minted and burned. **REF composition** — circuit #5 burns 0 transistors and still reports its resolved 385 gates. **ERC-6551 containers** — the circuit's container is the instrument's term-sheet host. **TapeSend** — implemented to TAP-10 Part III, and refusing to send for the reason below. |
 | **A real tokenised equity** | **Series #4 holds wNVDAx — real wrapped NVIDIA stock, not a stand-in.** Split at $156.00 by circuit #6, a chip we taped out for eleven cents and proved on all 16,777,216 inputs. `eval(6, 0x204e00)` returns `0xf03c00` on X Layer's own interpreter: 20,000 cents in, clamped to 15,600. |
 | **And the oracle we run, said plainly** | Series #1–#3 settle against **Chainlink** and need no trust in us. Series #4 cannot: **every third-party equity price on X Layer is paywalled or absent, and we measured all eight routes** ([/verify#oracle](https://stamp-xlayer.vercel.app/verify#oracle)). So it declares `StampPriceAttestor`, which names itself on chain — `description()` returns *"NVDA / USD (Stamp first-party attestation, **NOT a decentralised oracle**)"*. No owner, no pause, immutable publisher. The key chooses **which prices exist**, not **which one settles**: anyone may replace a settlement with a reading closer to the declared instant. |
+| **And the instrument reachable today** | **A collar on OKB needs no equity market and no oracle of ours.** Chainlink's `OKB / USD` is live on X Layer at [`0x4Ff3…e7BE`](https://www.okx.com/web3/explorer/xlayer/address/0x4Ff345b18a2bF894F8627F41501FBf30d5C5e7BE) — free to read, open to anyone, `description()` returning *"OKB / USD"* — which is the same path series #1–#3 already settle through. The NVIDIA series is the **hard case**, kept because it is the one that proves the design on a real tokenised equity; the oracle caveat above is the price of that choice, not a limit of the design. |
+| **What nobody outside has done yet** | **No wallet outside this project has taken an offer.** Stated here rather than left to be noticed: the two settled lifecycles used two wallets, both ours, and on series #3 we hold circuit 2 so that fee returned to us — all of it disclosed in [BUSINESS.md](./BUSINESS.md). What *is* third-party is the **payoff**: series #1 settles against a circuit [Cerebr](https://www.okx.com/web3/explorer/xlayer/address/0xB04EB79D1A5EECaabAAfF7B77d7c27578EE693FF) wrote, which we cannot change and have never read. The door to the rest is as cheap as we can make it — 1 sQUOTE a leg, quote asset with a public faucet, so taking one costs gas and nothing else. |
 | **Business model** | [BUSINESS.md](./BUSINESS.md) — the author fee, **already running**: series #3 deposited 1,000 and minted 995, and the 5 went to whoever holds circuit 2. It fired again on **series #4, against real tokenised NVIDIA**: 13,241,584,659,653,276 in, 13,175,376,736,355,010 of claims out, the 66,207,923,298,266 difference being exactly 0.50% to `ownerOf(6)`. Capped at 0.50% in code, unchangeable, and Stamp itself takes nothing. |
 | **If this site disappears** | Nothing stops. The page holds no keys, runs no backend and stores nothing; every figure on it is an `eth_call`, and taking, minting, cancelling and claiming are all callable straight from the chain with `cast`. Nothing in the protocol has an owner — not the factory, not a series, not the interpreter, whose beacon has had its ownership renounced. |
 | **Verify everything** | `./verify.sh` re-runs every claim in this repository against live X Layer. |
@@ -301,7 +336,7 @@ Writing it falsified one of our own claims within the hour; that is in
 
 ```
 forge test
-357 passed, 0 failed          # against real X Layer mainnet state, nothing mocked
+370 passed, 0 failed          # against real X Layer mainnet state, nothing mocked
                              # except the tamper cases, which exist to prove the pins fire
                              # 69 of them are an audit of the libraries: see ARCHITECTURE.md 12.0
 ```
