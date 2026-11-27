@@ -260,7 +260,7 @@ export default function Verify() {
 
           <Rise as="p" className="note" delay={120} style={{ marginTop: 26, maxWidth: "62ch" }}>
             The whole thing cost <strong>{SPEND.total}</strong> — about {SPEND.usd}, and{" "}
-            {SPEND.bem}, out of a {SPEND.float} float. Built {BUILT.from} → {BUILT.to}, reconciled
+            {SPEND.bem}, out of a {SPEND.float} float. Built from {BUILT.from}, reconciled
             against the two wallets&rsquo; live balances to the wei.
           </Rise>
 

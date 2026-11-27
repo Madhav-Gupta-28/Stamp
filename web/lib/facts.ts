@@ -15,14 +15,15 @@
  * **If a number here disagrees with EVIDENCE.md, EVIDENCE.md is right.**
  * `npm run test` pins the ones that are also assertions.
  */
-
-export const CHAIN_ID = 196;
-export const BUILT = { from: "2026-11-19", to: "2026-11-23" } as const;
-/** Read back from the blocks in EVIDENCE.md section 2, not from memory. */
-export const MAINNET_SESSIONS = [
-  { date: "20 November 2026", txs: 18 },
-  { date: "23 November 2026", txs: 4 },
-] as const;
+/**
+ * The first commit, and nothing else.
+ *
+ * There used to be a `to` here reading 2026-11-23, while commits ran on to the 27th.
+ * That is the same line section 16.35 already records us getting wrong once. An end
+ * date on a project still being built is a claim that goes stale every day it keeps
+ * looking true, so there is no end date to go stale.
+ */
+export const BUILT = { from: "2026-11-19" } as const;
 
 export const SPEND = {
   /**
@@ -257,132 +258,6 @@ export const STANDING_OFFER = {
 
 /* ---- what was tested --------------------------------------------------------------------- */
 
-export const TEST_LAYERS = [
-  {
-    layer: "Exhaustive circuit proof",
-    establishes: "the payoff is correct on every input, not on a sample",
-    size: "16,777,216 inputs per 24-bit circuit, against TAP-02's reference implementation",
-  },
-  {
-    layer: "Unit tests",
-    establishes: "each contract's own rules, including hostile tokens and hostile callers",
-    size: "17 files, 171 tests",
-  },
-  {
-    layer: "Fork tests",
-    establishes: "the real factory, real feed, real interpreter, real processors",
-    size: "20 files, 176 tests, all against X Layer state",
-  },
-  {
-    layer: "Stateful invariants",
-    establishes: "10 properties survive arbitrary call sequences",
-    size: "re-run for the audit at 2,000 runs × 256 depth — ~358,000 calls, zero reverts",
-  },
-  {
-    layer: "./verify.sh",
-    establishes: "every claim in the specification, re-checked against the live chain",
-    size: "84 checks, 87 with --full",
-  },
-  {
-    layer: "The front end's own script",
-    establishes: "that the page works, not merely that it parses",
-    size: "tools/site_check.mjs — 53 checks, including the whole take path against a recording wallet",
-  },
-  {
-    layer: "Mainnet",
-    establishes: "that it works where it cannot be mocked",
-    size: "2 full lifecycles, 6 circuits, 3 series, 2 wallets",
-  },
-] as const;
-
-/** Findings only mainnet could produce. The best answer to "why not just a testnet?". */
-export type MainnetFinding = { finding: string; why: string; anchor?: string };
-
-export const ONLY_MAINNET: readonly MainnetFinding[] = [
-  {
-    finding: "Every fork test chose an observation schedule mainnet cannot choose",
-    why:
-      "They warp beside a round they already know about. On mainnet the newest round was " +
-      "73 minutes old and observe reverted OutsideWindow. The series needed window = 1 day.",
-    anchor: "1629-every-fork-test-chose-an-observation-schedule-mainnet-cannot-choose",
-  },
-  {
-    finding: "The interpreter computes what the compiler claims",
-    why:
-      "The fork proof is against TAP-02's reference implementation, which is not the deployed " +
-      "evaluator. Circuit #1 answers correctly at all 11 probes on X Layer's own frozen interpreter.",
-  },
-  {
-    finding: "createCPU returns the transistor token, not the processor",
-    why: "Only visible against the real factory. Taking the return value for the processor is silent and wrong.",
-  },
-  {
-    finding: "A composed circuit burns 0 transistors while circuitInfo reports 385",
-    why: "The economic claim of the component library, measurable only where transistors are real.",
-  },
-  {
-    finding: "The netlist on chain is byte-identical to the fixture in the repo",
-    why: "Closes the chain of custody from source to settlement.",
-  },
-];
-
-/* ---- vulnerabilities ---------------------------------------------------------------------- */
-
-export const VULNS = [
-  {
-    severity: "Medium",
-    what: "Author-fee DoS",
-    detail:
-      "A blocklisting collateral plus a frozen circuit-NFT holder bricked every deposit on a " +
-      "series, permanently.",
-    fix: "_tryPay reports a failed fee instead of reverting the deposit",
-    pin: "test/unit/AuthorFee.t.sol · §16.25",
-  },
-  {
-    severity: "Medium",
-    what: "Collapsible observation path",
-    detail:
-      "Overlapping windows let one feed round answer several points of a declared path, so a " +
-      "four-point barrier could be settled with one sample.",
-    fix: "registration rule 4c: same-feed instants must be more than 2 × window apart",
-    pin: "test/fork/BarrierPath.t.sol · §16.26",
-  },
-  {
-    severity: "Medium",
-    what: "Sideways-walk on challenge",
-    detail:
-      "A settler could improve one point of a path while worsening another, resetting the " +
-      "challenge window forever and freezing all claims.",
-    fix: "observedDrift is the max over sources, which a challenge must strictly reduce",
-    pin: "test/unit/Drift.t.sol",
-  },
-  {
-    severity: "Low",
-    what: "Lens/vault arithmetic mismatch",
-    detail: "Plain * where the vault uses Math.mulDiv, so the lens could refuse a trade the vault would accept.",
-    fix: "Math.mulDiv in all three places",
-    pin: "§16.28",
-  },
-  {
-    severity: "Low",
-    what: "A-1 challenge griefing",
-    detail:
-      "Repeated legitimate challenges hold claims shut about 25 days — 599 challenges, " +
-      "598 extra hours, measured.",
-    fix: "accepted and bounded: the attack costs one transaction per hour sustained, and anyone owed money ends it in one",
-    pin: "test/unit/ChallengeGrief.t.sol",
-  },
-  {
-    severity: "Low",
-    what: "A-2 opener dependency",
-    detail:
-      "A reverting, empty-returning or dirty-returning container opener blocked every new " +
-      "series, permanently, for a metadata field.",
-    fix: "_containerOf staticcalls and decodes strictly. Live exposure nil — the real opener is 2,604 bytes, not a proxy, no owner",
-    pin: "test/unit/OpenerDependency.t.sol",
-  },
-] as const;
-
 /* ---- limits ------------------------------------------------------------------------------- */
 
 export const LIMITS = [
@@ -455,12 +330,6 @@ export const LIMITS = [
 ] as const;
 
 /* ---- what is not done --------------------------------------------------------------------- */
-
-export const NOT_DONE = [
-  "The demo video.",
-  "The TAP-02 / TAP-10 pull request — the beacon-renouncement finding is worth upstreaming.",
-  "A session with real collateral, which this chain cannot currently supply.",
-] as const;
 
 /* ---- corrections -------------------------------------------------------------------------- */
 

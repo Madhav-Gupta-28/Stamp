@@ -348,6 +348,29 @@ thing still outstanding is the **DeWEB term sheet**, which is built and unpublis
 — blocked on about 0.01 OKB of gas, and on nothing else.
 [§13](./ARCHITECTURE.md#13-build-order) is the order the rest goes in.
 
+## What is not done
+
+A list of what works is only worth anything beside one of what does not. The site links here
+for this section, so it is kept current rather than written once.
+
+- **No wallet outside this project has taken an offer.** Two lifecycles have settled and both
+  used our wallets. What *is* third-party is the payoff: series #1 settles against a circuit
+  [Cerebr](https://www.okx.com/web3/explorer/xlayer/address/0xB04EB79D1A5EECaabAAfF7B77d7c27578EE693FF)
+  wrote, which we cannot change and have never read. The door to the rest is 1 sQUOTE a leg
+  against a quote asset with a public faucet, so being first costs a stranger gas.
+- **The Chainlink Data Streams path is implemented and deliberately gated off.** On X Layer
+  `s_feeManager()` and `s_accessController()` are both zero, so verification is free and open to
+  anyone — what is missing is a signed report to push through `verify` once, and fetching one
+  needs credentials. Registration refuses `DataStreamsV3` rather than ship a path that would
+  always quietly take its fallback.
+- **The TAP-02 / TAP-10 pull request.** The beacon-renouncement finding
+  ([§3.2](./ARCHITECTURE.md#32-the-interpreter-is-immutable--and-this-is-new)) answers TAP-02's
+  own open question on X Layer and is worth upstreaming.
+- **Series #4 settles against a price we publish**, because every third-party equity feed on
+  X Layer is paywalled or absent. Series #1–#3 settle against Chainlink and need no trust in us.
+
+---
+
 ## The security model, in one line
 
 > **The circuit chooses the split. The vault enforces that a split is all it can
