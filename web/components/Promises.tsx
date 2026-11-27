@@ -20,8 +20,8 @@ const P: ReadonlyArray<{ h: string; b: React.ReactNode; bad?: boolean }> = [
     h: "Nothing here has an owner",
     b: (
       <>
-        No admin key, no upgrade path, no pause — and TapeOut&rsquo;s circuit beacon has had its
-        ownership renounced, so not even the interpreter can change.
+        No admin key, no upgrade, no pause &mdash; and the interpreter&rsquo;s beacon is
+        renounced.
       </>
     ),
   },
@@ -29,8 +29,8 @@ const P: ReadonlyArray<{ h: string; b: React.ReactNode; bad?: boolean }> = [
     h: "The terms are in the address",
     b: (
       <>
-        A series is deployed with CREATE2 from a digest of its own terms, so &ldquo;unchanged&rdquo;
-        is arithmetic rather than a claim.
+        Deployed with CREATE2 from a digest of its own terms. &ldquo;Unchanged&rdquo; is
+        arithmetic.
       </>
     ),
   },
@@ -38,8 +38,8 @@ const P: ReadonlyArray<{ h: string; b: React.ReactNode; bad?: boolean }> = [
     h: "The payoff was proved before it was paid for",
     b: (
       <>
-        All 16,777,216 inputs — re-run the sweep against the on-chain netlist in your own
-        browser, in about a tenth of a second.
+        All 16,777,216 inputs, <Link href="/proof">re-runnable against the on-chain
+        netlist</Link> in your browser.
       </>
     ),
   },
@@ -47,8 +47,7 @@ const P: ReadonlyArray<{ h: string; b: React.ReactNode; bad?: boolean }> = [
     h: "Solvent by construction",
     b: (
       <>
-        Floor + Upside = the deposit at every price. No borrow, so nothing to liquidate — and
-        both settled series held to the unit.
+        Floor + Upside = the deposit at every price. No borrow, so nothing to liquidate.
       </>
     ),
   },
@@ -56,8 +55,8 @@ const P: ReadonlyArray<{ h: string; b: React.ReactNode; bad?: boolean }> = [
     h: "If this site disappears, nothing stops",
     b: (
       <>
-        No keys, no backend, no storage. Every figure is an <span className="mono">eth_call</span>,
-        and every action is callable from the chain with <span className="mono">cast</span>.
+        No keys, no backend, no storage. Every action is callable with{" "}
+        <span className="mono">cast</span>.
       </>
     ),
   },
@@ -66,8 +65,7 @@ const P: ReadonlyArray<{ h: string; b: React.ReactNode; bad?: boolean }> = [
     bad: true,
     b: (
       <>
-        Series #4 settles against a price <strong>we publish</strong>, because every third-party
-        equity feed on X Layer is paywalled or absent.{" "}
+        Series #4 settles against a price <strong>we publish</strong>.{" "}
         <Link href="/proof#oracle">All eight routes we tried.</Link>
       </>
     ),

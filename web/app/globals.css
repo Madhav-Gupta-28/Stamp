@@ -768,6 +768,33 @@ table.libtable tr.hero td { background: var(--accent-soft); font-weight: 600; }
    is the same signal doing a second job, not a new one to learn. */
 .hl { color: var(--upside-ink); font-weight: 600; }
 
+/* One sentence that has to land.
+   Used once, under the four options, where the argument turns from "here is a
+   table" into "here is a trade you already know the name of". It is deliberately
+   the only element on the landing page with a fill behind it -- a second one
+   would make both of them furniture. */
+.callout {
+  margin-top: 24px;
+  max-width: 60ch;
+  padding: 20px 24px;
+  background: var(--upside-soft);
+  border-left: 3px solid var(--upside);
+  border-radius: var(--r);
+  font-size: 20px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+.callout strong { color: var(--upside-ink); font-weight: 600; }
+.callout .co-sub {
+  display: block;
+  margin-top: 10px;
+  font-size: 15px;
+  color: var(--upside-ink);
+}
+@media (max-width: 680px) {
+  .callout { font-size: 17.5px; padding: 16px 18px; }
+}
+
 /* ---- choose your half ----------------------------------------------------
    Two intents, not two tabs. A tab says "there is more content over here"; a
    choice says "which of these are you". The second is the question somebody

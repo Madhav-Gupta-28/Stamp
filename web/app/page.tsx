@@ -6,7 +6,6 @@ import Idle from "@/components/Idle";
 import TapeCost from "@/components/TapeCost";
 import Options from "@/components/Options";
 import Promises from "@/components/Promises";
-import Prove from "@/components/Prove";
 import { Machine } from "@/components/mech/Machine";
 import { Magnetic, Rise, SmoothScroll, WordReveal } from "@/components/Motion";
 import { scanAddr } from "@/lib/chain";
@@ -102,29 +101,26 @@ export default function Home() {
             <Idle />
           </div>
 
-          <Rise as="p" className="lede" delay={140} style={{ marginTop: 26, maxWidth: "44ch" }}>
-            All of the upside and all of the downside, <span className="hl">bundled</span>.
-            Three ways out, and each takes something.
-          </Rise>
-
-          <div style={{ marginTop: 20 }}>
+          {/* No lede here. The heading states the problem and the table proves it, so a
+              sentence between them was a speed bump that restated both. */}
+          <div style={{ marginTop: 24 }}>
             <Options />
           </div>
 
-          {/* Two short lines, not three paragraphs. The long forms of both arguments --
-              the covered call, the limit price on half your risk, the thin-float inversion,
-              one counterparty rather than a market -- are in README.md and BUSINESS.md,
-              which is where somebody arguing with us actually reads. A judge scrolling
-              gives a band a few seconds, and a band that needs a paragraph to land has
-              already lost them. */}
-          <Rise as="p" className="note" delay={200} style={{ marginTop: 20, maxWidth: "54ch" }}>
-            Selling the upside is a <span className="hl">covered call</span>; buying it is a{" "}
-            <span className="hl">call</span>. Both normally need an options market. This needs a
+          {/* This was two muted notes in the same grey as everything else, which buried
+              the one line on the page that turns a mechanism into a trade a reader already
+              has a name for. It gets the page's only fill. The long forms -- the limit
+              price on half your risk, the thin-float inversion, one counterparty rather
+              than a market -- are in README.md and BUSINESS.md, where somebody arguing
+              with us reads. */}
+          <Rise className="callout" delay={200}>
+            Selling the upside is a <strong>covered call</strong>; buying it is a{" "}
+            <strong>call</strong>. Both normally need an options market &mdash; this needs a
             deposit.
-          </Rise>
-
-          <Rise as="p" className="note" delay={240} style={{ marginTop: 8, maxWidth: "54ch" }}>
-            Lending can be liquidated &mdash; and no lender on X Layer takes it anyway.
+            <span className="co-sub">
+              And lending can be liquidated, which is why the third row is not the answer
+              either &mdash; no lender on X Layer takes it anyway.
+            </span>
           </Rise>
         </div>
       </section>
@@ -139,13 +135,6 @@ export default function Home() {
           <Rise delay={60} style={{ marginTop: 22 }}>
             <Machine />
           </Rise>
-          {/* The claim and its evidence in the same breath. Saying "proved on all
-              16,777,216 inputs" and then making a reader take it on faith is the
-              shape of exactly the trust this section says it removes. */}
-          <div style={{ marginTop: 26 }}>
-            <Prove />
-          </div>
-
           <Rise className="row" delay={180} style={{ marginTop: 22 }}>
             <Link className="btn ghost sm" href="/how">
               The other two pictures
@@ -289,8 +278,8 @@ export default function Home() {
           </div>
 
           <Rise as="p" className="lede" delay={60} style={{ marginTop: 14, maxWidth: "56ch" }}>
-            A strike is not a setting. It is a <span className="hl">chip you own</span> &mdash;
-            an NFT &mdash; and everyone who ever builds an instrument on it pays you.
+            Tape out a strike <span className="hl">once</span>. Everyone who ever builds an
+            instrument on it pays you &mdash; and Stamp can neither stop them nor take a cut.
           </Rise>
 
           <div className="tiles" style={{ marginTop: 22 }}>

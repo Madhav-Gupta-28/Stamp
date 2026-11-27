@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import LiveChecks from "@/components/LiveChecks";
+import Prove from "@/components/Prove";
 import { CHECKS } from "@/lib/checks";
 import { Cast } from "@/components/bits";
 import { Rise, SmoothScroll } from "@/components/Motion";
@@ -90,6 +91,23 @@ export default function Verify() {
           </Rise>
           <Rise delay={60} style={{ marginTop: 18 }}>
             <LiveChecks />
+          </Rise>
+        </div>
+      </section>
+
+      {/* ── the sweep, which belongs here rather than on the landing page ──
+          It opened the landing page's chip band for weeks, where it was a second
+          heavy module under a figure that had already made the point. This page is
+          the one that offers to be disproved, and an exhaustive sweep a reader runs
+          themselves is the strongest offer on it. */}
+      <section className="band tight">
+        <div className="wrap">
+          <div className="shead">
+            <h2>And one more, over every input a circuit can be given.</h2>
+            <span className="eyebrow">2²⁴ · in your browser · about a tenth of a second</span>
+          </div>
+          <Rise delay={60} style={{ marginTop: 18 }}>
+            <Prove />
           </Rise>
         </div>
       </section>
