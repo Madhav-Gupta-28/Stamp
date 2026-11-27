@@ -135,6 +135,18 @@ export const KNOWN_SERIES = [
       "taped out. Its price source is an oracle WE operate and say so — every third-party " +
       "equity price on X Layer is paywalled or absent, which is measured rather than asserted.",
   },
+  {
+    n: 5,
+    addr: "0xD1b9a66A8f8377Ad2bbcc4F5c4a5Cb01028199AD",
+    title: "The $70.00 OKB collar",
+    blurb:
+      "The instrument that needs nothing we control. Circuit #7 on our own processor: " +
+      "min(x, 7,000) over 24 bits, proved on all 16,777,216 inputs and then asked again on X " +
+      "Layer's own interpreter. It settles against Chainlink OKB/USD — free to read and open " +
+      "to anyone — so unlike series #4 its weakest external link is Chainlink's DON and " +
+      "nothing of ours. It observes on 1 December, which is why it, and not series #3, can " +
+      "complete a third lifecycle inside the event.",
+  },
 ] as const;
 
 /**

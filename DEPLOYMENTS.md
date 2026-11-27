@@ -441,6 +441,10 @@ Measured on a fork in `test/fork/MainnetSequence.t.sol` and
 | BEM top-up, Uniswap v3 BEM/WOKB 1% tier | `0x49590b6e1a1c3e4db6f0f8decd816569360d653a8725655d4ade1f75ca1d6420` |
 | circuit **#6** — `min(x, 15600)`, the $156.00 NVDA collar | `0x4f9ea3e214ee21db21ba728b6a53ef57b8a247552d7f3ebd10017cba1e8a5998` |
 | **series #4** — real wNVDAx collateral | `0xEC10A1C759B7Ba6d292E2fa6DaBe08040f8c04ad` |
+| **series #5** — the OKB collar, settles against **Chainlink** `OKB / USD` | `0xD1b9a66A8f8377Ad2bbcc4F5c4a5Cb01028199AD` |
+| series #5 floor / upside claims | `0x12a9eBF88D224700E43Cd09CB2d1eDF0AEAE0329` / `0x6e0B889559Ba61B9CeB5FdBf4FBD837e27C95933` |
+| Chainlink `OKB / USD` (8 decimals, `description()` returns "OKB / USD") | `0x4Ff345b18a2bF894F8627F41501FBf30d5C5e7BE` |
+| circuit **#7** `min(x, 7,000)` on CPU #436 — 113 gates, 791 bytes, taped out 27 Nov | mint `0xad29d174a8782e587edd5408c94bb8d0d4ca02f4eff61f8afe9395f1b2d5c822`, tape-out `0x84c707e15d5609748ae40a46d4f6e2fcf8255d4f5933b930d2cbb8f10ee126aa` |
 | series #4 create | `0xa56c35f9c9fe2c6b318dcb559fdae84cb85ccb21be2fe71ee45f07e2c062460d` |
 | series #4 mint + open | `0xac0b937cc6635d7c894f0da7edd73e1e79b463b9c3673ad9c9a97ed89039df2b` |
 | wNVDAx (the **wrapper** — raw NVDAx rebases via `multiplier()`) | `0xa8ddb5Cd96b5222AFe198316E9A57CAA642850D5` |

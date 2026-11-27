@@ -406,7 +406,13 @@ assert "the netlist on chain is byte-identical to the committed fixture" \
 if command -v curl >/dev/null 2>&1; then
   hdrs=$(curl -s -D - -o /tmp/stamp-site.$$ --max-time 20 https://stamp-xlayer.vercel.app 2>/dev/null || true)
   code=$(printf '%s' "$hdrs" | awk 'NR==1{print $2}')
-  if [ "$code" = "200" ] && grep -qi 'taped-out logic circuits' /tmp/stamp-site.$$; then
+  # The marker is structural, not editorial. It used to be the phrase "taped-out logic
+  # circuits", which was in the page's own metadata -- until the re-headline removed it and
+  # this check failed on a site that was deployed perfectly. A check pinned to prose breaks
+  # every time the prose improves. `/_next/static` is emitted by any Next build and appears
+  # nowhere in site/index.html, which is the single-file page this is meant to distinguish
+  # the app from, so it tests the thing the message actually claims.
+  if [ "$code" = "200" ] && grep -q '/_next/static' /tmp/stamp-site.$$; then
     ok "the site is live and serving the application in web/"
   elif [ "$code" = "200" ]; then
     bad "the site is live but is not serving web/ -- redeploy, and check the alias moved"
