@@ -5,10 +5,10 @@ import Link from "next/link";
 import SpecTables from "@/components/SpecTables";
 import ScaleCheck from "@/components/ScaleCheck";
 import Multiplier from "@/components/Multiplier";
-import CurveChart from "@/components/Curve";
+import PayoffTable from "@/components/PayoffTable";
 import { Addr, Cast, Tx } from "@/components/bits";
 import { Rise, SmoothScroll } from "@/components/Motion";
-import { KNOWN_SERIES, LENS, MAKER, NVDA_ATTESTOR, scanBlock, spec } from "@/lib/chain";
+import { KNOWN_SERIES, LENS, MAKER, NVDA_ATTESTOR, WNVDAX, scanBlock, spec } from "@/lib/chain";
 import { fmtW, fromUnits, num, pct, phaseName } from "@/lib/format";
 import { LIFECYCLES, STANDING_OFFER } from "@/lib/facts";
 import { useCurve, useSeries } from "@/lib/useStamp";
@@ -98,7 +98,15 @@ export default function SeriesPage() {
           <div className="tiles" style={{ marginTop: 22 }}>
             <Fact k="circuit" v={`#${String(t?.circuitId ?? "?")}`} sub={c ? `${num(c.nGates)} gates` : undefined} />
             <Fact k="netlist" v={c ? `${num(c.netlistBytes)} B` : "—"} sub={c ? `${c.nIn} in · ${c.nOut} out` : undefined} />
-            <Fact k="collateral" v={t?.collateralSymbol ?? "—"} sub="openly mintable" />
+            <Fact
+              k="collateral"
+              v={t?.collateralSymbol ?? "—"}
+              sub={
+                t && t.collateral.toLowerCase() === WNVDAX.toLowerCase()
+                  ? "real wrapped NVIDIA"
+                  : "openly mintable"
+              }
+            />
             {h?.phase === 1 ? (
               <>
                 <Fact k="settled at w" v={fmtW(h.w).slice(0, 10)} mono />
@@ -151,11 +159,11 @@ export default function SeriesPage() {
       <section className="band" style={{ paddingTop: 30 }}>
         <div className="wrap">
           <div className="shead">
-            <h2>The payoff</h2>
-            <span className="eyebrow">every point is TapeOut&rsquo;s interpreter answering</span>
+            <h2>What it pays</h2>
+            <span className="eyebrow">every row is TapeOut&rsquo;s interpreter answering</span>
           </div>
           <Rise style={{ marginTop: 18 }}>
-            <CurveChart curve={curve.data} label={`Payoff curve for series #${s.index}`} />
+            <PayoffTable curve={curve.data} />
           </Rise>
         </div>
       </section>
@@ -172,7 +180,7 @@ export default function SeriesPage() {
               Chainlink, and not decentralised &mdash; the contract names itself that way on
               chain. Every third-party equity price on X Layer is paywalled or absent; we tried
               eight routes and measured each one.{" "}
-              <Link href="/verify#oracle">See all eight</Link>. It has no owner, no pause and an
+              <Link href="/proof#oracle">See all eight</Link>. It has no owner, no pause and an
               immutable publisher, and the key can choose which prices exist but not which one
               settles &mdash; anyone may replace a settlement with a reading closer to the
               declared instant. Series #1&ndash;#3 need no trust in us; this one does, and it is

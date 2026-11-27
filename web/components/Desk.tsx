@@ -237,7 +237,7 @@ export default function Desk({ series }: { series: Series[] }) {
         <p className="note" style={{ margin: 0 }}>
           No instrument is open for trading right now. Series 1 and 2 have settled and both legs
           were claimed on each — every transaction is on the{" "}
-          <a href="/verify">verification page</a>.
+          <a href="/proof">proof page</a>.
         </p>
       </div>
     );

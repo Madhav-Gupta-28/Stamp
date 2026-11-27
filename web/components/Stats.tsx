@@ -15,7 +15,7 @@ import { useOffer, useSeries } from "@/lib/useStamp";
  * strip of numbers only works if a stranger can read every label without
  * stopping, and "units of collateral stranded" is a sentence that stops them to
  * explain a rounding argument they have not been given yet. It is still on
- * /verify, where that argument is the subject.
+ * /proof, where that argument is the subject.
  */
 export default function Stats() {
   const { data: series } = useSeries();

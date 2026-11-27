@@ -26,25 +26,25 @@ const ROWS: ReadonlyArray<{
   {
     what: "Hold it",
     keeps: "all of the upside",
-    costs: "all of the downside, with no protection at any price",
+    costs: "all of the downside",
     bad: true,
   },
   {
     what: "Sell it",
     keeps: "cash, today",
-    costs: "the position — you are out, and you cannot be half out",
+    costs: "the position — and you cannot be half out",
     bad: true,
   },
   {
     what: "Borrow against it",
     keeps: "the shares, plus cash",
-    costs: "a debt that can be liquidated — and on X Layer, no lender takes it at all",
+    costs: "a debt that can be liquidated",
     bad: true,
   },
   {
     what: "Split it",
-    keeps: "whichever half you want, and cash for the other",
-    costs: "the half you sold, and nothing beyond it — there is no debt to liquidate",
+    keeps: "the half you want, cash for the other",
+    costs: "only the half you sold — there is no debt",
   },
 ];
 

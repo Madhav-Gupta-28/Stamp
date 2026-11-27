@@ -1,6 +1,5 @@
 "use client";
 
-import StrikePicker from "@/components/StrikePicker";
 import { Machine } from "@/components/mech/Machine";
 import { EnvelopeMech } from "@/components/mech/Envelope";
 import { Settlement } from "@/components/mech/Settlement";
@@ -15,6 +14,11 @@ import { CIRCUIT_BEACON, REPO, STAMP_CPU, repoFile, spec } from "@/lib/chain";
  * with the prose switched off. A chapter is a numeral, one claim, one line, the
  * picture, and the links that let somebody go and disagree. If a sentence is
  * not doing one of those four jobs it is not here.
+ *
+ * The strike picker used to sit under chapter two -- a dollar input that built a
+ * netlist. It was a fourth figure wearing a form, and it argued for the same thing
+ * chapter two's picture already shows, so it is gone rather than shrunk. Taping out
+ * a strike is a repository operation; the page links to the compiler instead.
  *
  * Nothing was cut to get from seven chapters to three. Each figure absorbs the
  * ones that argued for the same thing, and every link that sat under a chapter
@@ -72,14 +76,6 @@ export default function How() {
         ]}
       >
         <EnvelopeMech />
-
-        <Rise id="strike" delay={140} style={{ marginTop: 26, scrollMarginTop: 90 }}>
-          <p className="sub" style={{ marginBottom: 14 }}>
-            And you pick the chip. The factory has no owner and no whitelist, so a strike is
-            something you tape out rather than something we approve.
-          </p>
-          <StrikePicker />
-        </Rise>
       </Chapter>
 
       <Chapter

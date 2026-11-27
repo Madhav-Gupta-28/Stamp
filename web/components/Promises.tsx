@@ -7,7 +7,7 @@ import Link from "next/link";
 
   Every line here is a property of deployed code rather than a policy, which is the only
   kind of promise worth printing: a policy is a thing a team can change its mind about on a
-  Tuesday. Each one is also checked by ./verify.sh or by the live checks on /verify, so the
+  Tuesday. Each one is also checked by ./verify.sh or by the live checks on /proof, so the
   claim and its test ship together.
 
   The last card is the uncomfortable one and it stays in. A page that lists six guarantees
@@ -20,9 +20,8 @@ const P: ReadonlyArray<{ h: string; b: React.ReactNode; bad?: boolean }> = [
     h: "Nothing here has an owner",
     b: (
       <>
-        Not the factory, not a series, not the interpreter — TapeOut&rsquo;s circuit beacon has
-        had its ownership renounced. There is no admin key, no upgrade path and no pause, so
-        there is no decision left for anyone to make about your position.
+        No admin key, no upgrade path, no pause — and TapeOut&rsquo;s circuit beacon has had its
+        ownership renounced, so not even the interpreter can change.
       </>
     ),
   },
@@ -30,9 +29,8 @@ const P: ReadonlyArray<{ h: string; b: React.ReactNode; bad?: boolean }> = [
     h: "The terms are in the address",
     b: (
       <>
-        A series is deployed with CREATE2 from a digest of its own terms. Change any of them
-        and it is a different address, so &ldquo;the terms did not change&rdquo; is arithmetic
-        rather than a claim.
+        A series is deployed with CREATE2 from a digest of its own terms, so &ldquo;unchanged&rdquo;
+        is arithmetic rather than a claim.
       </>
     ),
   },
@@ -40,8 +38,8 @@ const P: ReadonlyArray<{ h: string; b: React.ReactNode; bad?: boolean }> = [
     h: "The payoff was proved before it was paid for",
     b: (
       <>
-        All 16,777,216 inputs, and you can re-run the sweep against the on-chain netlist in
-        your own browser in about a tenth of a second.
+        All 16,777,216 inputs — re-run the sweep against the on-chain netlist in your own
+        browser, in about a tenth of a second.
       </>
     ),
   },
@@ -49,9 +47,8 @@ const P: ReadonlyArray<{ h: string; b: React.ReactNode; bad?: boolean }> = [
     h: "Solvent by construction",
     b: (
       <>
-        Floor + Upside = the deposit at every price. There is no borrow and no counterparty, so
-        there is nothing a price move can liquidate — and both settled series conserved to the
-        unit.
+        Floor + Upside = the deposit at every price. No borrow, so nothing to liquidate — and
+        both settled series held to the unit.
       </>
     ),
   },
@@ -59,10 +56,8 @@ const P: ReadonlyArray<{ h: string; b: React.ReactNode; bad?: boolean }> = [
     h: "If this site disappears, nothing stops",
     b: (
       <>
-        The page holds no keys, runs no backend and stores nothing. Every figure on it is an{" "}
-        <span className="mono">eth_call</span> you can make yourself, and taking, minting,
-        cancelling and claiming are all callable straight from the chain with{" "}
-        <span className="mono">cast</span>.
+        No keys, no backend, no storage. Every figure is an <span className="mono">eth_call</span>,
+        and every action is callable from the chain with <span className="mono">cast</span>.
       </>
     ),
   },
@@ -71,11 +66,9 @@ const P: ReadonlyArray<{ h: string; b: React.ReactNode; bad?: boolean }> = [
     bad: true,
     b: (
       <>
-        Series #4 settles against a price <strong>we publish</strong>, because every
-        third-party equity feed on X Layer is paywalled or absent. The key cannot choose which
-        price settles — anyone may replace a settlement with a reading closer to the declared
-        instant — but it chooses which prices exist, and that is a weaker guarantee than series
-        #1&ndash;#3 have. <Link href="/verify#oracle">All eight routes we tried.</Link>
+        Series #4 settles against a price <strong>we publish</strong>, because every third-party
+        equity feed on X Layer is paywalled or absent.{" "}
+        <Link href="/proof#oracle">All eight routes we tried.</Link>
       </>
     ),
   },

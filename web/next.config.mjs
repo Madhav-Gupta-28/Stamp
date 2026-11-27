@@ -58,4 +58,12 @@ export default {
   async headers() {
     return [{ source: "/:path*", headers }];
   },
+  // /verify became /proof: a verb named an action the reader was meant to perform
+  // rather than the thing the page is, and it collided with `./verify.sh`, the
+  // actual verifier. Links to /verify and /verify#oracle were already published, in
+  // the README and in a Chainlink thread, so the old path redirects instead of
+  // 404ing. A fragment survives a redirect, so #oracle still lands.
+  async redirects() {
+    return [{ source: "/verify", destination: "/proof", permanent: true }];
+  },
 };

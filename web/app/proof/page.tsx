@@ -9,7 +9,14 @@ import { REPO, spec } from "@/lib/chain";
 import { BUILT, CORRECTIONS, CORRECTION_COUNT, ORACLE_ROUTES, SPEND } from "@/lib/facts";
 
 /**
- * Verify.
+ * Proof.
+ *
+ * It was /verify, which was wrong twice over: "verify" is a verb, so it named an
+ * action the reader was supposed to perform rather than the thing the page is, and
+ * it collided with `./verify.sh`, which is the actual verifier. The page is a record
+ * -- live checks, the oracle disclosure, and the claims of ours that turned out to be
+ * false. That is proof, including the proof that went the other way. /verify still
+ * redirects, because links were already published against it.
  *
  * Asked from first principles — what belongs on this page at all? — the answer
  * turned out to cut most of it.
@@ -47,7 +54,7 @@ export default function Verify() {
             <Cast
               cmd={
                 `git clone ${REPO} && cd Stamp\n` +
-                `./verify.sh      # 84 checks against live X Layer\n` +
+                `./verify.sh      # 94 checks against live X Layer\n` +
                 `forge test       # 370 tests`
               }
             />

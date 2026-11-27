@@ -96,7 +96,7 @@ export default function Idle() {
           <span className="k">of it you could trade today</span>
           <b className="idle-big bad">{d ? usd(d.pooled * d.px) : "—"}</b>
           <span className="note">
-            {d ? `${d.pooled.toFixed(2)} shares across every Uniswap v4 pool` : ""}
+            {d ? `${d.pooled.toFixed(2)} shares, every v4 pool` : ""}
           </span>
         </div>
       </div>
@@ -114,8 +114,7 @@ export default function Idle() {
       <p className="idle-foot">
         {d ? (
           <>
-            <strong>{share.toFixed(3)}%</strong> of it is in a market. The rest sits still,
-            because on this chain holding is the only thing a share can do.
+            <strong>{share.toFixed(3)}%</strong> of it is in a market.
           </>
         ) : (
           "Reading X Layer…"
@@ -123,19 +122,19 @@ export default function Idle() {
       </p>
 
       <p className="note" style={{ fontSize: 11, marginTop: 10 }}>
-        Read live, just now:{" "}
+        Read live from{" "}
         <a href={scanAddr(NVDAX)} target="_blank" rel="noreferrer">
           NVDAx
-        </a>{" "}
-        and{" "}
+        </a>
+        ,{" "}
         <a href={scanAddr(WNVDAX)} target="_blank" rel="noreferrer">
           wNVDAx
-        </a>{" "}
-        supply, their balance in the{" "}
+        </a>
+        , the{" "}
         <a href={scanAddr(POOL_MANAGER)} target="_blank" rel="noreferrer">
-          v4 PoolManager
+          v4 singleton
         </a>{" "}
-        (a singleton, so that is every pool), priced by{" "}
+        and{" "}
         <a href={scanAddr(NVDA_ATTESTOR)} target="_blank" rel="noreferrer">
           the attestor
         </a>

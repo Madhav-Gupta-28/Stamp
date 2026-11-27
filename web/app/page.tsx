@@ -102,53 +102,29 @@ export default function Home() {
             <Idle />
           </div>
 
-          <Rise as="p" className="lede" delay={140} style={{ marginTop: 30, maxWidth: "54ch" }}>
-            A share is sold to you as one thing, so you own all of the upside and all of the
-            downside <span className="hl">bundled together</span>. There are three ways to
-            change that, and every one of them takes something away.
+          <Rise as="p" className="lede" delay={140} style={{ marginTop: 26, maxWidth: "44ch" }}>
+            All of the upside and all of the downside, <span className="hl">bundled</span>.
+            Three ways out, and each takes something.
           </Rise>
 
           <div style={{ marginTop: 20 }}>
             <Options />
           </div>
 
-          {/* The mechanism was explained here for weeks without ever naming the trade it
-              actually is. Splitting is not a new idea, it is a new way to settle an old one,
-              and the old one is the most ordinary thing a shareholder does. "Keep the floor"
-              asks a reader to want a floor, which is a word they have to learn first. "Income
-              on shares you were going to sit on anyway" asks them nothing, and it is the same
-              sentence. */}
-          <Rise as="p" className="lede" delay={200} style={{ marginTop: 28, maxWidth: "58ch" }}>
-            And it is not a new trade, only a new way to settle one. Selling the upside is a{" "}
-            <span className="hl">covered call</span> &mdash; income on shares you were going to
-            sit on anyway. Buying it is a <span className="hl">call</span> &mdash; the rise, for
-            a fraction of the price of a share. Both normally need a listed options market: a
-            venue, a market maker to quote it, and margin from whoever writes the option without
-            owning the stock. This needs a deposit and somebody on the other side.
+          {/* Two short lines, not three paragraphs. The long forms of both arguments --
+              the covered call, the limit price on half your risk, the thin-float inversion,
+              one counterparty rather than a market -- are in README.md and BUSINESS.md,
+              which is where somebody arguing with us actually reads. A judge scrolling
+              gives a band a few seconds, and a band that needs a paragraph to land has
+              already lost them. */}
+          <Rise as="p" className="note" delay={200} style={{ marginTop: 20, maxWidth: "54ch" }}>
+            Selling the upside is a <span className="hl">covered call</span>; buying it is a{" "}
+            <span className="hl">call</span>. Both normally need an options market. This needs a
+            deposit.
           </Rise>
 
-          <Rise as="p" className="note" delay={260} style={{ marginTop: 18, maxWidth: "62ch" }}>
-            Lending is real and it is not a straw man &mdash; NVDAx is live collateral on
-            Kamino, NestUSD, Kraken and Bybit. But a loan can be liquidated, and none of those
-            lenders is on X Layer. <strong>Here, holding is the whole list.</strong> And
-            splitting does not hand you a market &mdash; it hands you a{" "}
-            <strong>limit price on half your risk</strong>: an offer at a price you name, open
-            to anyone, which is more than the figure above will ever quote you.
-          </Rise>
-
-          {/* The "correct and unused" objection, answered where it arises instead of left
-              for a judge to spring. The thin float is not an obstacle to splitting -- it is
-              what removes the alternatives to it. And the mechanism wants one counterparty
-              rather than depth, which is the whole of ARCHITECTURE section 2.9. The thinness
-              bounds how LARGE a position can be unwound; it does not bound whether the
-              instrument works. */}
-          <Rise as="p" className="note" delay={300} style={{ marginTop: 14, maxWidth: "62ch" }}>
-            And the thin float is not an obstacle to splitting &mdash; it is what removes the
-            alternatives to it. Depth would at least let a holder sell; without it there is
-            nothing to sell into. Splitting needs no depth at either end: the holder already has
-            the asset, and the other half goes at a price they name, to anyone who wants it.{" "}
-            <strong>One counterparty, not a market.</strong> What a thin float bounds is how
-            large a position can be unwound, not whether the instrument works.
+          <Rise as="p" className="note" delay={240} style={{ marginTop: 8, maxWidth: "54ch" }}>
+            Lending can be liquidated &mdash; and no lender on X Layer takes it anyway.
           </Rise>
         </div>
       </section>
@@ -207,7 +183,7 @@ export default function Home() {
                   </div>
                   {/* Truncated. The full weight is nineteen significant
                       digits, which overran its column and collided with the
-                      figure beside it; every digit of it is on /verify and on
+                      figure beside it; every digit of it is on /proof and on
                       that instrument's own page, where the exactness is the
                       point rather than the noise. */}
                   <div className="tiles" style={{ gap: 10 }}>
@@ -247,10 +223,9 @@ export default function Home() {
             <h2>And one of them is real NVIDIA.</h2>
             <span className="eyebrow">series #4 · open now</span>
           </div>
-          <Rise as="p" className="lede" delay={60} style={{ marginTop: 14, maxWidth: "58ch" }}>
-            Not a stand-in. <strong>wNVDAx</strong> — wrapped NVIDIA stock — split at{" "}
-            <span className="hl">$156.00</span> by a chip we taped out for eleven cents and
-            proved on all 16,777,216 inputs.
+          <Rise as="p" className="lede" delay={60} style={{ marginTop: 14, maxWidth: "42ch" }}>
+            Real <strong>wNVDAx</strong>, split at <span className="hl">$156.00</span> by a chip
+            that cost eleven cents.
           </Rise>
 
           <div className="tiles" style={{ marginTop: 22 }}>
@@ -281,28 +256,14 @@ export default function Home() {
             ))}
           </div>
 
-          <Rise as="p" className="note" delay={200} style={{ marginTop: 18, maxWidth: "66ch" }}>
-            <strong>And the uncomfortable part, stated here rather than found later.</strong> Its
-            price comes from an oracle <strong>we operate</strong>. Every third-party equity price
-            on X Layer is paywalled or absent — we tried eight routes and measured each one. That
-            is a weaker guarantee than series #1–#3, which settle against Chainlink and need no
-            trust in us at all, and it is written into this instrument&rsquo;s terms, so it is in
-            its address before anyone trades.{" "}
-            <Link href="/verify">See all eight.</Link>
-          </Rise>
-
-          {/* Two admitted weaknesses -- a thin equity market and an oracle of our own -- have
-              one shared answer, and the page should say it rather than carry them as two
-              separate apologies. A collar on OKB needs neither. Verified live: the feed's
-              description() returns "OKB / USD" and it answers. */}
-          <Rise as="p" className="note" delay={260} style={{ marginTop: 14, maxWidth: "66ch" }}>
-            <strong>And the instrument reachable today is not the equity one.</strong> A collar
-            on <span className="hl">OKB</span> needs no equity market and no oracle of ours:
-            Chainlink&rsquo;s <span className="mono">OKB / USD</span> is live on X Layer, free to
-            read and open to anyone &mdash; the same path series #1&ndash;#3 already settle
-            through. The NVIDIA series is the hard case, kept because it is the one that proves
-            the design on a real tokenised equity, and the oracle caveat above is the price of
-            that choice rather than a limit of the design.
+          {/* One line. The whole disclosure -- all eight routes, what the key can and
+              cannot do, and the fact that a collar on OKB needs neither an equity market
+              nor an oracle of ours -- is on /proof and in README.md. A caveat a reader
+              trusts is a caveat they finished. */}
+          <Rise as="p" className="note" delay={200} style={{ marginTop: 18, maxWidth: "54ch" }}>
+            Its price comes from an oracle <strong>we run</strong> &mdash; every third-party
+            equity feed on X Layer is paywalled or absent.{" "}
+            <Link href="/proof#oracle">All eight routes.</Link>
           </Rise>
 
           <Rise className="row" delay={300} style={{ marginTop: 20 }}>
@@ -360,36 +321,16 @@ export default function Home() {
             ))}
           </div>
 
-          <Rise as="p" className="note" delay={220} style={{ marginTop: 20, maxWidth: "66ch" }}>
-            <strong>This is not a plan, it is a receipt.</strong> The fee has fired twice on
-            mainnet. Series #4 deposited{" "}
-            <span className="mono">13,241,584,659,653,276</span> of real wrapped NVIDIA and
-            minted <span className="mono">13,175,376,736,355,010</span> of claims; the{" "}
-            <span className="mono">66,207,923,298,266</span> difference is exactly 0.50%, and it
-            went to whoever holds circuit&nbsp;#6. It is capped in code, it cannot be raised, and
-            Stamp has no privileged position &mdash; it earns the same way anyone else would, by
-            authoring circuits other people choose to use.
-          </Rise>
-
-          {/* The objection a judge who prices options for a living will raise, answered
-              before they can raise it. Half a percent of notional is large next to an option
-              premium, and the page used to print the ceiling as though it were the price. The
-              honest answer is not that the number is small -- it is that we cannot defend it,
-              because the netlist is 112 gates and re-tapeable by anyone for eleven cents. */}
-          <Rise as="p" className="note" delay={250} style={{ marginTop: 14, maxWidth: "66ch" }}>
-            <strong>And 0.50% is the ceiling, not the price.</strong> On a position where the
-            upside sells for two percent of notional, half a percent is a quarter of the
-            premium &mdash; so a payoff that only one instrument ever uses is worth a ceiling
-            fee, and a payoff everybody uses is not. Anyone can tape out the same netlist &mdash; or a
-            different one that computes the same payoff &mdash; for{" "}
-            <TapeCost />, point their own instrument at it and charge a basis point, and nothing
-            here can stop them: there is no registry to be kept out of and no owner to appeal
-            to. The cap makes the worst case knowable before anyone deposits. Competition
-            decides the rest, and it is competition we deliberately cannot block.
+          {/* The exact integers and the fee-equilibrium argument are in README.md and
+              BUSINESS.md section 3. What belongs here is the claim, not its defence. */}
+          <Rise as="p" className="note" delay={220} style={{ marginTop: 20, maxWidth: "54ch" }}>
+            It has fired <strong>twice on mainnet</strong>, once against real NVIDIA. And 0.50%
+            is the ceiling, not the price &mdash; anyone can tape out the same payoff and
+            charge less.
           </Rise>
 
           <Rise className="row" delay={290} style={{ marginTop: 20 }}>
-            <Link className="btn ghost sm" href="/how#strike">
+            <Link className="btn ghost sm" href="/how">
               Tape out your own strike
             </Link>
           </Rise>
@@ -406,9 +347,9 @@ export default function Home() {
           <div style={{ marginTop: 22 }}>
             <Promises />
           </div>
-          <Rise as="p" className="note" delay={200} style={{ marginTop: 16, maxWidth: "62ch" }}>
-            Every one of these is a check in <span className="mono">./verify.sh</span> or on{" "}
-            <Link href="/verify">/verify</Link>, so the promise and its test ship together.
+          <Rise as="p" className="note" delay={200} style={{ marginTop: 16, maxWidth: "46ch" }}>
+            Every one is a check in <span className="mono">./verify.sh</span> or on{" "}
+            <Link href="/proof">/proof</Link>.
           </Rise>
         </div>
       </section>
@@ -419,30 +360,12 @@ export default function Home() {
           <WordReveal className="claim sm" style={{ maxWidth: "16ch", margin: "0 auto" }}>
             One is resting on mainnet. Go take it.
           </WordReveal>
-          <Rise as="p" className="note" delay={100} style={{ margin: "16px auto 0", maxWidth: "42ch" }}>
-            A few thousandths of a cent in gas. That is the entire cost.
-          </Rise>
-          {/* What comes after an instrument set is a market, and the page should say so
-              rather than leave a judge to ask. It is not a promise about future work: the
-              equation an AMM would have to hold is the one the vault already guarantees, and
-              it has been held to the unit twice with real money. */}
-          <Rise as="p" className="note" delay={160} style={{ margin: "12px auto 0", maxWidth: "54ch" }}>
-            A market is the next thing rather than a new idea. An AMM for the two halves has to
-            keep the price of the floor plus the price of the upside equal to the deposit, and{" "}
-            <span className="mono">redeem</span> is what makes that an arbitrage rather than a
-            hope: one of each converts back to the deposit at any time, before settlement or
-            after. The conservation it rests on is guaranteed at every price, and has already
-            held to the unit on two settled series.
-          </Rise>
-          {/* The one fact this project cannot manufacture. Framed as the invitation it is:
-              "be the first" is true, carries the admission inside it, and ends the page on
-              something a reader can do rather than on something we lack. The flatter
-              statement belongs in the README, where somebody is evaluating rather than
-              deciding. */}
-          <Rise as="p" className="note" delay={210} style={{ margin: "12px auto 0", maxWidth: "50ch" }}>
-            <strong>Be the first person outside this project to take one.</strong> 1 sQUOTE a
-            leg, and the quote asset has a public faucet &mdash; so it costs gas and nothing
-            else. That is the one number we cannot generate for ourselves.
+          {/* One line. The market that comes next, the parity that `redeem` turns into an
+              arbitrage, and the flat admission about outside takes are all in README.md.
+              A close that argues is not a close. */}
+          <Rise as="p" className="note" delay={100} style={{ margin: "16px auto 0", maxWidth: "44ch" }}>
+            A few thousandths of a cent in gas &mdash; and nobody outside this project has
+            taken one yet.
           </Rise>
           <Rise className="row" delay={270} style={{ marginTop: 28, justifyContent: "center" }}>
             <Magnetic>

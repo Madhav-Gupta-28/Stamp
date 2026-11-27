@@ -10,7 +10,7 @@ const links = [
   { href: "/how", label: "How it works" },
   { href: "/app", label: "Trade" },
   { href: "/orders", label: "Orders" },
-  { href: "/verify", label: "Verify" },
+  { href: "/proof", label: "Proof" },
 ];
 
 export default function Nav() {
