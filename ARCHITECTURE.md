@@ -154,7 +154,8 @@ Three measured facts, each verified below, and each one a hard requirement:
 
 1. **The interpreter cannot be replaced.** TapeOut renounced ownership of both
    circuit beacons on X Layer on 22 October 2026, and the beacon address inside
-   every processor proxy is a bytecode immutable, not storage. There is no admin
+   every processor proxy is fixed at construction: the proxy runtime holds no `SSTORE`
+   at all, so no code path can rewrite it. There is no admin
    key over the interpreter. This is *not* true on BNB Smart Chain, where the same
    beacon is still owned by the factory ([§3.2](#32-the-interpreter-is-immutable--and-this-is-new)).
 2. **Interpretation is cheap enough to settle in a transaction.** 2,303 gas per
@@ -3333,9 +3334,9 @@ that harder than anything else.
 | **9b** | ~~29–30 Nov~~ **20 Nov** | *(done)* The site, on top of the lens: the terms rendered live, both curves plotted, the component library | **done**: <https://stamp-xlayer.vercel.app> — one static file, no backend, instruments discovered from the factory and every figure an `eth_call` from the reader's own browser ([§3.22](#322-the-site-a-stranger-reads-an-instrument-with-no-wallet)) |
 | **9c** | **27 Nov** | **Mainnet:** series #5, a collar on **OKB** settling against Chainlink `OKB / USD` (`0x4Ff3…e7BE`, free to read, `description()` returns *"OKB / USD"*). This is the **reachable** instrument — no equity market and no first-party oracle — and it is the answer in code to "correct and unused" rather than in prose | a series whose weakest external link is Chainlink's DON and nothing of ours |
 | **9d** | **28 Nov** | **The first take by a wallet we do not control.** The one number this project cannot generate for itself: every settled lifecycle so far used two wallets, both ours. 1 sQUOTE a leg and the quote asset has a public faucet, so the cost to a stranger is gas | a `Taken` event from an address that is not ours, linked from `README.md` |
-| 10 | 1 Dec | **Mainnet:** settle that series and claim both legs | `Settled` and two `Claimed` transactions on chain |
-| 11 | 2 Dec | Data Streams path, **if** credentials have arrived; otherwise skip — the `AggregatorV3` path already settled a real series | a second series settled against a signed report |
-| 12 | 3 Dec | PR to TAP-02: the X Layer conformance run and the beacon-renouncement finding | PR number recorded in `README.md` |
+| ~~10~~ | ~~1 Dec~~ | ~~**Mainnet:** settle that series and claim both legs~~ — **not possible, and the plan was wrong to carry it.** Series #3 declares `observeAt = 1803193377`, which is **21 February 2027**: `observe` reverts `TooEarly` until then, 76 days after the deadline. The third complete lifecycle has to come from a series created with a near-term `observeAt`, which is what row 9c is for | a third `Settled` + two `Claimed`, on **9c's** series rather than #3 |
+| ~~11~~ | — | ~~Data Streams path~~ — **cut**, as [§13.1](#131-what-gets-cut-first-if-something-has-to-be) said it would be first. It was the only step with an external dependency we do not control, the credential did not arrive, and `AggregatorV3` already settles real series. The path stays implemented and gated behind `DataStreamsNotYetSupported`, with the three properties it depends on asserted in `test/fork/DataStreams.t.sol` | — |
+| **12** | ~~3 Dec~~ **27 Nov** | *(done)* PR to TAP-02: the beacon-renouncement finding | **done**: [TapeOutProtocol/TAPs#107](https://github.com/TapeOutProtocol/TAPs/pull/107). It changes three places — Deployments gains the measurement, the REF-targets bullet in Security Considerations gains the X Layer exception, and open question 1 is split, because *the factory is sealed* and *evaluation is immutable* turn out to be separable and on X Layer only the second has happened. The conformance run was deliberately **not** bundled: different claim, bigger diff, offered as a follow-up |
 | 13 | 4 Dec | Feature freeze. `verify.sh` green, `DEPLOYMENTS.md`, README, repo cleaned for judging and **made public** — the whole argument is "verify it yourself", which a private repository silently removes | `./verify.sh` exits 0, and the repository resolves for a logged-out reader |
 | 14 | 5 Dec | Record the 3-minute video: the problem, the two-wallet trade, the circuit, the business model | uploaded |
 | 15 | 6 Dec | Submit the form. **Buffer day** | submitted |

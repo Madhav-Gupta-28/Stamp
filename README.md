@@ -105,6 +105,7 @@ cannot block.
 | **What nobody outside has done yet** | **No wallet outside this project has taken an offer.** Stated here rather than left to be noticed: the two settled lifecycles used two wallets, both ours, and on series #3 we hold circuit 2 so that fee returned to us — all of it disclosed in [BUSINESS.md](./BUSINESS.md). What *is* third-party is the **payoff**: series #1 settles against a circuit [Cerebr](https://www.okx.com/web3/explorer/xlayer/address/0xB04EB79D1A5EECaabAAfF7B77d7c27578EE693FF) wrote, which we cannot change and have never read. The door to the rest is as cheap as we can make it — 1 sQUOTE a leg, quote asset with a public faucet, so taking one costs gas and nothing else. |
 | **Business model** | [BUSINESS.md](./BUSINESS.md) — the author fee, **already running**: series #3 deposited 1,000 and minted 995, and the 5 went to whoever holds circuit 2. It fired again on **series #4, against real tokenised NVIDIA**: 13,241,584,659,653,276 in, 13,175,376,736,355,010 of claims out, the 66,207,923,298,266 difference being exactly 0.50% to `ownerOf(6)`. Capped at 0.50% in code, unchangeable, and Stamp itself takes nothing. |
 | **If this site disappears** | Nothing stops. The page holds no keys, runs no backend and stores nothing; every figure on it is an `eth_call`, and taking, minting, cancelling and claiming are all callable straight from the chain with `cast`. Nothing in the protocol has an owner — not the factory, not a series, not the interpreter, whose beacon has had its ownership renounced. |
+| **Upstreamed to the spec** | [TapeOutProtocol/TAPs#107](https://github.com/TapeOutProtocol/TAPs/pull/107) — TAP-02 says its X Layer contracts have not been read. We read them, and the **circuit beacon's ownership is renounced**, so evaluation there is already immutable. That contradicts the REF-targets bullet in its Security Considerations and splits its open question 1: *the factory is sealed* and *evaluation is immutable* are separable, and on X Layer only the second has happened — the factory still returns `owner() == 0xB3D85b…3138`. |
 | **Verify everything** | `./verify.sh` re-runs every claim in this repository against live X Layer. |
 | **Built during the event** | First commit 2026-11-19 — `git log --reverse` — with mainnet sessions on 20 and 23 November. All of Stamp is event work. |
 | 中文 | [README.zh.md](./README.zh.md) |
@@ -363,9 +364,14 @@ for this section, so it is kept current rather than written once.
   anyone — what is missing is a signed report to push through `verify` once, and fetching one
   needs credentials. Registration refuses `DataStreamsV3` rather than ship a path that would
   always quietly take its fallback.
-- **The TAP-02 / TAP-10 pull request.** The beacon-renouncement finding
-  ([§3.2](./ARCHITECTURE.md#32-the-interpreter-is-immutable--and-this-is-new)) answers TAP-02's
-  own open question on X Layer and is worth upstreaming.
+- ~~The TAP-02 pull request.~~ **Made on 27 November:**
+  [TapeOutProtocol/TAPs#107](https://github.com/TapeOutProtocol/TAPs/pull/107). Still open, and
+  it is theirs to accept or reject. The X Layer **conformance run** was deliberately left out of
+  it — a different claim and a much bigger diff — and is offered there as a follow-up.
+- **The Chainlink Data Streams path is cut for this event, not abandoned.** It was named in
+  [§13.1](./ARCHITECTURE.md#131-what-gets-cut-first-if-something-has-to-be) as the first thing
+  to go if something had to, because it is the only step with a dependency outside our control,
+  and the credential did not arrive.
 - **Series #4 settles against a price we publish**, because every third-party equity feed on
   X Layer is paywalled or absent. Series #1–#3 settle against Chainlink and need no trust in us.
 
@@ -420,7 +426,11 @@ interpreter behind the beacon can be replaced.
 
 **On X Layer that stopped being true on 22 October 2026.** Both circuit beacons had
 their ownership renounced in one deliberate transaction, and the beacon address
-inside every processor proxy is a bytecode immutable rather than a storage slot. So
+inside every processor proxy is fixed at construction and nothing can rewrite it — the
+proxy's 295-byte runtime holds one `DELEGATECALL` and one `CREATE2` and **no `SSTORE`
+at all**, and the address is a literal in that runtime. (The ERC-1967 beacon slot is
+also populated, which is why the stronger-sounding "not a storage slot" is not the
+claim: the claim is that no code path can write it.) So
 the interpreter is frozen for every processor on the chain, nobody can change it, and TAP-02's
 one remaining open question — when stored netlists become immutable — is already
 answered here, by a mechanism the specification does not mention.
