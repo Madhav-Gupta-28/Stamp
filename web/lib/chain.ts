@@ -23,13 +23,6 @@ import { defineChain } from "viem";
 export const MULTICALL3 = "0xcA11bde05977b3631167028862bE2a173976CA11" as const;
 
 /**
- * The node's `eth_call` gas cap, measured on all three endpoints: 1,000
- * `health` calls in one aggregate3 returns
- * `out of gas: gas required exceeds: 50000000`.
- */
-export const ETH_CALL_GAS_CAP = 50_000_000;
-
-/**
  * Three endpoints, tried in order. Any one of them answers every read on this
  * site; the list exists so that one operator rate-limiting a visitor is not an
  * outage. **Adding one here means adding it to `connect-src` in
@@ -61,19 +54,10 @@ export const DEPLOYER = "0x58a446b2D88eD67ac4151C50756E80E64D5D8fE4" as const;
 /** Read-only aggregation. Every figure on this site comes through it. */
 export const LENS = "0xeC6dD80879aC41aDbC2e3c9d7a6f5DE4Fa669De7" as const;
 
-export const LIBRARIES = {
-  CircuitPin: "0x062e3353Dc346d4E9E8218747212166f6F5D1DA9",
-  Observation: "0x0C100601F9fDD570bdc8e3206F3BaB5279453db2",
-  PayoffCircuit: "0xC16dbB9a2a95D46555266e84ac6AC6eAa33449da",
-} as const;
-
 /* ---- TapeOut ---------------------------------------------------------------------------- */
 
-/** CPU #436, ours, created on mainnet. Circuits #1-#5 are taped out on it. */
+/** CPU #436, ours, created on mainnet. Circuits #1-#7 are taped out on it. */
 export const STAMP_CPU = "0xCc42b53B967F341534F285010F4ffF67107B958a" as const;
-
-/** Transistors for our own processor, with `mintPrice` set to zero. */
-export const STAMP_TRANSISTORS = "0x168B2f9Bd80444b85783202455EFb54C7D80feD6" as const;
 
 /**
  * Cerebr's processor. Series #1 settles against its circuit 16 -- a circuit we
@@ -85,7 +69,7 @@ export const CEREBR = "0xB04EB79D1A5EECaabAAfF7B77d7c27578EE693FF" as const;
  * The circuit beacon whose ownership was renounced on 22 October 2026, which is
  * why every published description of TapeOut -- including TAP-02, TAP-10 and
  * Cerebr's own README -- is out of date about whether an interpreter can be
- * replaced. `/verify` re-reads `owner()` in the visitor's browser.
+ * replaced. `/proof` re-reads `owner()` in the visitor's browser.
  */
 export const CIRCUIT_BEACON = "0xf70d1ed4f62CF3780157B0b421b7E2F45bD0991C" as const;
 

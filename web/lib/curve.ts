@@ -39,6 +39,15 @@ import type { Series } from "./reads";
  */
 
 /** The node's `eth_call` gas cap, measured. */
+/**
+ * The node's `eth_call` gas cap, measured on all three endpoints: 1,000 `health`
+ * calls in one `aggregate3` comes back
+ * `out of gas: gas required exceeds: 50000000`.
+ *
+ * This used to be declared twice -- once here and once in lib/chain.ts, where
+ * nothing read it. One measured limit with two homes is one that can drift, so
+ * it lives next to the only code that reasons about it.
+ */
 export const GAS_CAP = 50_000_000n;
 
 /**

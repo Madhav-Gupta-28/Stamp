@@ -5,9 +5,9 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
 
-import {CircuitPin, Pin} from "./CircuitPin.sol";
+import {Pin} from "./CircuitPin.sol";
 import {Decode} from "./Decode.sol";
-import {IBeacon, ITapeOutProcessor} from "./ITapeOut.sol";
+import {ITapeOutProcessor} from "./ITapeOut.sol";
 import {Observation} from "./Observation.sol";
 import {PayoffCircuit} from "./PayoffCircuit.sol";
 import {StampSeries} from "./StampSeries.sol";

@@ -148,6 +148,35 @@ unfunded, and still carries a liquidation.** A holder who wants out of the downs
 cannot use it at any size, and a holder who uses it once it is funded accepts a 62.5%
 threshold on an asset whose reference market is shut two days a week.
 
+Both halves of that are two `cast` calls against a public RPC. The market's parameters, which
+name our own collateral token and the threshold:
+
+```sh
+cast call 0xeb00C490E888286357dC5B0a35D37D9260D11Ab5 \
+  "idToMarketParams(bytes32)(address,address,address,address,uint256)" \
+  0x198bc6185b1da4e17abc2eba61a01d60c07959cb9a31ac5ce6dc6985835871d9 \
+  --rpc-url https://rpc.xlayer.tech
+# 0xB6CEceAB302E2E4948951eE7843FC24E92933061   loan token, USDC
+# 0xa8ddb5Cd96b5222AFe198316E9A57CAA642850D5   collateral -- the token series #4 escrows
+# 0x6964d40b507c6da717334eAe7B775C9F365d576D   oracle
+# 0x5688FF1aBC4089cB69dC0F56727E696A49D77E24   interest rate model
+# 625000000000000000                            lltv, 62.5%
+```
+
+And its depth, which is the part that decides whether anyone can use it:
+
+```sh
+cast call 0xeb00C490E888286357dC5B0a35D37D9260D11Ab5 \
+  "market(bytes32)(uint128,uint128,uint128,uint128,uint128,uint128)" \
+  0x198bc6185b1da4e17abc2eba61a01d60c07959cb9a31ac5ce6dc6985835871d9 \
+  --rpc-url https://rpc.xlayer.tech
+# 0 0 0 0 1795305698 0
+#   supplied, supply shares, borrowed, borrow shares, created at, fee
+```
+
+`1795305698` is 22 November 2026, so the market is real and dated. The four zeros before it are
+why the row above says the loan cannot be drawn rather than that nobody offers one.
+
 Splitting is the same demand with the debt removed. Floor + Upside = the deposit at every
 price, so the vault is solvent by construction: there is no borrow, no margin, no counterparty
 and nothing a price move can seize. That is not a better rate than Kamino's, it is a different

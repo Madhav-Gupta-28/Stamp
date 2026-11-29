@@ -48,24 +48,6 @@ export function YesNo({
   return <span className={v ? "good" : "bad"}>{v ? yes : no}</span>;
 }
 
-/** A key over a value, for the readout grids. */
-export function KV({
-  k,
-  children,
-  small,
-}: {
-  k: string;
-  children: React.ReactNode;
-  small?: boolean;
-}) {
-  return (
-    <div>
-      <div className="k">{k}</div>
-      <div className={small ? "v sm" : "v"}>{children}</div>
-    </div>
-  );
-}
-
 /** A row in a spec table. */
 export function Row({ k, children }: { k: React.ReactNode; children: React.ReactNode }) {
   return (

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
-import {DenomKind, Instrument, Source} from "./Types.sol";
+import {Instrument, Source} from "./Types.sol";
 
 /// @notice The canonical encoding of an instrument's terms, and its digest.
 ///

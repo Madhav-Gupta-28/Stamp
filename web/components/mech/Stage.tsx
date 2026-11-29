@@ -54,34 +54,6 @@ export function useSteps<T extends HTMLElement>(count: number, every = 520) {
   return [ref, n] as const;
 }
 
-/**
- * A group that fades in when its step arrives.
- *
- * A plain CSS transition on an SVG group, not a per-element spring. Three
- * reasons: it is one property on one node, it cannot get out of step with its
- * siblings, and `prefers-reduced-motion` already turns it off in the stylesheet
- * rather than through a hook in every scene.
- */
-export function G({
-  on,
-  children,
-  delay = 0,
-}: {
-  on: boolean;
-  children: React.ReactNode;
-  delay?: number;
-}) {
-  return (
-    <g
-      opacity={on ? 1 : 0}
-      style={{ transition: `opacity .45s ease ${delay}ms` }}
-      aria-hidden={!on}
-    >
-      {children}
-    </g>
-  );
-}
-
 /** A labelled box. `tone` picks the role: plain, the subject, or a dead end. */
 export function Box({
   x,
@@ -172,40 +144,5 @@ export function Defs() {
         </marker>
       ))}
     </defs>
-  );
-}
-
-/** A rule through something that cannot happen. */
-export function Strike({ x, y, w }: { x: number; y: number; w: number }) {
-  return <line x1={x} y1={y} x2={x + w} y2={y} className="m-strike" />;
-}
-
-/**
- * The frame: the picture, then one sentence under it.
- *
- * The caption is markup rather than a thing the SVG draws, so it is readable to
- * a screen reader, selectable, and still there on a printout — where an SVG
- * mid-transition says nothing at all. `label` is the whole figure in a sentence
- * for anyone who will never see it.
- */
-export function Plate({
-  label,
-  viewBox,
-  children,
-  cap,
-}: {
-  label: string;
-  viewBox: string;
-  children: React.ReactNode;
-  cap?: React.ReactNode;
-}) {
-  return (
-    <figure className="plate" style={{ margin: 0 }}>
-      <svg viewBox={viewBox} preserveAspectRatio="xMidYMid meet" role="img" aria-label={label}>
-        <Defs />
-        {children}
-      </svg>
-      {cap && <figcaption className="cap">{cap}</figcaption>}
-    </figure>
   );
 }

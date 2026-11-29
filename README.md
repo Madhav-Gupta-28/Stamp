@@ -19,22 +19,12 @@ something away:
 | **Borrow against it** | the shares, plus cash | a debt that can be **liquidated**, and on X Layer not yet one that can be drawn |
 | **Split it** *(Stamp)* | whichever half you want, and cash for the other | **the half you sold, and nothing beyond it** — there is no debt to liquidate |
 
-Lending is not a straw man, and as of 22 November 2026 it is not off-chain either. **Levra**
-(another entry in this hackathon) deployed Morpho markets on X Layer mainnet against
-`0xa8ddb5Cd…50D5` — **the same wrapped NVIDIA token series #4 escrows** — at a 62.5%
-liquidation threshold. Measured on X Layer today, every one of its eight markets holds
-**nothing**:
-
-```
-cast call 0xeb00C490E888286357dC5B0a35D37D9260D11Ab5   "market(bytes32)(uint128,uint128,uint128,uint128,uint128,uint128)"   0x198bc6185b1da4e17abc2eba61a01d60c07959cb9a31ac5ce6dc6985835871d9   --rpc-url https://rpc.xlayer.tech
-# 0 0 0 0 1795305698 0   <- supplied, shares, borrowed, shares, created, fee
-```
-
-So the honest version of this row is not "nobody lends on X Layer". It is that the loan
-against this exact token now **exists and is empty**, which bounds how much it can be
-borrowed against — and leaves the liquidation in place whenever it is funded. Off X Layer the
-same shape is live and used: NVDAx is collateral on Kamino, NestUSD (65% LTV), Kraken's vaults
-and Bybit. Every one of them can be liquidated.
+Lending is not a straw man, and since 22 November it is not off X Layer either: **Levra**
+deployed Morpho markets here against `0xa8ddb5Cd…50D5`, **the same wrapped NVIDIA series #4
+escrows**, at a 62.5% liquidation threshold. All eight of them are empty — so the route exists,
+cannot be drawn, and still liquidates once funded. Two `cast` calls and the full reckoning are
+in [BUSINESS.md](./BUSINESS.md#the-demand-is-already-proven-by-the-thing-we-are-not). Off X Layer the same shape is
+live and used: Kamino, NestUSD (65% LTV), Kraken's vaults, Bybit — every one liquidates.
 
 And splitting is not a new trade, only a new way to settle one. Selling the upside is a
 **covered call** — income on shares you were going to sit on anyway. Buying it is a **call** —

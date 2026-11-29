@@ -237,7 +237,7 @@ without the fix.
 | 4 | `StampSeries` has **153 bytes** of growth before `SeriesDeployer` exceeds EIP-170. | watched: `verify.sh` prints the margin, `make sizes` fails the build |
 | 5 | **Latched (sequential) circuits are refused at registration.** | a design boundary, not a gap: a latch buys only *unbounded* history, which needs a keeper — §4.5 exists to refuse one |
 | 6 | Data Streams (`SourceKind.DataStreamsV3`) is refused at registration. | the push-feed path is what ships |
-| 7 | `forge lint` reports 71 style/typecast advisories (40 in `src/`). | reported by `verify.sh`, not enforced |
+| 7 | `forge lint` reports **77** style/typecast advisories (**35** in `src/`); every `unused-import` it found has been removed. | reported by `verify.sh`, not enforced |
 | 8 | **Claims can be held shut ~25 days** by repeated legitimate challenges (A-1). | accepted and bounded; one transaction by anyone owed money ends it |
 | 9 | **The deployed factory is one commit behind `src/`** (it predates A-2's fix), and `verify.sh` does not compare bytecode to source. | stated in [DEPLOYMENTS.md](./DEPLOYMENTS.md); not redeployed, because the live opener's code is fixed and cannot begin reverting |
 | 10 | **TapeSend cannot be used on X Layer by its own specification.** The DeWEB hub's implementation slot holds `0xf6b86f44…9261`; TAP-10 lists `0xdCC57797…F9C6` as Current, and §13.8 says a client MUST NOT send. Implemented in full and refusing. | §3.23, §16.34; not ours to fix |
