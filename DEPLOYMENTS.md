@@ -357,7 +357,7 @@ including hostile input — and `./verify.sh` runs it.
 
 | | |
 | --- | --- |
-| **DeWEB term sheet** | `tools/termsheet.py publish --series <addr>` prints the three ready-to-sign commands, and the rendered page's SHA-256 already matches the chain's `termsDigest`. **Blocked on money, not code:** opening circuit #2's container costs **0.08 OKB** and the maker holds **0.0725**. |
+| **DeWEB term sheet** | `tools/termsheet.py publish --series <addr>` prints the three ready-to-sign commands, and the rendered page's SHA-256 already matches the chain's `termsDigest`. **Blocked on money, not code:** opening circuit #2's container costs **0.08 OKB** and the maker holds **0.040650**, so the shortfall is **0.03935 OKB** (≈ $3.31). It was ~0.01 until circuit #7 and series #5 spent from the same wallet. |
 | **TapeSend receipt** | `tools/tapesend.py notify --series <addr>` builds the whole message and **refuses to send**. TAP-10 §13.8 accepts the hub only when its implementation slot holds the address the TAP lists as Current; X Layer's holds `0xf6b86f44…9261` where TAP-10 lists `0xdCC57797…F9C6`. See [§16.34](./ARCHITECTURE.md#1634-tapesends-hub-on-x-layer-is-not-the-implementation-tap-10-lists). **Not ours to fix.** |
 
 Both want the **same** container opened — circuit #2's, at

@@ -241,7 +241,7 @@ without the fix.
 | 8 | **Claims can be held shut ~25 days** by repeated legitimate challenges (A-1). | accepted and bounded; one transaction by anyone owed money ends it |
 | 9 | **The deployed factory is one commit behind `src/`** (it predates A-2's fix), and `verify.sh` does not compare bytecode to source. | stated in [DEPLOYMENTS.md](./DEPLOYMENTS.md); not redeployed, because the live opener's code is fixed and cannot begin reverting |
 | 10 | **TapeSend cannot be used on X Layer by its own specification.** The DeWEB hub's implementation slot holds `0xf6b86f44…9261`; TAP-10 lists `0xdCC57797…F9C6` as Current, and §13.8 says a client MUST NOT send. Implemented in full and refusing. | §3.23, §16.34; not ours to fix |
-| 11 | **The DeWEB term sheet is built and not published.** `tools/termsheet.py publish` prints the three ready-to-sign commands and the page's digest already matches the chain, but opening the container costs **0.08 OKB** and the maker holds **0.0725**. | blocked on ~0.01 OKB, nothing else |
+| 11 | **The DeWEB term sheet is built and not published.** `tools/termsheet.py publish` prints the three ready-to-sign commands and the page's digest already matches the chain, but opening the container costs **0.08 OKB** and the maker holds **0.040650**. | blocked on **0.03935 OKB** (≈ $3.31), nothing else. This gap was ~0.01 OKB until circuit #7 and series #5 spent from the same wallet — re-read, not recalled |
 
 ---
 
