@@ -3,7 +3,7 @@
 A line-by-line review of `src/` (2,280 lines, ten contracts) against
 [ARCHITECTURE.md](./ARCHITECTURE.md), plus an attempt to break the protocol and each of its five
 external integrations. This is the second such pass; the first ran on 19–20 November and its
-findings are [§16.25–§16.28](./ARCHITECTURE.md#16-claims-this-document-made-that-turned-out-to-be-wrong).
+findings are [§16.25–§16.28](./ARCHITECTURE.md#16-corrections--claims-that-were-wrong-and-how-they-were-caught).
 
 > **Scope note, added later.** This pass reviewed `src/` as it stood on 21 November. The tree has
 > grown since — it is **15 files and 2521 lines** today, having gained `StampPriceAttestor` and the
@@ -27,7 +27,7 @@ arithmetic. Nothing found puts deposited collateral at risk.
 **Low. Liveness only; no funds at risk, and any party owed money ends it in one transaction.**
 
 `challenge` refuses an observation that does not **strictly** reduce `observedDrift` — that is the
-rule that stopped the sideways walk ([§16.26](./ARCHITECTURE.md#16-claims-this-document-made-that-turned-out-to-be-wrong)).
+rule that stopped the sideways walk ([§16.26](./ARCHITECTURE.md#16-corrections--claims-that-were-wrong-and-how-they-were-caught)).
 It then sets `challengeUntil = block.timestamp + CHALLENGE_WINDOW`, and nothing caps how many
 times that may happen. `_claim` requires `isFinal()`, so every extension postpones every claim.
 
@@ -59,7 +59,7 @@ transaction, is the wrong trade. It is recorded as
 [§14 item 17](./ARCHITECTURE.md#14-open-items-and-known-limits) with the bound stated, so an
 author choosing `window` knows what they are choosing: **the worst-case delay is one hour per
 distinct improving reading the feed can supply inside the window.** A tight window is therefore
-not only harder to settle ([§16.29](./ARCHITECTURE.md#16-claims-this-document-made-that-turned-out-to-be-wrong))
+not only harder to settle ([§16.29](./ARCHITECTURE.md#16-corrections--claims-that-were-wrong-and-how-they-were-caught))
 but also cheaper to grief.
 
 ---
@@ -116,7 +116,7 @@ Three things were wrong with that sitting in `src/`:
 
 1. **The vault does not use `split`.** `grep` finds callers only in tests. `StampSeries._claim`
    floors **each** leg independently with `mulDiv(amount, weight, ONE)`.
-2. **"The junior claim is the remainder" is exactly what [§16.27](./ARCHITECTURE.md#16-claims-this-document-made-that-turned-out-to-be-wrong)
+2. **"The junior claim is the remainder" is exactly what [§16.27](./ARCHITECTURE.md#16-corrections--claims-that-were-wrong-and-how-they-were-caught)
    retracted** as wrong about the vault, and the reason is structural: the two legs are burned by
    different people at different times, so there is no instant at which both are in hand and
    neither payout can be computed as the other's remainder.
@@ -180,7 +180,7 @@ Each line below was read against the specification, not skimmed.
 - **A taker who splits a fill into many pays marginally less**, because `cost` floors each time.
   Bounded by one quote unit per fill and by `ZeroCost`, which refuses a fill that would pay
   nothing — measured at 30 against 33 across ten fills in
-  [§16.27](./ARCHITECTURE.md#16-claims-this-document-made-that-turned-out-to-be-wrong).
+  [§16.27](./ARCHITECTURE.md#16-corrections--claims-that-were-wrong-and-how-they-were-caught).
 - **`observe` is permissionless and first-come**, so a settler may pick a reading that flatters
   them. That is what `challenge` is for, and A-1 is the cost of having it.
 

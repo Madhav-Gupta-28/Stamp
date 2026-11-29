@@ -351,7 +351,7 @@ The vault settles a real collar: at `S = $250` against a `$220` strike it record
 with nothing stranded. That path has since run twice on mainnet, above. The one
 thing still outstanding is the **DeWEB term sheet**, which is built and unpublished
 — blocked on about 0.01 OKB of gas, and on nothing else.
-[§13](./ARCHITECTURE.md#13-build-order) is the order the rest goes in.
+[§13](./ARCHITECTURE.md#13-build-order--the-18-day-map) is the order the rest goes in.
 
 ## What is not done
 

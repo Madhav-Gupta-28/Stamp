@@ -417,7 +417,19 @@ export const CORRECTIONS = [
       "work of a check. A refusal that comes from somebody else's gate is not a correctness argument.",
     anchor: "1637-a-tool-that-would-have-told-a-stranger-their-instrument-had-settled-when-it-had-not",
   },
+  {
+    claim: "No lender on X Layer takes a tokenised equity.",
+    verdict: "False within six days, because a rival shipped.",
+    how:
+      "Levra deployed eight Morpho markets to X Layer on 22 November, two of them against the " +
+      "very wNVDAx token series #4 escrows, at a 62.5% liquidation threshold. The sentence was " +
+      "in four places including this site's own landing page, and no check here could have " +
+      "caught it: all 94 interrogate what we or TapeOut deployed. All eight markets read zero " +
+      "supplied, so the claim is now that the loan exists, cannot be drawn, and still " +
+      "liquidates — narrower, and a better argument than the absence was.",
+    anchor: "1638-no-lender-on-x-layer-takes-tokenised-equity-wrong-within-six-days-because-a-rival-shipped",
+  },
 ] as const;
 
 /** How many corrections ARCHITECTURE.md §16 actually holds. */
-export const CORRECTION_COUNT = 37;
+export const CORRECTION_COUNT = 38;

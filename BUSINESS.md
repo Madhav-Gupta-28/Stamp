@@ -186,7 +186,7 @@ risk shape, and it is the one a holder who cannot stomach a liquidation actually
 
 | Segment | Size | Reachable how |
 | --- | --- | --- |
-| **TapeOut circuit designers** | **100** public projects building on TapeOut, from 93 distinct owners ([§3.12](./ARCHITECTURE.md#312-the-competitive-field-on-tapeout-measured)) | They are on GitHub and X today. Every one already knows how to tape out a circuit; none of them has a way to earn from one |
+| **TapeOut circuit designers** | **119** public projects building on TapeOut, measured 29 Nov ([§3.12](./ARCHITECTURE.md#312-the-competitive-field-on-tapeout-measured)) | They are on GitHub and X today, and every one already knows how to tape out a circuit. Two — Fusebox and Sworn — already pay their circuit's author, so the market is proven rather than hypothetical; what neither pays for is a **payoff**, because their circuits decide whether money moves or how a fund allocates, not how a deposit divides between two bearer claims |
 | **X Layer DeFi users** | the chain's existing OKB/USDT holders | A collar on OKB needs no equity market, only a Chainlink feed, and X Layer has one |
 | **Structured-product desks** | the people who sell collars, barriers and autocallables off-chain today | Later. They need a real underlying with real depth, which is section 4.2 |
 
@@ -208,8 +208,9 @@ yet**, and we measured that ourselves rather than discovering it later:
 - WBTC has roughly **$126** of liquidity on the chain ([§3.18](./ARCHITECTURE.md#318-what-x-layer-will-actually-sell-you-measured-on-20-november)).
 
 Series #1–#3 therefore use an openly mintable stand-in, labelled as such everywhere it appears.
-**Series #4 does not**: it escrows real `wNVDAx`, bought from the only pool on the chain that
-holds any, which is how we know how thin that pool is.
+**Series #4 does not**: it escrows real `wNVDAx`, bought from the only pool we could find on
+the chain holding any when we measured on 25 November, which is how we know how thin that pool
+is.
 
 And the thinness is the opportunity rather than a caveat. Measured live on the landing page:
 

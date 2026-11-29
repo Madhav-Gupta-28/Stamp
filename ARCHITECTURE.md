@@ -1075,13 +1075,31 @@ about **fifty-five** public ones. That error is retracted in
 | **Forgeout**, **PinCheck**, **Netlist**, **TapeProof** | Compiler, upgrade-diff, REF pre-flight, offline prover | Tooling beneath the instrument layer rather than competition in it. |
 | **OpenGate**, **Covenant**, **TapeRNG**, **Latch**, **StockRun** | Staking, tax routing, randomness, DCA vaults, supplier payouts | A circuit decides *whether* money moves. None computes *how much*. |
 
-**What the sweep establishes, and it is the claim that matters:** of **100** public
-projects — the exact count on 26 November 2026 of GitHub repositories whose
-description names both X Layer and TapeOut, from 93 distinct owners, 44 of them
-publishing a live link — **zero are derivatives, structured products or
-instruments**, and **zero settle against a payoff written by a stranger and never
-reviewed**. Every other
-project tapes out its own circuit and trusts it. Series #1 settling against Cerebr's
+**Re-measured again on 29 November 2026, and the count moves fast enough to matter:**
+the identical query returns **119** repositories, up from 100 three days earlier; 249
+if the search includes READMEs, of which **94 were pushed in the last four days and 44
+publish a live link**. So the serious denominator is roughly **44 entries for 11
+slots**, and it is still rising a week before the deadline. Any sentence in this
+document of the form "nobody has done X" is therefore the first thing to re-check
+before submitting — one of them was already made false by a rival shipping, and the
+correction is in [§16.38](#1638-no-lender-on-x-layer-takes-tokenised-equity-wrong-within-six-days-because-a-rival-shipped).
+
+**What the sweep establishes, and it is the claim that matters:** across those **119**
+public projects — GitHub repositories whose description names both X Layer and
+TapeOut — **zero are derivatives, structured products or instruments**, and **zero
+settle against a payoff written by a stranger and never reviewed**. Every other
+project tapes out its own circuit and trusts it.
+
+Two entries now come close enough to name. **Sworn** (`neromtoobad`) launches
+tokenised-stock funds whose rebalancing rules are sealed in a TapeOut chip, and pays
+the chip's holder through `ownerOf` with a royalty to a forked chip's parent — our
+revenue model, with inheritance on top. A fund is still not a derivative: there is no
+two-sided claim, no expiry and no price-contingent split, so the circuit chooses an
+allocation rather than dividing a payoff between two bearer instruments. **Levra**
+(`wngstnr-code`) is margin on tokenised stocks, deployed to X Layer on 22 November,
+and is the closest thing on this chain to an alternative a holder would actually
+weigh — which is why it is now named in the problem table rather than abstracted into
+"lending". Series #1 settling against Cerebr's
 circuit 16 — a circuit we did not write, cannot change and have never read — appears
 to be unique in the field, and it is the whole point of
 [§4.2](#42-the-separation-that-makes-an-open-instrument-set-safe).
@@ -4746,3 +4764,43 @@ should not be constructible even for display.
 > are sending is true. *A gate someone else put in your path is not your correctness argument —
 > and when it is the only thing between your tool and a false statement, you have not written a
 > check, you have been lucky.*
+
+### 16.38 "No lender on X Layer takes tokenised equity." Wrong within six days, because a rival shipped
+
+The problem table at the top of README.md, the landing page's callout, BUSINESS.md §4.1 and a
+comment in `web/components/Options.tsx` all said that the third thing a holder can do with a
+tokenised share — borrow against it — is unavailable on this chain. It was measured, it was
+sourced, and it was true when written on 23 November.
+
+On **22 November**, four days *before* that sentence was last edited, **Levra** deployed eight
+Morpho markets to X Layer mainnet. Two of them are NVDA long and short against
+`0xa8ddb5Cd96b5222AFe198316E9A57CAA642850D5` — **the same wrapped NVIDIA token series #4
+escrows** — at a 62.5% liquidation threshold, with sources verified on Sourcify. The sentence
+was false, in four places, in the paragraph a judge reads first, and nothing in `verify.sh`
+could have caught it: every one of its 94 checks interrogates something we deployed or something
+TapeOut deployed, and none of them can know what a stranger shipped yesterday.
+
+Measured rather than simply reversed. Morpho on X Layer is
+`0xeb00C490E888286357dC5B0a35D37D9260D11Ab5` — *not* the address it holds on Base, which is the
+first thing we got wrong while checking this — and all eight markets read empty:
+
+```
+market(0x198bc618…71d9)  ->  0 0 0 0 1795305698 0
+                             supplied, shares, borrowed, shares, created, fee
+```
+
+So the corrected claim is narrower and **stronger** than the one it replaces: the debt route to
+X Layer now exists, holds nothing, cannot be drawn at any size, and still carries a liquidation
+the moment it is funded. That is a better argument for splitting than the absence was, because
+the alternative is now concrete instead of hypothetical — and Levra's own README makes our case
+for us, opening on the risk that a leveraged position *"can open far past its liquidation price
+on Monday morning"* when the reference market is shut. A structure with no debt cannot have that
+risk, and now there is something live on the same chain, against the same token, to say it
+about.
+
+> **The lesson:** an absence claim is the only kind a competitor can falsify without touching
+> your code. Every other claim here is anchored to a transaction, a code hash or a test, all of
+> which `verify.sh` re-reads; *"nobody does X"* is anchored to the rest of the world and decays
+> on someone else's schedule. It is also the claim a judge who knows the field is likeliest to
+> catch. **Re-measure every absence sentence immediately before submitting, and prefer the
+> narrow form that stays true.**
