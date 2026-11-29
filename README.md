@@ -98,20 +98,20 @@ cannot block.
 | | |
 | --- | --- |
 | **Try it, no wallet** | <https://stamp-xlayer.vercel.app/app#try> — name a settlement price; TapeOut's own interpreter runs the netlist and returns the split. Nothing moves. |
-| **Take a live offer** | <https://stamp-xlayer.vercel.app/orders> — two offers rest on mainnet: **1,004.95 legs on series #3** (read live on the site, so this figure moves), and **0.0132 legs of a real NVIDIA collar on series #4**, both at 1 sQUOTE each. The quote asset has a public faucet, so this costs you gas and nothing else. |
+| **Take a live offer** | <https://stamp-xlayer.vercel.app/orders> — **three** offers rest on mainnet, all at 1 sQUOTE a leg: **1,004.95 legs on series #3**, **0.0132 legs of a real NVIDIA collar on series #4**, and **100 legs on series #5**, the collar that settles against Chainlink. Every figure is read live on the site, so they move. The quote asset has a public faucet, so taking one costs you gas and nothing else. |
 | **TapeOut processor** | [`0xCc42b53B967F341534F285010F4ffF67107B958a`](https://www.okx.com/web3/explorer/xlayer/address/0xCc42b53B967F341534F285010F4ffF67107B958a) — CPU #436, ours, created on mainnet |
 | **Circuit IDs, and who each is for** | **#1** `min(x, 22000)` — the reference collar · **#2** the **$50,000 BTC collar**, for a holder who wants a floor through a drawdown; settles series #2 and #3 · **#3** `cmp24` and **#4** `mux24` — standard cells, for anyone composing a payoff rather than writing one · **#5** `min24`, REF-composed, for an author who wants a collar built from parts they did not pay to mint · **#6** the **$156.00 NVIDIA collar**, for someone holding tokenised NVDA through earnings who wants the floor but not the whole bet · **#7** the **$70.00 OKB collar**, for a holder of the chain's own asset — the one instrument whose price source we do not operate |
 | **Instruments** | #1 [`0x7527…a903`](https://www.okx.com/web3/explorer/xlayer/address/0x752706fF54C93C2Bd699578b31D58c459138a903) settled · #2 [`0x865a…1cC6`](https://www.okx.com/web3/explorer/xlayer/address/0x865a6a7575fA788e4C591904E694a93F605e1cC6) settled · **#3 [`0xeB8A…8d70`](https://www.okx.com/web3/explorer/xlayer/address/0xeB8A7e010E725026a0d5D51545e139213FAC8d70) open** · **#4 [`0xEC10…04ad`](https://www.okx.com/web3/explorer/xlayer/address/0xEC10A1C759B7Ba6d292E2fa6DaBe08040f8c04ad) open, on real NVIDIA** · **#5 [`0xD1b9…99AD`](https://www.okx.com/web3/explorer/xlayer/address/0xD1b9a66A8f8377Ad2bbcc4F5c4a5Cb01028199AD) open, settles against Chainlink on 1 Dec** |
 | **TapeOut used** | **Circuits** — every settlement calls the processor's `eval` on chain, in the settling transaction. **Processor factory** — we bought BEM, created CPU #436 and taped out **seven** circuits. **Transistors** — **834** minted and burned. **REF composition** — circuit #5 burns 0 transistors and still reports its resolved 385 gates. **ERC-6551 containers** — the circuit's container is the instrument's term-sheet host. **TapeSend** — implemented to TAP-10 Part III, and refusing to send for the reason below. |
 | **A real tokenised equity** | **Series #4 holds wNVDAx — real wrapped NVIDIA stock, not a stand-in.** Split at $156.00 by circuit #6, a chip we taped out for eleven cents and proved on all 16,777,216 inputs. `eval(6, 0x204e00)` returns `0xf03c00` on X Layer's own interpreter: 20,000 cents in, clamped to 15,600. |
-| **And the oracle we run, said plainly** | Series #1–#3 settle against **Chainlink** and need no trust in us. Series #4 cannot: **every third-party equity price on X Layer is paywalled or absent, and we measured all eight routes** ([/proof#oracle](https://stamp-xlayer.vercel.app/proof#oracle)). So it declares `StampPriceAttestor`, which names itself on chain — `description()` returns *"NVDA / USD (Stamp first-party attestation, **NOT a decentralised oracle**)"*. No owner, no pause, immutable publisher. The key chooses **which prices exist**, not **which one settles**: anyone may replace a settlement with a reading closer to the declared instant. |
-| **And the instrument reachable today** | **A collar on OKB needs no equity market and no oracle of ours.** Chainlink's `OKB / USD` is live on X Layer at [`0x4Ff3…e7BE`](https://www.okx.com/web3/explorer/xlayer/address/0x4Ff345b18a2bF894F8627F41501FBf30d5C5e7BE) — free to read, open to anyone, `description()` returning *"OKB / USD"* — which is the same path series #1–#3 already settle through. The NVIDIA series is the **hard case**, kept because it is the one that proves the design on a real tokenised equity; the oracle caveat above is the price of that choice, not a limit of the design. |
+| **And the oracle we run, said plainly** | Series #1–#3 **and #5** settle against **Chainlink** and need no trust in us. Series #4 cannot: **every third-party equity price on X Layer is paywalled or absent, and we measured all eight routes** ([/proof#oracle](https://stamp-xlayer.vercel.app/proof#oracle)). So it declares `StampPriceAttestor`, which names itself on chain — `description()` returns *"NVDA / USD (Stamp first-party attestation, **NOT a decentralised oracle**)"*. No owner, no pause, immutable publisher. The key chooses **which prices exist**, not **which one settles**: anyone may replace a settlement with a reading closer to the declared instant. |
+| **And the instrument reachable today** | **It is built, and it is series #5.** A collar on OKB needs no equity market and no oracle of ours: Chainlink's `OKB / USD` is live on X Layer at [`0x4Ff3…e7BE`](https://www.okx.com/web3/explorer/xlayer/address/0x4Ff345b18a2bF894F8627F41501FBf30d5C5e7BE) — free to read, open to anyone, `description()` returning *"OKB / USD"* — which is the same path series #1–#3 already settle through. Series #5 observes on **1 December**, so it is also the only instrument that can complete a third full lifecycle inside the event. The NVIDIA series is the **hard case**, kept because it is the one that proves the design on a real tokenised equity; the oracle caveat above is the price of that choice, not a limit of the design. |
 | **What nobody outside has done yet** | **No wallet outside this project has taken an offer.** Stated here rather than left to be noticed: the two settled lifecycles used two wallets, both ours, and on series #3 we hold circuit 2 so that fee returned to us — all of it disclosed in [BUSINESS.md](./BUSINESS.md). What *is* third-party is the **payoff**: series #1 settles against a circuit [Cerebr](https://www.okx.com/web3/explorer/xlayer/address/0xB04EB79D1A5EECaabAAfF7B77d7c27578EE693FF) wrote, which we cannot change and have never read. The door to the rest is as cheap as we can make it — 1 sQUOTE a leg, quote asset with a public faucet, so taking one costs gas and nothing else. |
 | **Business model** | [BUSINESS.md](./BUSINESS.md) — the author fee, **already running**: series #3 deposited 1,000 and minted 995, and the 5 went to whoever holds circuit 2. It fired again on **series #4, against real tokenised NVIDIA**: 13,241,584,659,653,276 in, 13,175,376,736,355,010 of claims out, the 66,207,923,298,266 difference being exactly 0.50% to `ownerOf(6)`. Capped at 0.50% in code, unchangeable, and Stamp itself takes nothing. |
 | **If this site disappears** | Nothing stops. The page holds no keys, runs no backend and stores nothing; every figure on it is an `eth_call`, and taking, minting, cancelling and claiming are all callable straight from the chain with `cast`. Nothing in the protocol has an owner — not the factory, not a series, not the interpreter, whose beacon has had its ownership renounced. |
 | **Upstreamed to the spec** | [TapeOutProtocol/TAPs#107](https://github.com/TapeOutProtocol/TAPs/pull/107) — TAP-02 says its X Layer contracts have not been read. We read them, and the **circuit beacon's ownership is renounced**, so evaluation there is already immutable. That contradicts the REF-targets bullet in its Security Considerations and splits its open question 1: *the factory is sealed* and *evaluation is immutable* are separable, and on X Layer only the second has happened — the factory still returns `owner() == 0xB3D85b…3138`. |
 | **Verify everything** | `./verify.sh` re-runs every claim in this repository against live X Layer. |
-| **Built during the event** | First commit 2026-11-19 — `git log --reverse` — with mainnet sessions on 20 and 23 November. All of Stamp is event work. |
+| **Built during the event** | First commit 2026-11-19 — `git log --reverse` — with mainnet sessions on **20, 23, 25 and 27 November**. All of Stamp is event work. |
 | 中文 | [README.zh.md](./README.zh.md) |
 
 > **[ARCHITECTURE.md](./ARCHITECTURE.md) is the specification.** It is complete enough to build
@@ -358,26 +358,29 @@ thing still outstanding is the **DeWEB term sheet**, which is built and unpublis
 A list of what works is only worth anything beside one of what does not. The site links here
 for this section, so it is kept current rather than written once.
 
-- **No wallet outside this project has taken an offer.** Two lifecycles have settled and both
-  used our wallets. What *is* third-party is the payoff: series #1 settles against a circuit
+- **No wallet outside this project has taken an offer.** Every lifecycle that has settled so far
+  used our wallets, and the escrowed balance still equals the full junior supply on all three
+  open series — which is the on-chain way of saying nobody else has taken one. What *is*
+  third-party is the payoff: series #1 settles against a circuit
   [Cerebr](https://www.okx.com/web3/explorer/xlayer/address/0xB04EB79D1A5EECaabAAfF7B77d7c27578EE693FF)
   wrote, which we cannot change and have never read. The door to the rest is 1 sQUOTE a leg
   against a quote asset with a public faucet, so being first costs a stranger gas.
-- **The Chainlink Data Streams path is implemented and deliberately gated off.** On X Layer
-  `s_feeManager()` and `s_accessController()` are both zero, so verification is free and open to
-  anyone — what is missing is a signed report to push through `verify` once, and fetching one
-  needs credentials. Registration refuses `DataStreamsV3` rather than ship a path that would
-  always quietly take its fallback.
 - ~~The TAP-02 pull request.~~ **Made on 27 November:**
   [TapeOutProtocol/TAPs#107](https://github.com/TapeOutProtocol/TAPs/pull/107). Still open, and
   it is theirs to accept or reject. The X Layer **conformance run** was deliberately left out of
   it — a different claim and a much bigger diff — and is offered there as a follow-up.
-- **The Chainlink Data Streams path is cut for this event, not abandoned.** It was named in
-  [§13.1](./ARCHITECTURE.md#131-what-gets-cut-first-if-something-has-to-be) as the first thing
-  to go if something had to, because it is the only step with a dependency outside our control,
-  and the credential did not arrive.
+- **The Chainlink Data Streams path is implemented, gated off, and cut for this event.** On
+  X Layer `s_feeManager()` and `s_accessController()` are both zero, so verification is free and
+  open to anyone — what is missing is a signed report to push through `verify` once, and fetching
+  one needs credentials that never arrived. Registration refuses `DataStreamsV3` rather than ship
+  a path that would always quietly take its fallback.
+  [§13.1](./ARCHITECTURE.md#131-what-gets-cut-first-if-something-has-to-be) named it as the first
+  thing to cut if something had to, because it is the only step with a dependency outside our
+  control. It was.
 - **Series #4 settles against a price we publish**, because every third-party equity feed on
-  X Layer is paywalled or absent. Series #1–#3 settle against Chainlink and need no trust in us.
+  X Layer is paywalled or absent. Series #1–#3 and **#5** settle against Chainlink and need no
+  trust in us — series #5 exists precisely so the mechanism has a live instrument with nothing of
+  ours in its price path.
 
 ---
 
