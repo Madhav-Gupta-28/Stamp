@@ -301,7 +301,7 @@ only to stay **open**, so that reading is not the only thing a stranger can do w
 | Mint the collateral | `0x70de5a94b84d667128ad78f9e9708e787c59764514c98997274331d4bbf39eae` |
 | Approve | `0x14fe24cf0d87c714f20fcd0745a089cfd8226cfaa52cf58390e05d65d9bf8be5` |
 | Open the offer | `0xa4d9f1edfc1d93e185715c366c2651c688105e35e9e424bf1701c0d951ea052a` |
-| Resting | **995 legs**, ask **1 sQUOTE** per whole leg, quote `0x2a3074dB80DC6e6B68Ff88EF0E56833Bcea52121` |
+| Resting **at creation** | **995 legs**, ask **1 sQUOTE** per whole leg, quote `0x2a3074dB80DC6e6B68Ff88EF0E56833Bcea52121`. Topped up to **1,004.95** later the same week — see "Keeping the floor, exercised" below |
 | `observeAt` | `1803193377` — **2027-02-21T07:02:57Z** |
 | `authorFeeBps` | **50**, the protocol maximum of 0.50% |
 | Cost | 0.000164 OKB |
@@ -463,7 +463,7 @@ The author fee fired on a real equity: **13,241,584,659,653,276** deposited,
 exactly 0.50% to `ownerOf(6)`.
 
 Series #4 declares an oracle we operate, because every third-party equity price on X Layer
-is closed — eight routes, measured, in `ORACLE_ROUTES` and on `/verify#oracle`.
+is closed — eight routes, measured, in `ORACLE_ROUTES` and on `/proof#oracle`.
 
 ### Keeping the floor, exercised
 

@@ -43,9 +43,6 @@ library PayoffCircuit {
     ///      ARCHITECTURE.md section 16.8.
     uint256 internal constant ONE = 1e18;
 
-    /// @notice The widest numerator a circuit may return; registration caps `nOut` at 64 bits.
-    uint256 internal constant MAX_OUT_BITS = 64;
-
     /// @notice Circuits are read under a gas cap so a pathological netlist cannot consume the
     ///         block. A REF costs ~31,600 gas and a gate ~2,303, against a 210,000,000 limit.
     uint256 internal constant DEFAULT_GAS_CAP = 30_000_000;
@@ -161,7 +158,8 @@ library PayoffCircuit {
     /// @dev Outputs are bit-packed LSB-first (TAP-02 section 5), so the byte string is a
     ///      little-endian unsigned integer. Masking to `nOut` bits discards the padding bits of
     ///      the final byte, which the specification requires to be zero but which this does not
-    ///      assume. `nOut` is capped at 64 at registration, so the result always fits.
+    ///      assume. `nOut` is capped at 64 by `Instrument.MAX_OUT_BITS` at registration, so the
+    ///      result always fits.
     function _toUint(bytes memory out, uint32 nOut) private pure returns (uint256 v) {
         for (uint256 i = out.length; i > 0; --i) {
             v = (v << 8) | uint256(uint8(out[i - 1]));

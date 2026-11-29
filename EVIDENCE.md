@@ -2,18 +2,22 @@
 
 Every claim Stamp makes, and the thing on chain or in this repository that proves it. Nothing
 here is asserted from memory: each row names a mainnet transaction, a named test, or a check in
-`./verify.sh`, and `./verify.sh` re-runs **84 of them** (87 with `--full`) against live X Layer on every invocation.
+`./verify.sh`, and `./verify.sh` re-runs **94 of them** (96 with `--full`) against live X Layer on
+every invocation. Every address and hash below links to the explorer, so no claim here needs to be
+taken on trust.
 
 Read with [ARCHITECTURE.md](./ARCHITECTURE.md) (the specification and the reasoning) and
 [DEPLOYMENTS.md](./DEPLOYMENTS.md) (the live record). This file is the index between them.
 
 - **Chain:** X Layer mainnet, chain id **196**
-- **Dates:** built 2026-11-19 → 2026-11-23; mainnet sessions on **20 Nov** (18 transactions) and
-  **23 Nov** (4). Both dates are the chain's, read back from the blocks in section 2
+- **Dates:** first commit 2026-11-19. Mainnet sessions on **20 Nov** (18 transactions),
+  **23 Nov** (4), **25 Nov** (the attestor, circuit #6 and series #4) and **27 Nov** (circuit #7
+  and series #5). Every date is the chain's, read back from the blocks below
 - **Site:** <https://stamp-xlayer.vercel.app>
-- **Total real spend:** **0.029942 OKB** (≈ $2.43) and **0.14 BEM**, from a 0.1 OKB float.
-  A further **0.025 OKB** left the float to buy the wNVDAx that series #4 escrows — an asset
-  the vault holds, not a cost, so it is on its own line rather than folded into the total
+- **Total real spend:** **0.031358 OKB** (≈ $2.64 at Chainlink's $84.08) and **0.15 BEM**, from
+  a 0.1 OKB float. A further **0.025 OKB** left the float to buy the wNVDAx that series #4
+  escrows — an asset the vault holds, not a cost, so it is on its own line. Reconciled against
+  the live wallet balances in section 6
 
 ---
 
@@ -23,44 +27,70 @@ Read with [ARCHITECTURE.md](./ARCHITECTURE.md) (the specification and the reason
 
 | What | Address | Created by |
 | --- | --- | --- |
-| `StampFactory` | `0x162942242A8DFED144fD7a756AA8c6c6849f999C` | deployment session, 20 Nov |
-| `SeriesDeployer` | `0x58a446b2D88eD67ac4151C50756E80E64D5D8fE4` | " |
-| `StampLens` | `0xeC6dD80879aC41aDbC2e3c9d7a6f5DE4Fa669De7` | " |
-| library `CircuitPin` | `0x062e3353Dc346d4E9E8218747212166f6F5D1DA9` | " |
-| library `Observation` | `0x0C100601F9fDD570bdc8e3206F3BaB5279453db2` | " |
-| library `PayoffCircuit` | `0xC16dbB9a2a95D46555266e84ac6AC6eAa33449da` | " |
+| `StampFactory` | [`0x162942242A8DFED144fD7a756AA8c6c6849f999C`](https://www.okx.com/web3/explorer/xlayer/address/0x162942242A8DFED144fD7a756AA8c6c6849f999C) | deployment session, 20 Nov |
+| `SeriesDeployer` | [`0x58a446b2D88eD67ac4151C50756E80E64D5D8fE4`](https://www.okx.com/web3/explorer/xlayer/address/0x58a446b2D88eD67ac4151C50756E80E64D5D8fE4) | " |
+| `StampLens` | [`0xeC6dD80879aC41aDbC2e3c9d7a6f5DE4Fa669De7`](https://www.okx.com/web3/explorer/xlayer/address/0xeC6dD80879aC41aDbC2e3c9d7a6f5DE4Fa669De7) | " |
+| library `CircuitPin` | [`0x062e3353Dc346d4E9E8218747212166f6F5D1DA9`](https://www.okx.com/web3/explorer/xlayer/address/0x062e3353Dc346d4E9E8218747212166f6F5D1DA9) | " |
+| library `Observation` | [`0x0C100601F9fDD570bdc8e3206F3BaB5279453db2`](https://www.okx.com/web3/explorer/xlayer/address/0x0C100601F9fDD570bdc8e3206F3BaB5279453db2) | " |
+| library `PayoffCircuit` | [`0xC16dbB9a2a95D46555266e84ac6AC6eAa33449da`](https://www.okx.com/web3/explorer/xlayer/address/0xC16dbB9a2a95D46555266e84ac6AC6eAa33449da) | " |
 
 ### Our own silicon
 
 | What | Address / id | Transaction |
 | --- | --- | --- |
-| Buy 0.1375 BEM for 0.0172 OKB | Uniswap v3 BEM/WOKB, 1% | `0xa94357520fd9650209d25f7b2458e5c2451c2deb52ceaed817adaac1adba0c47` |
-| **Stamp processor** (CPU #436) | `0xCc42b53B967F341534F285010F4ffF67107B958a` | `0x89a7bccd4eec0d019a5878b4799d5a0434e5adffb5c031d9f708208088bd3e1f` |
-| **Stamp transistors** (`mintPrice` 0) | `0x168B2f9Bd80444b85783202455EFb54C7D80feD6` | — returned by `createCPU` |
-| Mint 112 transistors | — | `0xf23f530c8d9677f20e3156b620745c7c9b962698474465cee7b201bd2e47d608` |
-| **Circuit #1** — collar, `min(x, 22,000)` | 24/24/0, **112 gates** | `0xfdfd9001532fcc624d1623a9cc5a9ed421dc9c025d831faaa80d9a81b578a4a5` |
-| Mint 385 transistors (one fee) | — | `0x54cdf2dae5c7794871883ac0ec458e022ca85207d03a3a4beba1f366101c000a` |
-| **Circuit #3** — `cmp24` | 48/1/0, **312 gates** | `0x887cf34e56316cccff90d744134e9067da768ba922b0692b89d3636231f8dad1` |
-| **Circuit #4** — `mux24` | 49/24/0, **73 gates** | `0x469df7bf1eb2e923133e840ec3aecbe3baec0445f3e53637b8fe9e934e383a48` |
-| **Circuit #5** — `min24`, **composed** | 48/24/0, **385 reported**, 0 burned | `0xab54a5cbf0b62e6b08194314bec3aca07b30e9eb05ad2ab95c6ac344a419adff` |
+| Buy 0.1375 BEM for 0.0172 OKB | Uniswap v3 BEM/WOKB, 1% | [`0xa9435752…`](https://www.okx.com/web3/explorer/xlayer/tx/0xa94357520fd9650209d25f7b2458e5c2451c2deb52ceaed817adaac1adba0c47) |
+| **Stamp processor** (CPU #436) | [`0xCc42b53B967F341534F285010F4ffF67107B958a`](https://www.okx.com/web3/explorer/xlayer/address/0xCc42b53B967F341534F285010F4ffF67107B958a) | [`0x89a7bccd…`](https://www.okx.com/web3/explorer/xlayer/tx/0x89a7bccd4eec0d019a5878b4799d5a0434e5adffb5c031d9f708208088bd3e1f) |
+| **Stamp transistors** (`mintPrice` 0) | [`0x168B2f9Bd80444b85783202455EFb54C7D80feD6`](https://www.okx.com/web3/explorer/xlayer/address/0x168B2f9Bd80444b85783202455EFb54C7D80feD6) | — returned by `createCPU` |
+| Mint 112 transistors | — | [`0xf23f530c…`](https://www.okx.com/web3/explorer/xlayer/tx/0xf23f530c8d9677f20e3156b620745c7c9b962698474465cee7b201bd2e47d608) |
+| **Circuit #1** — collar, `min(x, 22,000)` | 24/24/0, **112 gates** | [`0xfdfd9001…`](https://www.okx.com/web3/explorer/xlayer/tx/0xfdfd9001532fcc624d1623a9cc5a9ed421dc9c025d831faaa80d9a81b578a4a5) |
+| Mint 385 transistors (one fee) | — | [`0x54cdf2da…`](https://www.okx.com/web3/explorer/xlayer/tx/0x54cdf2dae5c7794871883ac0ec458e022ca85207d03a3a4beba1f366101c000a) |
+| **Circuit #3** — `cmp24` | 48/1/0, **312 gates** | [`0x887cf34e…`](https://www.okx.com/web3/explorer/xlayer/tx/0x887cf34e56316cccff90d744134e9067da768ba922b0692b89d3636231f8dad1) |
+| **Circuit #4** — `mux24` | 49/24/0, **73 gates** | [`0x469df7bf…`](https://www.okx.com/web3/explorer/xlayer/tx/0x469df7bf1eb2e923133e840ec3aecbe3baec0445f3e53637b8fe9e934e383a48) |
+| **Circuit #5** — `min24`, **composed** | 48/24/0, **385 reported**, 0 burned | [`0xab54a5cb…`](https://www.okx.com/web3/explorer/xlayer/tx/0xab54a5cbf0b62e6b08194314bec3aca07b30e9eb05ad2ab95c6ac344a419adff) |
+| **Circuit #6** — `min(x, 15,600)`, the $156.00 NVDA collar | 24/24/0, **112 gates**, 784 bytes | [`0x4f9ea3e2…`](https://www.okx.com/web3/explorer/xlayer/tx/0x4f9ea3e214ee21db21ba728b6a53ef57b8a247552d7f3ebd10017cba1e8a5998) |
+| **Circuit #7** — `min(x, 7,000)`, the $70.00 OKB collar | 24/24/0, **113 gates**, 791 bytes | mint [`0xad29d174…`](https://www.okx.com/web3/explorer/xlayer/tx/0xad29d174a8782e587edd5408c94bb8d0d4ca02f4eff61f8afe9395f1b2d5c822), tape-out [`0x84c707e1…`](https://www.okx.com/web3/explorer/xlayer/tx/0x84c707e15d5609748ae40a46d4f6e2fcf8255d4f5933b930d2cbb8f10ee126aa) |
+| `StampPriceAttestor` — NVDA/USD, author-operated and says so on chain | [`0xeC6799ADF9779Ca3709c372bba507aFaeDAeC4E8`](https://www.okx.com/web3/explorer/xlayer/address/0xeC6799ADF9779Ca3709c372bba507aFaeDAeC4E8) | [`0x079f8943…`](https://www.okx.com/web3/explorer/xlayer/tx/0x079f8943fe48f52f6fc24d46df8fd068f33afc671d5bb3cc2a771df1be7a4f1b) |
 
 Circuit **#2** (the BTC collar, `min(x, 5,000,000)` = a $50,000.00 floor) is on the same processor
-and is what series **#2 and #3** settle against.
+and is what series **#2 and #3** settle against. Circuits **#6** and **#7** were each proved on
+all **16,777,216** inputs against TAP-02's unmodified `reference.py` before they were taped out,
+and then asked again on X Layer's own frozen interpreter.
 
-### The standing offer
+### The three instruments that are open right now
 
-| What | Value |
-| --- | --- |
-| **Series #3** | `0xeB8A7e010E725026a0d5D51545e139213FAC8d70` |
-| Floor / upside claims | `0x6fbFAd1e1C9BF1A229EB258D095d4753326e782d` / `0x00DE90F1185186143C9426cb07892f793a129046` |
-| Create | `0xa157bb007fe568e028a0e5367a290c6d27b8d1d7a6383a364d5b2a0a2f2ea75b` |
-| Open the offer | `0xa4d9f1edfc1d93e185715c366c2651c688105e35e9e424bf1701c0d951ea052a` |
-| Resting | **995 legs at 1 sQUOTE each**, takeable by anyone |
-| `observeAt` | 1803193377 — **2027-02-21**, so trading stays open long past judging |
-| `authorFeeBps` | **50** (the protocol maximum, 0.50%) |
+Series 1 and 2 are finished lifecycles, which prove the mechanism and prove nothing to someone who
+arrives today. These three are open, and every one of them has legs resting that a stranger can
+take for the price of gas. All six figures below are read from the chain, not recorded here by
+hand — `./verify.sh` re-reads them on every run.
 
-Series 1 and 2 are finished lifecycles, which proves the mechanism and proves nothing to someone
-who arrives today. This one exists only to stay open.
+| | **Series #3** | **Series #4** | **Series #5** |
+| --- | --- | --- | --- |
+| Vault | [`0xeB8A7e010E725026a0d5D51545e139213FAC8d70`](https://www.okx.com/web3/explorer/xlayer/address/0xeB8A7e010E725026a0d5D51545e139213FAC8d70) | [`0xEC10A1C759B7Ba6d292E2fa6DaBe08040f8c04ad`](https://www.okx.com/web3/explorer/xlayer/address/0xEC10A1C759B7Ba6d292E2fa6DaBe08040f8c04ad) | [`0xD1b9a66A8f8377Ad2bbcc4F5c4a5Cb01028199AD`](https://www.okx.com/web3/explorer/xlayer/address/0xD1b9a66A8f8377Ad2bbcc4F5c4a5Cb01028199AD) |
+| What it is | the $50,000 BTC collar, kept open | a **real** $156.00 NVIDIA collar | the $70.00 OKB collar |
+| Collateral | `sCOLL` (stand-in) | **`wNVDAx`**, a real tokenised equity | `sCOLL` (stand-in) |
+| Circuit | #2, 112 gates | #6, 112 gates | #7, 113 gates |
+| Price source | our attestor | our attestor | **Chainlink `OKB / USD`** |
+| Resting | **1,004.95 legs** | **0.013175 legs** | **100.00 legs** |
+| `observeAt` | 1803193377 — **2027-02-21** | 1804000000 — **2027-03-02** | 1796126400 — **2026-12-01** |
+| `authorFeeBps` | **50** (the 0.50% maximum) | **50** | 0 |
+
+Series #3's claims are [`0x6fbFAd1e1C9BF1A229EB258D095d4753326e782d`](https://www.okx.com/web3/explorer/xlayer/address/0x6fbFAd1e1C9BF1A229EB258D095d4753326e782d) and
+[`0x00DE90F1185186143C9426cb07892f793a129046`](https://www.okx.com/web3/explorer/xlayer/address/0x00DE90F1185186143C9426cb07892f793a129046); it was created by
+[`0xa157bb00…`](https://www.okx.com/web3/explorer/xlayer/tx/0xa157bb007fe568e028a0e5367a290c6d27b8d1d7a6383a364d5b2a0a2f2ea75b), its offer opened by
+[`0xa4d9f1ed…`](https://www.okx.com/web3/explorer/xlayer/tx/0xa4d9f1edfc1d93e185715c366c2651c688105e35e9e424bf1701c0d951ea052a) and topped up by
+[`0x69ce8609…`](https://www.okx.com/web3/explorer/xlayer/tx/0x69ce86091e92648c0ff2e280c36e60b0eae01e42d165b82ce3b14f4494da4e9c) — which is why it rests
+1,004.95 legs and not the 995 it opened with.
+
+Series #4 was created by [`0xa56c35f9…`](https://www.okx.com/web3/explorer/xlayer/tx/0xa56c35f9c9fe2c6b318dcb559fdae84cb85ccb21be2fe71ee45f07e2c062460d)
+and minted and offered by [`0xac0b937c…`](https://www.okx.com/web3/explorer/xlayer/tx/0xac0b937cc6635d7c894f0da7edd73e1e79b463b9c3673ad9c9a97ed89039df2b).
+Series #5's claims are [`0x12a9eBF88D224700E43Cd09CB2d1eDF0AEAE0329`](https://www.okx.com/web3/explorer/xlayer/address/0x12a9eBF88D224700E43Cd09CB2d1eDF0AEAE0329) and
+[`0x6e0B889559Ba61B9CeB5FdBf4FBD837e27C95933`](https://www.okx.com/web3/explorer/xlayer/address/0x6e0B889559Ba61B9CeB5FdBf4FBD837e27C95933), and it settles against Chainlink
+[`0x4Ff345b18a2bF894F8627F41501FBf30d5C5e7BE`](https://www.okx.com/web3/explorer/xlayer/address/0x4Ff345b18a2bF894F8627F41501FBf30d5C5e7BE) — free to read and operated by nobody here.
+
+**Series #5 is the one that answers the oracle objection.** Series #4 holds a real equity but
+declares a price *we* publish; series #5 declares Chainlink's, so its weakest external link is a
+DON rather than a key in our possession. It is also the only series that observes before the
+deadline, which is why it — and not series #3 — can complete a third lifecycle inside the event.
 
 **The author fee is visible here and nowhere else**, because series 1 and 2 set it to zero:
 
@@ -143,12 +173,13 @@ privileged withdrawal and this protocol has none.
 | Layer | What it establishes | Size |
 | --- | --- | --- |
 | **Exhaustive circuit proof** | the payoff is correct on **every** input, not a sample | 16,777,216 inputs for each 24-bit circuit, against TAP-02's reference implementation (`make circuits`) |
-| **Unit tests** | each contract's own rules, including hostile tokens and hostile callers | 17 files, 171 tests |
-| **Fork tests** | the real factory, real feed, real interpreter, real processors | 20 files, 176 tests, all against X Layer state |
+| **Unit tests** | each contract's own rules, including hostile tokens and hostile callers | 18 files, **186 tests** |
+| **Fork tests** | the real factory, real feed, real interpreter, real processors | 20 files, **176 tests**, all against X Layer state |
 | **Stateful invariants** | 10 properties survive arbitrary call sequences | 256 × 64 by default; re-run for the audit at **2,000 runs × 256 depth — ~358,000 calls, zero reverts, zero discards** |
-| **`./verify.sh`** | every claim in the specification, re-checked against the live chain | **84 checks**, 87 with `--full` |
+| **`./verify.sh`** | every claim in the specification, re-checked against the live chain | **94 checks**, 96 with `--full` |
+| **All of it, in one command** | `forge test` | **372 tests across 39 suites, 0 failed** |
 | **The site's own script** | that the page *works*, not merely that it parses | `tools/site_check.mjs` drives `site/index.html`'s JavaScript against live X Layer in Node — **52 checks**, including hostile input and the whole take path against a recording wallet |
-| **Mainnet** | that it works where it cannot be mocked | 2 full lifecycles, 6 circuits, 3 series, 2 wallets |
+| **Mainnet** | that it works where it cannot be mocked | 2 full lifecycles, **7 circuits**, **5 series**, 2 wallets |
 
 ### The things only mainnet could establish
 
@@ -200,7 +231,7 @@ without the fix.
 
 | # | Limit | Status |
 | --- | --- | --- |
-| 1 | **The collateral on both live series is an openly mintable stand-in.** WBTC has ~**$126** of liquidity across every Uniswap v4 pool on X Layer; a real position would move the market. | inherent to the chain today; `sCOLL`/`sQUOTE` are labelled as stand-ins |
+| 1 | **Four of the five series hold an openly mintable stand-in.** Series #4 holds real `wNVDAx`; #1, #2, #3 and #5 hold `sCOLL`. WBTC has ~**$126** of liquidity across every Uniswap v4 pool on X Layer, so a real BTC position would move the market. | inherent to the chain today; `sCOLL`/`sQUOTE` are labelled as stand-ins everywhere they appear, and `verify.sh` asserts series #4's collateral is **not** one |
 | 2 | **A mis-declared `expo` settles plausibly rather than failing loudly**, and the lens **cannot** catch it — it sweeps the already-scaled value. Protection is disclosure (`expo` is in the terms digest, hence the address), not detection. | §16.31, §14 item 16; fix named and not done |
 | 3 | **A tight observation window is a bet that the feed publishes in a particular hour.** Measured gaps run minutes → three hours, which is what makes a four-point barrier hard to settle in practice. | §16.29; the real fix is the Data Streams path |
 | 4 | `StampSeries` has **153 bytes** of growth before `SeriesDeployer` exceeds EIP-170. | watched: `verify.sh` prints the margin, `make sizes` fails the build |
@@ -216,39 +247,78 @@ without the fix.
 
 ## 6. What it cost
 
+Read from the two wallets' live balances, so it cannot drift from them without `verify.sh`
+noticing.
+
 | | |
 | --- | --- |
 | Series #1: deploy the protocol and run one lifecycle | 0.000444 OKB |
 | Buy BEM | 0.017200 OKB |
-| Five tape-outs (circuits #1–#5, 0.0013 OKB each) | 0.006500 OKB |
-| Mints (112, 112, 385) | 0.03 BEM |
-| Processor | 0.10 BEM |
-| Gas, everything in this session | 0.000197 OKB |
+| Seven tape-outs (circuits #1–#7, 0.0013 OKB each) | 0.009100 OKB |
+| Transistor mints — five transactions (112, 112, 385, 112, 113 = **834** transistors) | 0.05 BEM (0.01 each) |
+| Processor (CPU #436) | 0.10 BEM |
 | Series #3: create, mint, approve, open the standing offer | 0.000164 OKB |
-| **Total** | **0.029942 OKB ≈ $2.43**, and 0.14 BEM |
-| Remaining | 0.072498 OKB, 0.0075 BEM, plus 0.002992 still in the taker wallet |
+| Everything else, **by difference**: gas across all four sessions, the attestor deploy and its first round, the BEM top-up, and creating series #4 and #5 with their offers | 0.004450 OKB |
+| **Total** | **0.031358 OKB ≈ $2.64**, and **0.15000000 BEM** |
+| Remaining | 0.040650 OKB with the maker, 0.002992 with the taker, 0.02783143 BEM |
 
-The taker wallet spent **0.0000079 OKB** of a 0.003 float across both lifecycles, and 0.002992
-of it is still there. Reconciled against the wallets, to the wei:
+Every OKB row but one is a receipt. The "everything else" row is deliberately a **residual** —
+the total is the measured quantity and the parts are what is known, so the line that absorbs the
+remainder says so instead of inventing a per-transaction figure. They sum to the total exactly:
+`0.000444 + 0.017200 + 0.009100 + 0.000164 + 0.004450 = 0.031358`.
+
+The BEM side needs no residual at all, because both purchases are on chain and the balance is
+readable, and the three numbers agree to the satoshi:
 
 ```
-0.1  -  0.042064942491135418  -  0.002992160678336766  =  0.054942896830527816
+0.13751864  +  0.04031279  -  0.02783143  =  0.15000000 BEM
+  first buy      top-up        held now        spent
+
+0.10  +  5 x 0.01  =  0.15000000 BEM
+ CPU #436   five mint fees      spent
+```
+
+That is the whole TapeOut bill: one processor and five transistor mints. The 834 transistors
+themselves were free, because `mintPrice` is a `createCPU` parameter and we set it to zero.
+
+`0.031358` is the number the wallets themselves report, and the arithmetic is one line:
+
+```
+0.1  -  0.040649840145380302  -  0.002992160678336766  =  0.056357999176282932
          maker, now               taker, now                left the float
 
-0.054942896830527816  -  0.025000000000000000  =  0.029942896830527816
-   left the float            bought collateral          protocol spend
-         maker, now               taker, now                total spent
+0.056357999176282932  -  0.025000000000000000  =  0.031357999176282932
+   left the float            bought the wNVDAx        protocol spend
 ```
 
-Series #3 cost **0.000164 OKB** of that, and it is the reason this figure is not the 0.024345
-an earlier version of this file reported: creating the standing offer spent real gas after that
-reconciliation was taken. The line above is read from the two wallets' live balances, so it
-cannot drift from them without `verify.sh` noticing.
+The 0.025 OKB bought the real NVIDIA that series #4 escrows. It is an asset the vault holds
+rather than a cost, which is why it is subtracted on its own line instead of being folded into
+the total.
+
+The taker wallet spent **0.0000079 OKB** of a 0.003 float across both lifecycles, and 0.002992 of
+it is still there — so the entire protocol, seven circuits, five series and two complete
+lifecycles cost about the price of a coffee, and the receipt is two balance reads.
+
+An earlier version of this file reported `0.029942`, and before that `0.024345`. Neither was
+wrong when written: creating the standing offer, then circuit #7 and series #5, each spent real
+gas after the preceding reconciliation. The figure is re-derived in the pass that prints it,
+which is the only way a cost line stays true.
 
 ---
 
 ## 7. What is not done
 
 - **The video** (build step 14).
-- **The TAP-02 pull request** (step 12) — the beacon-renouncement finding is worth upstreaming.
-- A session with a **real** collateral, which this chain cannot currently supply.
+- **A take by a wallet nobody here controls.** Three offers rest and the quote asset has a public
+  `mint`, so being first costs a stranger gas and nothing else — and as of this writing the escrowed
+  balance still equals the full junior supply on all three, which is the on-chain way of saying
+  **nobody outside this project has taken one**. Stated rather than dressed up.
+- **Chainlink Data Streams.** `SourceKind.DataStreamsV3` is implemented and refused at
+  registration; the credential never arrived, and it was the first thing
+  [§13.1](./ARCHITECTURE.md#131-what-gets-cut-first-if-something-has-to-be) nominated to cut.
+- A session with a **real** collateral on the BTC and OKB series, which this chain cannot
+  currently supply at size.
+
+Done since this list was last written: the **TAP-02 pull request** is open at
+[TapeOutProtocol/TAPs#107](https://github.com/TapeOutProtocol/TAPs/pull/107), and series #4 put a
+**real** tokenised equity under the mechanism.

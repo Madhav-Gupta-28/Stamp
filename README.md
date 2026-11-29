@@ -16,11 +16,25 @@ something away:
 | --- | --- | --- |
 | **Hold it** | all of the upside | all of the downside, with no protection at any price |
 | **Sell it** | cash, today | the position — you are out, and you cannot be half out |
-| **Borrow against it** | the shares, plus cash | a debt that can be **liquidated** — and on X Layer, no lender takes it at all |
+| **Borrow against it** | the shares, plus cash | a debt that can be **liquidated**, and on X Layer not yet one that can be drawn |
 | **Split it** *(Stamp)* | whichever half you want, and cash for the other | **the half you sold, and nothing beyond it** — there is no debt to liquidate |
 
-Lending is not a straw man: NVDAx is live collateral on Kamino, NestUSD (65% LTV), Kraken's
-vaults and Bybit. Every one of them can be liquidated, and **not one is on X Layer**.
+Lending is not a straw man, and as of 22 November 2026 it is not off-chain either. **Levra**
+(another entry in this hackathon) deployed Morpho markets on X Layer mainnet against
+`0xa8ddb5Cd…50D5` — **the same wrapped NVIDIA token series #4 escrows** — at a 62.5%
+liquidation threshold. Measured on X Layer today, every one of its eight markets holds
+**nothing**:
+
+```
+cast call 0xeb00C490E888286357dC5B0a35D37D9260D11Ab5   "market(bytes32)(uint128,uint128,uint128,uint128,uint128,uint128)"   0x198bc6185b1da4e17abc2eba61a01d60c07959cb9a31ac5ce6dc6985835871d9   --rpc-url https://rpc.xlayer.tech
+# 0 0 0 0 1795305698 0   <- supplied, shares, borrowed, shares, created, fee
+```
+
+So the honest version of this row is not "nobody lends on X Layer". It is that the loan
+against this exact token now **exists and is empty**, which bounds how much it can be
+borrowed against — and leaves the liquidation in place whenever it is funded. Off X Layer the
+same shape is live and used: NVDAx is collateral on Kamino, NestUSD (65% LTV), Kraken's vaults
+and Bybit. Every one of them can be liquidated.
 
 And splitting is not a new trade, only a new way to settle one. Selling the upside is a
 **covered call** — income on shares you were going to sit on anyway. Buying it is a **call** —
@@ -98,7 +112,7 @@ cannot block.
 | **TapeOut processor** | [`0xCc42b53B967F341534F285010F4ffF67107B958a`](https://www.okx.com/web3/explorer/xlayer/address/0xCc42b53B967F341534F285010F4ffF67107B958a) — CPU #436, ours, created on mainnet |
 | **Circuit IDs, and who each is for** | **#1** `min(x, 22000)` — the reference collar · **#2** the **$50,000 BTC collar**, for a holder who wants a floor through a drawdown; settles series #2 and #3 · **#3** `cmp24` and **#4** `mux24` — standard cells, for anyone composing a payoff rather than writing one · **#5** `min24`, REF-composed, for an author who wants a collar built from parts they did not pay to mint · **#6** the **$156.00 NVIDIA collar**, for someone holding tokenised NVDA through earnings who wants the floor but not the whole bet · **#7** the **$70.00 OKB collar**, for a holder of the chain's own asset — the one instrument whose price source we do not operate |
 | **Instruments** | #1 [`0x7527…a903`](https://www.okx.com/web3/explorer/xlayer/address/0x752706fF54C93C2Bd699578b31D58c459138a903) settled · #2 [`0x865a…1cC6`](https://www.okx.com/web3/explorer/xlayer/address/0x865a6a7575fA788e4C591904E694a93F605e1cC6) settled · **#3 [`0xeB8A…8d70`](https://www.okx.com/web3/explorer/xlayer/address/0xeB8A7e010E725026a0d5D51545e139213FAC8d70) open** · **#4 [`0xEC10…04ad`](https://www.okx.com/web3/explorer/xlayer/address/0xEC10A1C759B7Ba6d292E2fa6DaBe08040f8c04ad) open, on real NVIDIA** · **#5 [`0xD1b9…99AD`](https://www.okx.com/web3/explorer/xlayer/address/0xD1b9a66A8f8377Ad2bbcc4F5c4a5Cb01028199AD) open, settles against Chainlink on 1 Dec** |
-| **TapeOut used** | **Circuits** — every settlement calls the processor's `eval` on chain, in the settling transaction. **Processor factory** — we bought BEM, created CPU #436 and taped out **seven** circuits. **Transistors** — **721** minted and burned. **REF composition** — circuit #5 burns 0 transistors and still reports its resolved 385 gates. **ERC-6551 containers** — the circuit's container is the instrument's term-sheet host. **TapeSend** — implemented to TAP-10 Part III, and refusing to send for the reason below. |
+| **TapeOut used** | **Circuits** — every settlement calls the processor's `eval` on chain, in the settling transaction. **Processor factory** — we bought BEM, created CPU #436 and taped out **seven** circuits. **Transistors** — **834** minted and burned. **REF composition** — circuit #5 burns 0 transistors and still reports its resolved 385 gates. **ERC-6551 containers** — the circuit's container is the instrument's term-sheet host. **TapeSend** — implemented to TAP-10 Part III, and refusing to send for the reason below. |
 | **A real tokenised equity** | **Series #4 holds wNVDAx — real wrapped NVIDIA stock, not a stand-in.** Split at $156.00 by circuit #6, a chip we taped out for eleven cents and proved on all 16,777,216 inputs. `eval(6, 0x204e00)` returns `0xf03c00` on X Layer's own interpreter: 20,000 cents in, clamped to 15,600. |
 | **And the oracle we run, said plainly** | Series #1–#3 settle against **Chainlink** and need no trust in us. Series #4 cannot: **every third-party equity price on X Layer is paywalled or absent, and we measured all eight routes** ([/proof#oracle](https://stamp-xlayer.vercel.app/proof#oracle)). So it declares `StampPriceAttestor`, which names itself on chain — `description()` returns *"NVDA / USD (Stamp first-party attestation, **NOT a decentralised oracle**)"*. No owner, no pause, immutable publisher. The key chooses **which prices exist**, not **which one settles**: anyone may replace a settlement with a reading closer to the declared instant. |
 | **And the instrument reachable today** | **A collar on OKB needs no equity market and no oracle of ours.** Chainlink's `OKB / USD` is live on X Layer at [`0x4Ff3…e7BE`](https://www.okx.com/web3/explorer/xlayer/address/0x4Ff345b18a2bF894F8627F41501FBf30d5C5e7BE) — free to read, open to anyone, `description()` returning *"OKB / USD"* — which is the same path series #1–#3 already settle through. The NVIDIA series is the **hard case**, kept because it is the one that proves the design on a real tokenised equity; the oracle caveat above is the price of that choice, not a limit of the design. |
@@ -298,7 +312,7 @@ still pins an ownerless interpreter and an intact circuit, that both claim suppl
 **exactly one unit of dust** remains, and that the lens still evaluates the payoff curve without
 faults.
 
-**84 checks, and it passes** (87 with `--full`). It exits non-zero on any divergence, so the claims in
+**94 checks, and it passes** (96 with `--full`). It exits non-zero on any divergence, so the claims in
 the specification are assertions rather than prose: that the contracts fit the EVM,
 that the suite passes, that every circuit computes what it claims on **every one of
 its 16,777,216 inputs**, that the committed netlists are still the bytes the
@@ -337,7 +351,7 @@ Writing it falsified one of our own claims within the hour; that is in
 
 ```
 forge test
-370 passed, 0 failed          # against real X Layer mainnet state, nothing mocked
+372 passed, 0 failed          # against real X Layer mainnet state, nothing mocked
                              # except the tamper cases, which exist to prove the pins fire
                              # 69 of them are an audit of the libraries: see ARCHITECTURE.md 12.0
 ```

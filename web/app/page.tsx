@@ -8,9 +8,9 @@ import Options from "@/components/Options";
 import Promises from "@/components/Promises";
 import { Machine } from "@/components/mech/Machine";
 import { Magnetic, Rise, SmoothScroll, WordReveal } from "@/components/Motion";
-import { scanAddr } from "@/lib/chain";
+import { KNOWN_SERIES, scanAddr } from "@/lib/chain";
 import { useSeries } from "@/lib/useStamp";
-import { fmtW, pct } from "@/lib/format";
+import { fromUnits, fmtW, pct } from "@/lib/format";
 
 /**
  * The landing page.
@@ -37,11 +37,37 @@ import { fmtW, pct } from "@/lib/format";
  * landing page asks a stranger to do work before they know why. It is the whole
  * subject of /app, one click away.
  */
+/**
+ * "Three are resting", not "3 are resting", and never "None" while the chain is
+ * still answering.
+ *
+ * Counts on this page are read from the factory, so they are correct but they
+ * start at zero for one render. A heading that flashes "None have settled" is
+ * worse than one that waits, so the caller passes `undefined` until the read
+ * lands and gets a count-free sentence in the meantime.
+ */
+const WORDS = ["None", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
+const said = (n: number, one: string, many: string) =>
+  `${WORDS[n] ?? n} ${n === 1 ? one : many}`;
+
 export default function Home() {
   const { data: series } = useSeries();
   // Phase 1 is settled. A finished lifecycle is the only kind that proves
   // anything to somebody who has just arrived.
   const settled = (series ?? []).filter((s) => s.health?.phase === 1);
+  // Counted, never written. Series #5 observes on 1 December -- inside the
+  // judging window -- so every sentence on this page that says how many have
+  // settled or how many are open to take had to stop being a word somebody
+  // typed. `takeable` is the lens's own flag for "a stranger could take this
+  // right now", so the close counts exactly what it offers.
+  const open = (series ?? []).filter((s) => s.offer?.takeable);
+  // The tile used to read "0.0132 legs", typed by hand from a terminal. It is the
+  // escrowed balance of series #4's offer, so it is read instead.
+  const nvda = (series ?? []).find((s) => s.index === 4);
+  const nvdaResting =
+    nvda?.offer && nvda.terms
+      ? `${fromUnits(nvda.offer.escrowed, nvda.terms.decimals, 4)} legs`
+      : null;
 
   return (
     <>
@@ -118,8 +144,8 @@ export default function Home() {
             <strong>call</strong>. Both normally need an options market &mdash; this needs a
             deposit.
             <span className="co-sub">
-              And lending can be liquidated, which is why the third row is not the answer
-              either &mdash; no lender on X Layer takes it anyway.
+              And a loan can be liquidated. One against this exact token opened on X Layer
+              in November, at 62.5% &mdash; with nothing supplied to it yet.
             </span>
           </Rise>
         </div>
@@ -147,7 +173,11 @@ export default function Home() {
       <section className="band">
         <div className="wrap">
           <div className="shead">
-            <h2>Two have settled, with real money.</h2>
+            <h2>
+              {series
+                ? `${said(settled.length, "has", "have")} settled, with real money.`
+                : "Settled on mainnet, with real money."}
+            </h2>
             <span className="eyebrow">read from the chain, now</span>
           </div>
 
@@ -165,9 +195,9 @@ export default function Home() {
                       Series #{s.index} ↗
                     </a>
                     <p className="note" style={{ margin: "4px 0 0" }}>
-                      {s.terms?.circuitId === 16n
-                        ? "A circuit a stranger wrote. We have never read it."
-                        : "Our own $50,000 collar, proved on all 16,777,216 inputs."}
+                      {KNOWN_SERIES.find(
+                        (k) => k.addr.toLowerCase() === s.addr.toLowerCase(),
+                      )?.line ?? `Circuit #${s.terms?.circuitId ?? "—"}.`}
                     </p>
                   </div>
                   {/* Truncated. The full weight is nineteen significant
@@ -200,7 +230,8 @@ export default function Home() {
           </div>
 
           <Rise as="p" className="note" delay={200} style={{ marginTop: 18 }}>
-            Two wallets, start to finish. Conservation held to the unit on both.
+            Start to finish, by separate wallets. Conservation held to the unit on every
+            one.
           </Rise>
         </div>
       </section>
@@ -209,8 +240,8 @@ export default function Home() {
       <section className="band">
         <div className="wrap">
           <div className="shead">
-            <h2>And one of them is real NVIDIA.</h2>
-            <span className="eyebrow">series #4 · open now</span>
+            <h2>One of them holds real NVIDIA.</h2>
+            <span className="eyebrow">series #4 · open, not settled</span>
           </div>
           <Rise as="p" className="lede" delay={60} style={{ marginTop: 14, maxWidth: "42ch" }}>
             Real <strong>wNVDAx</strong>, split at <span className="hl">$156.00</span> by a chip
@@ -222,7 +253,11 @@ export default function Home() {
               ["the collateral", "wNVDAx", "real wrapped NVIDIA"],
               ["the chip", "circuit #6", "min(x, 15600) · 112 gates"],
               ["the strike", "$156.00", "you can pick your own"],
-              ["resting now", "0.0132 legs", "1 sQUOTE each, anyone can take"],
+              [
+                "resting now",
+                nvdaResting ?? "—",
+                "1 sQUOTE each, anyone can take",
+              ],
             ].map(([k, v, sub], i) => (
               <Rise
                 key={k}
@@ -245,14 +280,22 @@ export default function Home() {
             ))}
           </div>
 
-          {/* One line. The whole disclosure -- all eight routes, what the key can and
-              cannot do, and the fact that a collar on OKB needs neither an equity market
-              nor an oracle of ours -- is on /proof and in README.md. A caveat a reader
-              trusts is a caveat they finished. */}
-          <Rise as="p" className="note" delay={200} style={{ marginTop: 18, maxWidth: "54ch" }}>
+          {/* The caveat and its answer, in that order, in one block.
+              Series #5 existed for three days before this line, and nowhere on the
+              landing page -- so the only instrument that needs nothing we operate was
+              invisible exactly where a judge forms the oracle objection. Naming it
+              here is worth more than a section of its own: the weakness is admitted
+              and closed in the same breath, which is the only way a caveat reads as
+              confidence rather than hedging. All eight routes are on /proof. */}
+          <Rise as="p" className="note" delay={200} style={{ marginTop: 18, maxWidth: "58ch" }}>
             Its price comes from an oracle <strong>we run</strong> &mdash; every third-party
             equity feed on X Layer is paywalled or absent.{" "}
-            <Link href="/proof#oracle">All eight routes.</Link>
+            <Link href="/proof#oracle">All eight routes.</Link>{" "}
+            <Link href="/orders/0xD1b9a66A8f8377Ad2bbcc4F5c4a5Cb01028199AD">
+              <strong>Series #5</strong>
+            </Link>{" "}
+            answers it: a $70.00 OKB collar settling against <strong>Chainlink</strong>, with
+            no feed of ours anywhere in it.
           </Rise>
 
           <Rise className="row" delay={300} style={{ marginTop: 20 }}>
@@ -346,8 +389,11 @@ export default function Home() {
       {/* ── close ─────────────────────────────────────────────────────────── */}
       <section className="band open" style={{ paddingBottom: 100 }}>
         <div className="wrap" style={{ textAlign: "center" }}>
-          <WordReveal className="claim sm" style={{ maxWidth: "16ch", margin: "0 auto" }}>
-            One is resting on mainnet. Go take it.
+          <WordReveal className="claim sm" style={{ maxWidth: "18ch", margin: "0 auto" }}>
+            <span>
+              {series ? `${said(open.length, "is", "are")} resting on mainnet.` : "Resting on mainnet."}
+            </span>{" "}
+            <span className="hl">Go take one.</span>
           </WordReveal>
           {/* One line. The market that comes next, the parity that `redeem` turns into an
               arbitrage, and the flat admission about outside takes are all in README.md.

@@ -133,9 +133,20 @@ lending markets have been built to give them one:
 | **NestUSD** | mint nUSD at **65% LTV**, 3% APR | liquidation |
 | **Kraken** vaults | ~1.8% net APY on NVDAx | liquidation, 3-day withdrawal |
 | **Bybit** | margin, crypto loans, institutional loans | liquidation, and centralised |
+| **Levra** (X Layer, 22 Nov 2026) | Morpho markets against the **same** wNVDAx series #4 holds, 62.5% LLTV | liquidation — and **zero supplied**, so nothing can be drawn yet |
 
 Every one of them takes the same shape — **keep the exposure, add a debt** — and every one
-can be liquidated. **None of them is on X Layer.**
+can be liquidated.
+
+This table used to end with "none of them is on X Layer", and that stopped being true while
+this document said it. Levra deployed eight Morpho markets on X Layer mainnet on 22 November,
+including NVDA long and short against `0xa8ddb5Cd…50D5`, the token series #4 escrows. All
+eight read `0` supplied and `0` borrowed from Morpho
+`0xeb00C490E888286357dC5B0a35D37D9260D11Ab5` at the time of writing, so the correct claim is
+narrower and more useful than the one it replaces: **the debt route to X Layer now exists, is
+unfunded, and still carries a liquidation.** A holder who wants out of the downside today
+cannot use it at any size, and a holder who uses it once it is funded accepts a 62.5%
+threshold on an asset whose reference market is shut two days a week.
 
 Splitting is the same demand with the debt removed. Floor + Upside = the deposit at every
 price, so the vault is solvent by construction: there is no borrow, no margin, no counterparty

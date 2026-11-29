@@ -3216,7 +3216,7 @@ manager, a named test fails and this document is wrong.
 ### 12.4 The reproduction script is part of the deliverable
 
 `./verify.sh` re-checks every claim this project makes and exits non-zero on any
-divergence. **84 checks, and it passes** — 87 with `--full`. Twenty-seven re-check the three live mainnet series, five
+divergence. **94 checks, and it passes** — 96 with `--full`. Thirty-seven re-check the five live mainnet series, five
 re-check our own processor and the route that bought it, one compares the netlist **on chain**
 against the fixture **in this repository** byte for byte, and two drive the site: once for the
 bytes it serves and once for whether its own script still answers correctly against the chain.
@@ -3227,7 +3227,7 @@ LOCAL -- what this repository proves about itself
   [ok] forge build is clean, with no warnings
   [ok] every contract is inside EIP-170 (24,576) and EIP-3860 (49,152)
        tightest margin: SeriesDeployer, 252 bytes -- it embeds StampSeries' creation code
-  [ok] the whole suite passes (346 tests passed)
+  [ok] the whole suite passes (372 tests passed)
   [ok] every circuit verified exhaustively over a range of widths and parameters
        and the verifier still catches the msb_first comparator bug it was fooled by once
   [ok] --circuit collar  --strike 22000    -- 16,777,216/16,777,216 inputs, bytes unchanged
@@ -3256,11 +3256,11 @@ CHAIN -- every fact section 3 and section 17 assert about X Layer
   [ok] the BTC/USD feed still describes itself as BTC / USD, with 8 decimals
   [ok] a nonexistent Chainlink round answers with a zero price and does not revert
 
-[ok] 84 checks, none failed.
+[ok] 94 checks, none failed.
 ```
 
 Three modes. `--offline` drops the RPC and runs the local proofs alone.
-`--full` adds the two expensive scans and takes **86 checks** to zero failures:
+`--full` adds the two expensive scans and takes **96 checks** to zero failures:
 
 ```
 $ ./verify.sh --full

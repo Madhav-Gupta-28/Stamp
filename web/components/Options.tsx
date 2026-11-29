@@ -9,8 +9,13 @@
   priced by what it takes away from them.
 
   The lending row is not a straw man. NVDAx is live collateral on Kamino, NestUSD (65%
-  LTV), Kraken's vaults and Bybit, and every one of those carries a liquidation. None of
-  them is on X Layer, which is why the row says so.
+  LTV), Kraken's vaults and Bybit, and every one of those carries a liquidation.
+
+  It used to say none of them was on X Layer. That is no longer true: Levra deployed Morpho
+  markets here on 22 November 2026 against the very token series #4 escrows, at a 62.5%
+  liquidation threshold. All eight of its markets read zero supplied, so the route exists and
+  cannot be drawn -- which is why the row now says what the debt costs rather than claiming
+  nobody offers it. Measured, not recalled; the `cast` call is in README.md.
 
   The last row is the only one with nothing in the "what it costs you" column, and that is
   the argument: Floor + Upside = the deposit at every price, so the vault is solvent by

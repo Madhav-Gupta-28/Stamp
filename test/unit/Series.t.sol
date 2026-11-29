@@ -364,6 +364,43 @@ contract SeriesTest is Test {
         assertTrue(series.w() != wBefore, "a better reading changes the split");
     }
 
+    /// @notice `observedProof` commits to the exact bytes the split was computed from.
+    ///
+    /// It is a public field that nothing read: not a test, not the front end. A settlement
+    /// records which reading it used (`observedTs`) and what came out (`w`), but the only
+    /// on-chain evidence of the *input* is this hash, and an unverified commitment is not a
+    /// commitment. Pinned here so that a change to how proofs are hashed has to break a test.
+    function test_observedProof_commitsToTheProofsAndMovesWithAChallenge() public {
+        _setPrice(250, 0, OBSERVE_AT + 600); // 600s late, so there is room to improve on it
+        vm.warp(OBSERVE_AT + 1);
+        bytes[] memory first = _proofs(ROUND);
+        series.observe(first);
+
+        assertEq(series.observedProof(), keccak256(abi.encode(first)), "commits to the input");
+        assertTrue(series.observedProof() != bytes32(0), "and is not the empty default");
+
+        // A strictly better-placed reading replaces the weight, and must replace the
+        // commitment with it -- otherwise the series would advertise a hash of bytes it no
+        // longer settled on.
+        feed.setRound(9, int256(240_00 * 1e6), OBSERVE_AT + 10);
+        bytes[] memory better = new bytes[](1);
+        better[0] = abi.encode(uint256(9));
+        series.challenge(better);
+
+        assertEq(series.observedProof(), keccak256(abi.encode(better)), "follows the challenge");
+        assertTrue(
+            series.observedProof() != keccak256(abi.encode(first)), "and is no longer the first"
+        );
+    }
+
+    /// @notice The fallback settles without an observation, so it commits to nothing.
+    function test_observedProof_staysEmptyWhenTheFallbackSettles() public {
+        vm.warp(OBSERVE_AT + FALLBACK_DELAY);
+        series.settleFallback();
+        assertEq(series.w(), series.fallbackW(), "settled by the declared weight");
+        assertEq(series.observedProof(), bytes32(0), "no proof was used, so none is claimed");
+    }
+
     function test_challenge_closesAfterTheWindow() public {
         _settleAt(250, 0); // warps past the window
         feed.setRound(9, int256(240_00 * 1e6), OBSERVE_AT);

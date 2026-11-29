@@ -1,6 +1,6 @@
 import type { PublicClient } from "viem";
 import { factoryAbi, lensAbi, seriesAbi, tapeOutAbi } from "./abi";
-import { FACTORY, LENS, STAMP_CPU } from "./chain";
+import { FACTORY, LENS, MAKER, STAMP_CPU } from "./chain";
 
 /**
  * The read layer.
@@ -87,6 +87,19 @@ export type Series = {
   sources: Source[];
   claimScale: bigint | null;
   observedDrift: bigint | null;
+  /**
+   * The maker's resting offer, if there is one.
+   *
+   * Read here rather than per page so that "how many are open to take" is a
+   * measurement instead of a sentence somebody has to remember to update. The
+   * landing page counted one resting offer in prose for a week after there were
+   * three of them.
+   *
+   * `takeable` is the lens's own flag, not ours: it is false for an empty
+   * offer, a dust fill that would cost zero, a series past `observeAt` and a
+   * settled one. So counting it is counting what a stranger could actually do.
+   */
+  offer: { escrowed: bigint; askPerLeg: bigint; takeable: boolean } | null;
 };
 
 /** `null` for anything the chain did not answer. Never a zero. */
@@ -94,11 +107,21 @@ const ok = <T,>(r: { status: string; result?: unknown } | undefined): T | null =
   r && r.status === "success" ? (r.result as T) : null;
 
 /**
+ * `lens.offer` returns five values, and viem hands a multi-return `view` back as
+ * an array. Only the first two and the last are wanted here; `cost` is the price
+ * of one leg and belongs to whoever is quoting a size.
+ */
+const offerOf = (r: { status: string; result?: unknown } | undefined) => {
+  const v = ok<readonly [bigint, bigint, `0x${string}`, bigint, boolean]>(r);
+  return v ? { escrowed: v[0], askPerLeg: v[1], takeable: v[4] } : null;
+};
+
+/**
  * Discover the instruments, then read all of them.
  *
  * Two requests, independent of how many series exist: one to count them, then a
- * single Multicall3 `aggregate3` carrying every read for every series. At three
- * series that is 18 calls; at thirty it would be 180 and still two requests. The
+ * single Multicall3 `aggregate3` carrying every read for every series. At five
+ * series that is 35 calls; at thirty it would be 210 and still two requests. The
  * old page issued six sequential batches **per series** because X Layer refuses a
  * JSON-RPC batch of more than ten -- a limit that stops applying the moment the
  * calls travel inside one `eth_call` instead of beside each other.
@@ -135,11 +158,12 @@ export async function readAllSeries(client: PublicClient): Promise<Series[]> {
       { address: addr, abi: seriesAbi, functionName: "claimScale" },
       { address: addr, abi: seriesAbi, functionName: "sourceCount" },
       { address: addr, abi: seriesAbi, functionName: "observedDrift" },
+      { address: LENS, abi: lensAbi, functionName: "offer", args: [addr, MAKER, 1n] },
     ]),
   });
 
   const partial = addrs.map((addr, i) => {
-    const at = i * 6;
+    const at = i * 7;
     return {
       addr,
       index: i + 1,
@@ -149,6 +173,7 @@ export async function readAllSeries(client: PublicClient): Promise<Series[]> {
       claimScale: ok<bigint>(base[at + 3]),
       sourceCount: Number(ok<bigint>(base[at + 4]) ?? 0n),
       observedDrift: ok<bigint>(base[at + 5]),
+      offer: offerOf(base[at + 6]),
       sources: [] as Source[],
     };
   });
