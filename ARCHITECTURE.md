@@ -4227,7 +4227,7 @@ makes the two-sidedness safe: a settler who picks a worse-timed reading because 
 flatters them is replaced by anyone who picks a better-timed one, and the
 equilibrium is the closest reading.
 
-### 16.10 "ERC-6551 containers are out of scope for v1." **Reversed.**
+### 16.10 "ERC-6551 containers are out of scope for v1." **Reversed — and then reversed back.**
 
 They were listed as an obvious v2. Measuring the cost killed that: opening a
 container is **0.08 OKB** once, activating an on-chain name is **free**
@@ -4235,6 +4235,26 @@ container is **0.08 OKB** once, activating an on-chain name is **free**
 documented selectors. A term sheet that a buyer can check against the chain was
 one day of work and the criterion that names DeWEB is one of four. Deferring it
 was a worse decision than doing it.
+
+> **Superseded by [§2.10](#210-why-the-term-sheet-is-derived-from-the-chain-not-published-to-it),
+> which is the live position.** The paragraph above costed the work correctly and then reasoned
+> from the cost to the decision, which is the wrong direction: what killed publishing was not
+> the price but the *guarantee*. DeWEB proves bytes match the SHA-256 **the publisher declared**,
+> so a dishonest author publishes a flattering term sheet with a perfectly correct hash and a
+> conforming reader renders it as verified. Rendering from chain on every read removes the
+> artifact that could disagree, and `termsDigest` — free, already on chain — is what actually
+> anchors a page somebody else handed you.
+>
+> The container address is still derived and recorded by every series, and ERC-6551 is still
+> integrated to that extent; `src/StampFactory.sol` calls the field **metadata** and no
+> settlement path touches it. **Both paragraphs were left standing for a while, which is how this
+> document came to argue each side of the same question in two places** — the kind of drift §16
+> exists to catch, found by being asked to justify a recommendation that cited only one of them.
+>
+> What would still bring publishing back is in §2.10 and is not about integrity: the container is
+> bound to the circuit NFT, so a term sheet published there travels with the circuit when it is
+> **sold**. That is this project's own business thesis, so it is the only argument for DeWEB that
+> does not contradict the reason it was cut.
 
 ---
 
