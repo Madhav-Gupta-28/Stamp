@@ -23,9 +23,18 @@ interface IAggregatorV3 {
 /// Three rules govern everything here, and all three exist because of a measurement rather
 /// than a preference:
 ///
-///  1. **Nothing in this library reverts.** Every path returns a `Fault`, so a settlement can
-///     branch on a bad observation and fall back to the instrument's declared weight instead of
-///     being blocked by it. Same discipline as `CircuitPin.intact` and `PayoffCircuit`.
+///  1. **No path that reads a feed reverts.** `read` returns a `Fault` for every failure, so a
+///     settlement can branch on a bad observation and fall back to the instrument's declared
+///     weight instead of being blocked by it. Same discipline as `CircuitPin.intact` and
+///     `PayoffCircuit`.
+///
+///     The one exception is deliberate and is `pack`, which `require`s that the sources' widths
+///     sum to the circuit's input width. That is not a condition a settler can cause: the sum is
+///     checked against `pin.nIn` at registration (`Instrument.ObservationWidthMismatch`), and
+///     every `cap` is bounded by its own `bits`, so no registered instrument can reach it. A
+///     `Fault` there would be a fault nobody could ever act on, whereas a revert on an
+///     impossible shape is an assertion -- and it fires before a single bit is written, so a
+///     mismatched instrument refuses cleanly instead of panicking out of bounds.
 ///  2. **The settler names the observation, and this library checks it.** For a push feed the
 ///     settler supplies a round id; for a pull feed, a signed report. Either way the observation
 ///     is only accepted if its own timestamp is close enough to the instrument's `observeAt`,

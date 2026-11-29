@@ -5,6 +5,11 @@ A line-by-line review of `src/` (2,280 lines, ten contracts) against
 external integrations. This is the second such pass; the first ran on 19–20 November and its
 findings are [§16.25–§16.28](./ARCHITECTURE.md#16-claims-this-document-made-that-turned-out-to-be-wrong).
 
+> **Scope note, added later.** This pass reviewed `src/` as it stood on 21 November. The tree has
+> grown since — it is **15 files and 2521 lines** today, having gained `StampPriceAttestor` and the
+> multi-source observation path — so the line count above is the audited scope, not the current
+> one. The findings and their fixes all still stand, and `verify.sh` re-checks them on every run.
+
 **Three findings, no critical or high.** Every one is reproduced by a test that fails without its
 fix, or — where the right answer was to accept the behaviour — by a test that states the bound in
 arithmetic. Nothing found puts deposited collateral at risk.
