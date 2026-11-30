@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { WagmiProvider, createConfig, http } from "wagmi";
+import { WagmiProvider, createConfig, fallback, http } from "wagmi";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { xLayer, RPCS } from "@/lib/chain";
 
@@ -23,7 +23,14 @@ import { xLayer, RPCS } from "@/lib/chain";
 const config = createConfig({
   chains: [xLayer],
   multiInjectedProviderDiscovery: true,
-  transports: { [xLayer.id]: http(RPCS[0]) },
+  // All three endpoints, in order, not just the first. Measured today:
+  // xlayerrpc.okx.com answers eth_blockNumber in ~215 ms, rpc.xlayer.tech in
+  // ~390-590 ms, xlayer.drpc.org in ~410-740 ms -- so the order is a ranking and
+  // the first is genuinely the fastest. What the single transport did not give
+  // was a second chance: one operator rate-limiting a visitor, or going down
+  // during judging, took the whole site with it, and lib/chain.ts has listed
+  // three endpoints for exactly that reason since it was written.
+  transports: { [xLayer.id]: fallback(RPCS.map((u) => http(u))) },
   ssr: true,
 });
 

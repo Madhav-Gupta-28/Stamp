@@ -530,6 +530,39 @@ cost a republish every time. Chunk filenames already carry content hashes, which
 actually busts caches, so the id is fixed and an unchanged rebuild now produces byte-identical
 output. The Vercel build keeps the default.
 
+### Where the time actually went
+
+Measured before changing anything, because "it feels slow" names a symptom and not a cause.
+Three things were costing real time and only one of them was the code.
+
+| | Was | Now |
+| --- | --- | --- |
+| Chain reads on first paint | **4 sequential round trips** — count, then addresses, then the per-series reads, then the sources. The last one started **1.66 s** after the first | **2**, issued as two parallel waves. The last starts **0.33 s** after the first |
+| The HTML document, first request after a deploy | **10.1 s** — a cold edge cache, paid by whoever arrives first | **0.13–0.28 s**, because `tools/warm.sh` fills it on purpose |
+| `lenis`, the smooth-scroll library | in the 151 KB motion chunk on the critical path of **every** page, to smooth a scroll that has not happened yet | its own chunk, imported inside the effect, fetched after mount |
+
+`readAllSeries` is the interesting one. Both limits that forced it into four steps are soft:
+`seriesAt(i)` past the end and `sourceAt(k)` past a series' count both simply fail, and
+`allowFailure` turns a failure into a `null` rather than an exception. So the counts can be
+read in the **same batch** as the values they would have gated, by asking for more than can
+exist and discarding what did not answer. Its own docstring had claimed "two requests" for
+weeks while the code did four.
+
+The RPC endpoints were measured rather than assumed, and the order in `lib/chain.ts` turned out
+to be a genuine ranking — `xlayerrpc.okx.com` ~215 ms, `rpc.xlayer.tech` ~390–590 ms,
+`xlayer.drpc.org` ~410–740 ms. What the single transport did not give was a second chance, so
+it is a `fallback` across all three now: one operator rate-limiting a visitor during judging no
+longer takes the site with it.
+
+**A unit probe is not a test of an offer.** Reading `lens.offer(series, maker, 1)` to decide
+whether an offer is takeable worked for the 6-decimal collaterals and silently failed for
+series #4: against an 18-decimal `wNVDAx`, `mulDiv(1, askPerLeg, 1e18)` floors to **zero**, and
+the vault refuses a zero-cost fill — correctly, since it would drain an offer for free. The
+lens was right about the question it was asked and the question was wrong, so the landing page
+counted **two** resting offers while three were resting. Takeability of an *offer* is now
+derived from the three conditions `take` enforces that do not depend on size: something
+escrowed, the series Open, `observeAt` not passed.
+
 ### Writing index.html last is necessary and not sufficient
 
 The publisher writes the entry point last so that a run which stops early leaves the previous

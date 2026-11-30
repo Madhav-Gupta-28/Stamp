@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import Providers from "./providers";
 import Nav from "@/components/Nav";
-import { FACTORY, LENS, REPO, STAMP_CPU, scanAddr } from "@/lib/chain";
+import { FACTORY, LENS, REPO, RPCS, STAMP_CPU, scanAddr } from "@/lib/chain";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -43,6 +43,17 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
+      <head>
+        {/* The first thing this page does after hydrating is read the chain, and
+            that read pays a DNS lookup and a TLS handshake to an origin the
+            browser has never seen. Warming the connection while the JavaScript is
+            still parsing takes that off the critical path; it is the one request
+            every page makes and the only one whose host is known in advance.
+            RPCS[0] only -- the fallbacks are for an outage, and preconnecting to
+            all three would open two sockets that are never used. */}
+        <link rel="preconnect" href={new URL(RPCS[0]).origin} crossOrigin="" />
+        <link rel="dns-prefetch" href={new URL(RPCS[0]).origin} />
+      </head>
       <body>
         <Providers>
           <Nav />

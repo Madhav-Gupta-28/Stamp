@@ -60,7 +60,7 @@ export default function Home() {
   // settled or how many are open to take had to stop being a word somebody
   // typed. `takeable` is the lens's own flag for "a stranger could take this
   // right now", so the close counts exactly what it offers.
-  const open = (series ?? []).filter((s) => s.offer?.takeable);
+  const open = (series ?? []).filter((s) => s.takeableNow);
   // The tile used to read "0.0132 legs", typed by hand from a terminal. It is the
   // escrowed balance of series #4's offer, so it is read instead.
   const nvda = (series ?? []).find((s) => s.index === 4);

@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Lenis from "lenis";
 import {
   animate,
   motion,
@@ -48,25 +47,50 @@ export function SmoothScroll() {
   const reduce = useReducedMotion();
   useEffect(() => {
     if (reduce) return;
-    const lenis = new Lenis({ lerp: 0.11, wheelMultiplier: 0.9 });
+
+    /*
+      Lenis is imported here rather than at the top of this file, and that is a
+      measurement rather than a preference: bundled with the rest of the motion
+      code it sat in a 151 KB chunk on the critical path of every page, to
+      smooth a scroll that has not happened yet. Nothing above the fold needs
+      it, and a reader who never scrolls never needs it at all.
+
+      Dynamic, it becomes its own chunk fetched after mount, so first paint and
+      first interaction do not wait for it. The page scrolls natively until it
+      lands -- which is correct behaviour, not a degraded one.
+    */
+    let lenis: { raf: (t: number) => void; destroy: () => void;
+                 scrollTo: (el: HTMLElement, o: Record<string, number>) => void } | null = null;
     let raf = 0;
-    const tick = (t: number) => {
-      lenis.raf(t);
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
+    let cancelled = false;
+
     const onClick = (e: MouseEvent) => {
       const a = (e.target as HTMLElement).closest("a[href^='#']") as HTMLAnchorElement | null;
       if (!a) return;
       const el = document.querySelector(a.getAttribute("href")!);
       if (!el) return;
+      // Before Lenis arrives the browser's own anchor handling is the right
+      // answer, so this does not preventDefault until there is something better.
+      if (!lenis) return;
       e.preventDefault();
       lenis.scrollTo(el as HTMLElement, { offset: -72, duration: 1.3 });
     };
     document.addEventListener("click", onClick);
+
+    import("lenis").then(({ default: Lenis }) => {
+      if (cancelled) return;
+      lenis = new Lenis({ lerp: 0.11, wheelMultiplier: 0.9 });
+      const tick = (t: number) => {
+        lenis?.raf(t);
+        raf = requestAnimationFrame(tick);
+      };
+      raf = requestAnimationFrame(tick);
+    });
+
     return () => {
+      cancelled = true;
       cancelAnimationFrame(raf);
-      lenis.destroy();
+      lenis?.destroy();
       document.removeEventListener("click", onClick);
     };
   }, [reduce]);

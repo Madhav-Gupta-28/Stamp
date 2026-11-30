@@ -100,6 +100,23 @@ export type Series = {
    * settled one. So counting it is counting what a stranger could actually do.
    */
   offer: { escrowed: bigint; askPerLeg: bigint; takeable: boolean } | null;
+  /**
+   * Can a stranger take *this offer* right now -- as opposed to the one-unit fill
+   * the lens was asked about.
+   *
+   * `lens.offer` answers for an amount, and the probe amount here is 1, which is
+   * one wei. Against an 18-decimal collateral `mulDiv(1, askPerLeg, 1e18)` floors
+   * to **zero**, and a zero-cost fill is refused by the vault -- correctly, since
+   * it would drain an offer for free. So the lens reported series #4's live
+   * offer as not takeable, and the landing page counted two resting offers when
+   * three were resting. The flag was right about the question it was asked.
+   *
+   * Takeability of the offer is the question the page actually has, and it is
+   * the three conditions `StampSeries.take` enforces that do not depend on size:
+   * something is escrowed, the series is still Open, and `observeAt` has not
+   * passed.
+   */
+  takeableNow: boolean;
 };
 
 /** `null` for anything the chain did not answer. Never a zero. */
@@ -117,38 +134,73 @@ const offerOf = (r: { status: string; result?: unknown } | undefined) => {
 };
 
 /**
- * Discover the instruments, then read all of them.
+ * Discover the instruments, then read all of them, in **two** round trips.
  *
- * Two requests, independent of how many series exist: one to count them, then a
- * single Multicall3 `aggregate3` carrying every read for every series. At five
- * series that is 35 calls; at thirty it would be 210 and still two requests. The
- * old page issued six sequential batches **per series** because X Layer refuses a
- * JSON-RPC batch of more than ten -- a limit that stops applying the moment the
- * calls travel inside one `eth_call` instead of beside each other.
+ * It used to say two and do four: count, then addresses, then the per-series
+ * reads, then the sources -- each one waiting for the one before it. On a public
+ * node that is four times the latency, and latency is the whole cost here; the
+ * calls themselves are views that cost nothing.
+ *
+ * Both limits that forced the sequence are soft. `seriesAt(i)` past the end and
+ * `sourceAt(k)` past a series' count both just fail, and `allowFailure` turns a
+ * failure into a `null` rather than an exception -- so the counts can be read in
+ * the *same* batch as the values they would have gated, by asking for more than
+ * can exist and discarding what did not answer. `MAX_SERIES` is headroom over
+ * `seriesCount`; `MAX_SOURCES` is the bound `Instrument.sol` enforces.
+ *
+ * The old page issued six sequential batches **per series**, because X Layer
+ * refuses a JSON-RPC batch of more than ten -- a limit that stops applying the
+ * moment the calls travel inside one `eth_call` instead of beside each other.
  *
  * Deliberately **not** in here: `payoffCurve`. See lib/curve.ts for why.
  */
-export async function readAllSeries(client: PublicClient): Promise<Series[]> {
-  const count = Number(
-    await client.readContract({ address: FACTORY, abi: factoryAbi, functionName: "seriesCount" }),
-  );
-  if (!count) return [];
 
-  const addrResults = await client.multicall({
+/** The size-independent half of what `StampSeries.take` requires. See `takeableNow`. */
+const takeable = (
+  offer: { escrowed: bigint } | null,
+  health: Health | null,
+  terms: Terms | null,
+  now: bigint,
+) => !!offer && offer.escrowed > 0n && health?.phase === 0 && !!terms && now < terms.observeAt;
+
+/** Speculative headroom for discovery. Over-asking is free; a second round trip is not. */
+const MAX_SERIES = 16;
+/** `Instrument.sol` refuses an instrument with more than this many sources. */
+const MAX_SOURCES = 4;
+/** Reads per series in the second batch, before the speculative `sourceAt` calls. */
+const PER_SERIES = 7;
+
+export async function readAllSeries(client: PublicClient): Promise<Series[]> {
+  // ---- round trip 1: how many, and which. Asked together.
+  const discovery = await client.multicall({
     allowFailure: true,
-    contracts: Array.from({ length: count }, (_, i) => ({
-      address: FACTORY,
-      abi: factoryAbi,
-      functionName: "seriesAt",
-      args: [BigInt(i)],
-    })),
+    // Wrapped in a flatMap for the same reason the batch below is: a bare array
+    // literal makes TypeScript infer its element type from the first entry, so a
+    // `seriesCount` call with no args and a `seriesAt` call with one cannot sit in
+    // it. Inside a flatMap the inference is a union and both fit.
+    contracts: [0].flatMap(() => [
+      { address: FACTORY, abi: factoryAbi, functionName: "seriesCount" },
+      ...Array.from({ length: MAX_SERIES }, (_, i) => ({
+        address: FACTORY,
+        abi: factoryAbi,
+        functionName: "seriesAt",
+        args: [BigInt(i)],
+      })),
+    ]),
   });
-  const addrs = addrResults
+
+  const count = Number(ok<bigint>(discovery[0]) ?? 0n);
+  if (!count) return [];
+  // Trust the count over the speculative reads: a `seriesAt` that answered past
+  // it would be a factory bug, and taking only `count` of them means this cannot
+  // invent an instrument out of a stale or hostile reply.
+  const addrs = discovery
+    .slice(1, 1 + Math.min(count, MAX_SERIES))
     .map((r) => ok<`0x${string}`>(r))
     .filter((a): a is `0x${string}` => !!a);
   if (!addrs.length) return [];
 
-  // Pass one: everything whose shape is known before anything is read.
+  // ---- round trip 2: everything about every one of them, sources included.
   const base = await client.multicall({
     allowFailure: true,
     contracts: addrs.flatMap((addr) => [
@@ -159,11 +211,25 @@ export async function readAllSeries(client: PublicClient): Promise<Series[]> {
       { address: addr, abi: seriesAbi, functionName: "sourceCount" },
       { address: addr, abi: seriesAbi, functionName: "observedDrift" },
       { address: LENS, abi: lensAbi, functionName: "offer", args: [addr, MAKER, 1n] },
+      ...Array.from({ length: MAX_SOURCES }, (_, k) => ({
+        address: addr,
+        abi: seriesAbi,
+        functionName: "sourceAt" as const,
+        args: [BigInt(k)],
+      })),
     ]),
   });
 
-  const partial = addrs.map((addr, i) => {
-    const at = i * 7;
+  const stride = PER_SERIES + MAX_SOURCES;
+  const now = BigInt(Math.floor(Date.now() / 1000));
+  return addrs.map((addr, i) => {
+    const at = i * stride;
+    const declared = Number(ok<bigint>(base[at + 4]) ?? 0n);
+    const sources: Source[] = [];
+    for (let k = 0; k < Math.min(declared, MAX_SOURCES); k++) {
+      const r = ok<Source>(base[at + PER_SERIES + k]);
+      if (r) sources.push(r);
+    }
     return {
       addr,
       index: i + 1,
@@ -171,35 +237,12 @@ export async function readAllSeries(client: PublicClient): Promise<Series[]> {
       health: ok<Health>(base[at + 1]),
       circuit: ok<CircuitInfo>(base[at + 2]),
       claimScale: ok<bigint>(base[at + 3]),
-      sourceCount: Number(ok<bigint>(base[at + 4]) ?? 0n),
       observedDrift: ok<bigint>(base[at + 5]),
       offer: offerOf(base[at + 6]),
-      sources: [] as Source[],
+      takeableNow: takeable(offerOf(base[at + 6]), ok<Health>(base[at + 1]), ok<Terms>(base[at]), now),
+      sources,
     };
   });
-
-  // Pass two: the sources, whose count pass one just told us. Still one request
-  // for all of them across all series.
-  const srcCalls = partial.flatMap((s) =>
-    Array.from({ length: s.sourceCount }, (_, k) => ({
-      address: s.addr,
-      abi: seriesAbi,
-      functionName: "sourceAt" as const,
-      args: [BigInt(k)],
-    })),
-  );
-  if (srcCalls.length) {
-    const srcs = await client.multicall({ allowFailure: true, contracts: srcCalls });
-    let at = 0;
-    for (const s of partial) {
-      for (let k = 0; k < s.sourceCount; k++) {
-        const r = ok<Source>(srcs[at++]);
-        if (r) s.sources.push(r);
-      }
-    }
-  }
-
-  return partial.map(({ sourceCount: _drop, ...s }) => s);
 }
 
 export type Offer = {
