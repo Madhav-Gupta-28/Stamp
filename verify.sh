@@ -577,12 +577,15 @@ fi
 
 # ---------------------------------------------------------------- DeWEB (TAP-10)
 #
-# The single-file page is published into circuit #2's ERC-6551 container and served
-# at tape://2.2.436.tape. These checks exist because a published artifact is the one
-# kind of claim that can silently rot: the file could be removed, the name could
-# lapse, or site/index.html could be edited here and left to disagree with the copy
-# on chain. The last check is the one that matters -- it hashes the bytes in this
-# repository and compares them to the SHA-256 the chain itself declares.
+# The application in web/ is published into circuit #2's ERC-6551 container and
+# served at tape://2.2.436.tape -- the same site as the Vercel deployment, built
+# with `DEWEB=1 next build`, not a second simplified page.
+#
+# A published artifact is the one kind of claim that can rot in silence: edit the
+# app here, leave the copy on chain behind, and every other check in this file
+# still passes. web/out/ is a build artifact and is not committed, so deweb.json
+# is the join -- every published path with the SHA-256 of its bytes -- and the
+# last check compares all of it against what SiteRegistry declares.
 
 SR_DEWEB=0xd6EFb7adCc9c83dC4924Ad56f6a8E4e969b9ADB6
 DB_DEWEB=0x68809Fd2fb343aA57D0aeB7f33Defe477c9666f9
@@ -599,29 +602,35 @@ assert "the container the name resolves to is the one we published to" \
 assert "the on-chain name 2.2.436.tape is paid and live" \
   "true" "$(call $DB_DEWEB 'isLive(string,address)(bool)' '2.2.436.tape' $CONTAINER)"
 
-assert "the container serves exactly one path, and it is index.html" \
-  '["index.html"]' "$(call $SR_DEWEB 'pathsRange(address,uint256,uint256)(string[])' $CONTAINER 0 1)"
+# TAP-10 7.2 step 3 strips the leading slash before lookup, so a file stored as
+# "/index.html" is unreachable from "/". Pinned because it is invisible until
+# somebody opens the site, and tools/termsheet.py shipped with exactly that bug.
+assert "the entry point is stored as 'index.html', with no leading slash" \
+  "$(python3 -c "import json;print(1 if 'index.html' in json.load(open('deweb.json'))['files'] else 0)")" "1"
 
-# `fileInfo` returns five values, and `call` collapses newlines, so the tuple is decoded
-# from the raw return instead of being read off a line that no longer exists. The layout is
-# (uint32 size, string, bytes32 sha256, uint40, uint256 chunks) with the string's data last,
-# so word 0 is the size, word 2 the hash and word 4 the chunk count.
-finfo=$(rpc_retry cast call $SR_DEWEB "fileInfo(address,string)" $CONTAINER "index.html" --rpc-url "$RPC" | tr -d '\n')
-fhex=${finfo#0x}
-chain_size=$(cast --to-dec "0x$(printf '%s' "$fhex" | cut -c1-64)")
-chain_sha="0x$(printf '%s' "$fhex" | cut -c129-192)"
-chain_chunks=$(cast --to-dec "0x$(printf '%s' "$fhex" | cut -c257-320)")
+assert "the container serves every file the manifest lists" \
+  "$(python3 -c "import json;print(json.load(open('deweb.json'))['totalFiles'])")" \
+  "$(call $SR_DEWEB 'pathCount(address)(uint256)' $CONTAINER)"
 
-assert "the published size matches site/index.html byte for byte" \
-  "$(wc -c < site/index.html | tr -d ' ')" "$chain_size"
+# The check that matters: all of it, hashed, against what the chain declares.
+if out=$(python3 tools/deweb_manifest.py --chain 2>&1); then
+  ok "every published file's SHA-256 matches deweb.json ($(printf '%s' "$out" | head -1))"
+else
+  bad "the copy on chain has drifted from deweb.json: $(printf '%s' "$out" | tail -1)"
+fi
 
-assert "it is stored as three chunks and read back as one file" "3" "$chain_chunks"
-
-# The check that matters: the bytes in this repository hash to what the chain declares. A
-# published artifact is the one claim that can rot silently -- edit site/index.html and leave
-# the copy on chain behind, and every other check here would still pass.
-assert "and the SHA-256 the chain declares is the hash of the file in this repository" \
-  "0x$(shasum -a 256 site/index.html | awk '{print $1}')" "$chain_sha"
+# And deweb.json itself must describe the build this repository produces, when there
+# is one to compare against. Skipped rather than failed on a clean checkout, because
+# `DEWEB=1 next build` is not something every reader of this script will have run.
+if [ -d web/out ]; then
+  if out=$(python3 tools/deweb_manifest.py --check 2>&1); then
+    ok "deweb.json describes the build in web/out ($(printf '%s' "$out" | tail -1))"
+  else
+    bad "deweb.json does not match web/out: $(printf '%s' "$out" | tail -1)"
+  fi
+else
+  note "web/out/ not built, so deweb.json was not compared against it (run DEWEB=1 npx next build in web/)"
+fi
 
 # =============================================================================== verdict
 

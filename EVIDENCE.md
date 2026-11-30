@@ -14,9 +14,9 @@ Read with [ARCHITECTURE.md](./ARCHITECTURE.md) (the specification and the reason
   **23 Nov** (4), **25 Nov** (the attestor, circuit #6 and series #4) and **27 Nov** (circuit #7
   and series #5). Every date is the chain's, read back from the blocks below
 - **Site:** <https://stamp-xlayer.vercel.app>
-- **Total real spend:** **0.111649 OKB** (≈ $9.39 at Chainlink's $84.08) and **0.15 BEM**, from
-  a 0.15 OKB float. **0.080291 of that is the DeWEB publication on 30 November**, almost all of
-  it the one-time 0.08 OKB container fee. A further **0.025 OKB** left the float to buy the
+- **Total real spend:** **0.120233 OKB** (≈ $10.11 at Chainlink's $84.08) and **0.15 BEM**, from
+  a 0.15 OKB float. **0.088876 of that is DeWEB** — the one-time 0.08 OKB container fee plus
+  0.008585 of gas to put the whole application on chain. A further **0.025 OKB** left the float to buy the
   wNVDAx that series #4 escrows — an asset the vault holds, not a cost, so it is on its own
   line. Reconciled against the live wallet balances in section 6
 
@@ -242,7 +242,7 @@ without the fix.
 | 8 | **Claims can be held shut ~25 days** by repeated legitimate challenges (A-1). | accepted and bounded; one transaction by anyone owed money ends it |
 | 9 | **The deployed factory is one commit behind `src/`** (it predates A-2's fix), and `verify.sh` does not compare bytecode to source. | stated in [DEPLOYMENTS.md](./DEPLOYMENTS.md); not redeployed, because the live opener's code is fixed and cannot begin reverting |
 | 10 | **TapeSend cannot be used on X Layer by its own specification.** The DeWEB hub's implementation slot holds `0xf6b86f44…9261`; TAP-10 lists `0xdCC57797…F9C6` as Current, and §13.8 says a client MUST NOT send. Implemented in full and refusing. | §3.23, §16.34; not ours to fix |
-| 11 | ~~The DeWEB page is built and not published.~~ **Published 30 November**: the single-file page is in circuit #2's container at `tape://2.2.436.tape`, 62,532 bytes over 3 chunks, name paid to 2027-11-25, for **0.080291 OKB**. Six checks in `./verify.sh` re-read it, including one that hashes `site/index.html` here and compares it to the SHA-256 the chain declares. | done — and the **term sheet** is still deliberately not published ([§2.10](./ARCHITECTURE.md#210-why-the-term-sheet-is-derived-from-the-chain-not-published-to-it)): DeWEB is a good host and a bad integrity anchor, and those are different jobs |
+| 11 | ~~The DeWEB page is built and not published.~~ **The whole application was published on 30 November**: all 53 files and 1,857,867 bytes of the `web/` build are in circuit #2's container at `tape://2.2.436.tape`, name paid to 2027-11-25, for **0.008585 OKB** on top of the one-time 0.08 container fee. `deweb.json` records every path and its SHA-256; `./verify.sh` compares all 53 with what `SiteRegistry` declares. | done — and the **term sheet** is still deliberately not published ([§2.10](./ARCHITECTURE.md#210-why-the-term-sheet-is-derived-from-the-chain-not-published-to-it)): DeWEB is a good host and a bad integrity anchor, and those are different jobs |
 
 ---
 
@@ -260,14 +260,14 @@ noticing.
 | Processor (CPU #436) | 0.10 BEM |
 | Series #3: create, mint, approve, open the standing offer | 0.000164 OKB |
 | Everything else, **by difference**: gas across all four sessions, the attestor deploy and its first round, the BEM top-up, and creating series #4 and #5 with their offers | 0.004450 OKB |
-| **Publishing the site to DeWEB** — 0.08 container fee + 14,541,645 gas over five transactions | 0.080291 OKB |
-| **Total** | **0.111649 OKB ≈ $9.39**, and **0.15000000 BEM** |
-| Remaining | 0.010359 OKB with the maker, 0.002992 with the taker, 0.02783143 BEM |
+| **Publishing the application to DeWEB** — 0.08 container fee, then 53 files and 1,857,867 bytes over 111 transactions (429,233,179 gas) | 0.088876 OKB |
+| **Total** | **0.120233 OKB ≈ $10.11**, and **0.15000000 BEM** |
+| Remaining | 0.001774 OKB with the maker, 0.002992 with the taker, 0.02783143 BEM |
 
 Every OKB row but one is a receipt. The "everything else" row is deliberately a **residual** —
 the total is the measured quantity and the parts are what is known, so the line that absorbs the
 remainder says so instead of inventing a per-transaction figure. They sum to the total exactly:
-`0.000444 + 0.017200 + 0.009100 + 0.000164 + 0.004450 = 0.031358`.
+`0.000444 + 0.017200 + 0.009100 + 0.000164 + 0.004450 + 0.088876 = 0.120234`.
 
 The BEM side needs no residual at all, because both purchases are on chain and the balance is
 readable, and the three numbers agree to the satoshi:
@@ -283,15 +283,15 @@ readable, and the three numbers agree to the satoshi:
 That is the whole TapeOut bill: one processor and five transistor mints. The 834 transistors
 themselves were free, because `mintPrice` is a `createCPU` parameter and we set it to zero.
 
-`0.111649` is the number the wallets themselves report, and the arithmetic is one line. The
+`0.120233` is the number the wallets themselves report, and the arithmetic is one line. The
 float is 0.15 rather than 0.1 because 0.05 OKB was added on 30 November to cover the container
 fee:
 
 ```
-0.15  -  0.010359007230838655  -  0.002992160678336766  =  0.136648832090824579
+0.15  -  0.001774343216629963  -  0.002992160678336766  =  0.145233496105033271
           maker, now                taker, now                 left the float
 
-0.136648832090824579  -  0.025000000000000000  =  0.111648832090824579
+0.145233496105033271  -  0.025000000000000000  =  0.120233496105033271
    left the float            bought the wNVDAx        protocol spend
 ```
 
@@ -301,11 +301,11 @@ the total.
 
 The taker wallet spent **0.0000079 OKB** of a 0.003 float across both lifecycles, and 0.002992 of
 it is still there — so the entire protocol, seven circuits, five series, two complete lifecycles
-and a copy of the site hosted on the chain itself cost **under ten dollars**, and the receipt is
+and the whole application hosted on the chain itself cost **about ten dollars**, and the receipt is
 two balance reads.
 
 Earlier versions of this file reported `0.031358`, `0.029942` and `0.024345`. None was wrong
-when written: the standing offer, then circuit #7 and series #5, then the DeWEB publication each
+when written: the standing offer, then circuit #7 and series #5, then the DeWEB publication, each
 spent real money after the preceding reconciliation. The figure is re-derived in the pass that prints it,
 which is the only way a cost line stays true.
 

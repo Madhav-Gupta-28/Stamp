@@ -51,19 +51,48 @@ const headers = [
   },
 ];
 
+/**
+ * `DEWEB=1 next build` produces a static export in `out/` for publishing into the
+ * circuit's DeWEB container (TAP-10). It is the same application, not a second one:
+ * the only differences are that nothing can be server-rendered, so the dynamic
+ * instrument route is prerendered for the series that exist, and that `headers` and
+ * `redirects` are dropped because a static host has no server to apply them. The
+ * gateway sends its own security headers; see ARCHITECTURE.md section 3.13.
+ */
+const DEWEB = process.env.DEWEB === "1";
+
 /** @type {import('next').NextConfig} */
 export default {
   reactStrictMode: true,
   poweredByHeader: false,
-  async headers() {
-    return [{ source: "/:path*", headers }];
-  },
+  ...(DEWEB
+    ? {
+        output: "export",
+        // Every asset is referenced relative to the page, so the export works under
+        // any origin -- a gateway subdomain, a native tape:// origin, or a file://
+        // copy somebody saved. An absolute /_next/... would only work at a root.
+        trailingSlash: true,
+        images: { unoptimized: true },
+      }
+    : {}),
+  // A static export has no server, so these are skipped for the DeWEB build.
+  ...(DEWEB
+    ? {}
+    : {
+        async headers() {
+          return [{ source: "/:path*", headers }];
+        },
+      }),
   // /verify became /proof: a verb named an action the reader was meant to perform
   // rather than the thing the page is, and it collided with `./verify.sh`, the
   // actual verifier. Links to /verify and /verify#oracle were already published, in
   // the README and in a Chainlink thread, so the old path redirects instead of
   // 404ing. A fragment survives a redirect, so #oracle still lands.
-  async redirects() {
-    return [{ source: "/verify", destination: "/proof", permanent: true }];
-  },
+  ...(DEWEB
+    ? {}
+    : {
+        async redirects() {
+          return [{ source: "/verify", destination: "/proof", permanent: true }];
+        },
+      }),
 };

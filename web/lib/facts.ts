@@ -36,17 +36,17 @@ export const SPEND = {
   // below. A headline a reader cannot trace to the arithmetic is the thing this block
   // exists to prevent, and a figure rounded UP overstates the spend by a digit nobody
   // can find. test/facts.test.ts enforces both.
-  total: "0.111648 OKB",
-  usd: "$9.39",
+  total: "0.120233 OKB",
+  usd: "$10.11",
   bem: "0.15 BEM",
   // 0.05 was added on 30 November to cover DeWEB's one-time container fee.
   float: "0.15 OKB",
   /** Reconciled against the two wallets' live balances, to the wei. */
   reconciliation: [
-    "0.15  -  0.010359007230838655  -  0.002992160678336766  =  0.136648832090824579",
+    "0.15  -  0.001774343216629963  -  0.002992160678336766  =  0.145233496105033271",
     "          maker, now               taker, now                left the float",
     "",
-    "0.136648832090824579  -  0.025000000000000000  =  0.111648832090824579",
+    "0.145233496105033271  -  0.025000000000000000  =  0.120233496105033271",
     "   left the float            bought collateral          protocol spend",
   ],
   lines: [
@@ -60,8 +60,8 @@ export const SPEND = {
     ["Tape out circuit #6 — the $156.00 NVDA collar", "0.001300 OKB"],
     ["Series #4: create, approve, mint and open on real wNVDAx", "0.000077 OKB"],
     ["Tape out circuit #7 \u2014 the $70.00 OKB collar", "0.001300 OKB"],
-    ["Series #5 and all remaining gas, \u2014 by difference, not per transaction", "0.000114 OKB"],
-    ["Publish this site on chain (DeWEB container + 5 transactions)", "0.080291 OKB"],
+    ["Series #5 and all remaining gas \u2014 by difference, not per transaction", "0.000114 OKB"],
+    ["Publish the application on chain (DeWEB container + 111 transactions)", "0.088876 OKB"],
     ["Processor (CPU #436)", "0.10 BEM"],
     ["Transistor mints (112, 112, 385, 112, 113)", "0.05 BEM"],
   ] as const,

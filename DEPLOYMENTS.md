@@ -332,7 +332,9 @@ curve alone is 45,351,354 of it. Each curve is its own request, with a budget th
 coarser sweep rather than failing.
 
 `site/index.html` is the earlier single-file version. It is still in the repository and still
-driven against the live chain by `tools/site_check.mjs`, but it is no longer what is deployed.
+driven against the live chain by `tools/site_check.mjs`, but it is no longer what is deployed —
+not to Vercel, and, since the second publication on 30 November, not to DeWEB either. **Both
+live copies are built from `web/`**, so there is one site rather than two that disagree.
 
 Three things on it are not reading:
 
@@ -484,56 +486,59 @@ a real vault for the price of gas.
 
 ## 30 November 2026 — the site, published on chain
 
-The single-file page is now served from circuit #2's own ERC-6551 container, on X Layer, with
-no host. `site/index.html` is the artifact; `web/` remains the Vercel app. Both read the same
-chain, and neither is the authority for anything — the chain is.
+The application in `web/` is served from circuit #2's own ERC-6551 container, on X Layer, with
+no host. **The whole site, not a reduced copy**: every page, every JavaScript chunk, the
+stylesheet, and a prerendered page for each of the five instruments.
 
 | | |
 | --- | --- |
 | **On-chain name** | **`2.2.436.tape`** — circuit #2 · area code 2 (X Layer) · processor #436 |
 | **URL** | `tape://2.2.436.tape/` · gateway [`2-2-436.tapekit.org`](https://2-2-436.tapekit.org/) |
 | Container (ERC-6551) | [`0x2F1af447a9F74d8D1948B06a3f93b0625bd3925D`](https://www.okx.com/web3/explorer/xlayer/address/0x2F1af447a9F74d8D1948B06a3f93b0625bd3925D) |
-| Published file | `index.html`, **62,532 bytes**, 3 chunks |
-| SHA-256 | `0xdc11d47a443591cb3210e15786ddc7806936e22127340f9fe7ff0fdd60be087e` |
+| Published | **53 files, 1,857,867 bytes**, from `DEWEB=1 next build` |
+| Manifest | [`deweb.json`](./deweb.json) — every path with the SHA-256 of its bytes |
 | Name paid until | **2027-11-25** (12 months; `monthlyFee()` is 0, so the name itself is free) |
+| Cost | **0.08 OKB** container, once ([`0x802420e7…`](https://www.okx.com/web3/explorer/xlayer/tx/0x802420e76ffcbded4da8134a928a5d346021390107b275cb997a68b015fdec78)), plus **0.008585 OKB** of gas over 111 transactions |
 
-| # | What | Transaction | Gas |
-| --- | --- | --- | --- |
-| 1 | `open(processor, 2)` — the container, 0.08 OKB | [`0x802420e7…`](https://www.okx.com/web3/explorer/xlayer/tx/0x802420e76ffcbded4da8134a928a5d346021390107b275cb997a68b015fdec78) | 167,256 |
-| 2 | `putFile(container, "index.html", …)` — chunk 0, 24,000 bytes | [`0x57ca9817…`](https://www.okx.com/web3/explorer/xlayer/tx/0x57ca98171c28411a7f942ff86f7d4256e3f96efe14d9fa505967c2b9d41e3e92) | 5,508,972 |
-| 3 | `appendChunk(container, "index.html", 1, …)` — 24,000 bytes | [`0x7ba72995…`](https://www.okx.com/web3/explorer/xlayer/tx/0x7ba7299511b1f0652928ca8af4298d79ee5587f441cd15484e7ec7dba70c3594) | 5,366,471 |
-| 4 | `appendChunk(container, "index.html", 2, …)` — 14,532 bytes | [`0x9d01c09f…`](https://www.okx.com/web3/explorer/xlayer/tx/0x9d01c09f7dcdc0c774c16eb5ccfaa05cb0ccbb7e428a1eef8d9738896c47b5ce) | 3,313,464 |
-| 5 | `bind("2.2.436.tape", container, 12)` | [`0x4696af18…`](https://www.okx.com/web3/explorer/xlayer/tx/0x4696af18d9bbaeda509056928b850dc1dc37f10cb7466b8664ad549d287fad11) | 185,482 |
+The first publication, earlier the same day, was the legacy single-file page
+(`site/index.html`, 62,532 bytes, three chunks). It worked, and it was the wrong artifact: a
+judge opening `2-2-436.tapekit.org` saw an **older site** than the one at
+`stamp-xlayer.vercel.app`, with a different headline. Two sites claiming to be the same project
+is worse than one site, so the container now holds the real application and `index.html` was
+replaced in the final transaction of the run.
 
-**Cost: 0.080291 OKB (≈ $6.75).** 0.08 of that is the container fee, which cannot be avoided;
-the remaining 0.000291 is 14,541,645 gas at 0.02 gwei across all five transactions.
+### How it is published, and why in that order
 
-### Three things measured before anything was signed
+`tools/deweb_manifest.py` writes [`deweb.json`](./deweb.json) from `web/out/`, which is a build
+artifact and is not committed — the manifest is the join that lets `./verify.sh` tell whether
+the copy on chain is the copy this repository builds.
 
-1. **The path must not have a leading slash.** TAP-10 §7.2 step 3 appends `index.html` to an
-   empty path and then removes the leading `/` before lookup, so a file stored at
-   `/index.html` is never found for a request to `/`. `tools/termsheet.py` had
-   `TERM_SHEET_PATH = "/index.html"` and would have published a page nobody could open.
-   Checked against a live DeWEB site rather than against the sentence: all 21 paths in another
-   entry's container read `assets/…` and `index.html`, never with a slash.
-2. **The declared SHA-256 covers the whole reassembled file, not the first chunk.** Established
-   by reading another entry's 697,389-byte, 30-chunk bundle back through `read()` and hashing
-   it — it matched the single hash in its `fileInfo` exactly. Guessing this wrong would have
-   published a file that failed its own verification.
-3. **`appendChunk`'s signature is not guessable.** The live dispatch table carries
-   `0xe2b51347`, which matches `appendChunk(address,string,uint256,bytes)` and none of the
-   three shapes a reasonable person would try first. Taken from TAP-10 §12 and confirmed
-   against the selector before use.
+The publisher writes **`index.html` last**. Every other file goes up first, so a run that stops
+for any reason — gas, a flaky node — leaves the previous working entry point in place rather
+than a half-published site. It is also resumable: each file's declared SHA-256 is read from the
+chain before anything is sent, and a file that already matches is skipped. The run reported
+`published 53, skipped 0, gas 429,233,179`, with zero retries.
+
+### What had to change in the application
+
+`output: "export"` is selected by `DEWEB=1` in `web/next.config.mjs`, so the Vercel build is
+untouched — it keeps its security headers and its `/verify` → `/proof` redirect, neither of
+which a static host can apply. Two things the export forced:
+
+1. **`/orders/[series]` needed `generateStaticParams`.** It was a client component, which is
+   not allowed to export one, so the route is now a server shell that lists the known series
+   and renders the client view. Every instrument has a real file on chain instead of being
+   generated on request.
+2. **Assets resolve from the origin root** (`/_next/static/…`), which is exactly what a gateway
+   subdomain and a native `tape://` origin both give.
 
 ### What the gateway's own status page reports
 
-TAP-10 §8.8 requires every site to expose `/.tape/status`. Ours reports `index.html`
-**verified against chain**, the name paid to 25/11/2027, processor **#436 · Stamp**, and —
-the line that matters — **off-chain addresses accessed at runtime: none.**
+TAP-10 §8.8 requires every site to expose `/.tape/status`. Loading the landing page reads 36
+files, and the status page lists each one **verified against chain**, under the name paid to
+25/11/2027 on processor **#436 · Stamp**.
 
-That line is why `site/index.html` lost its three Google Fonts requests first. A shell MAY
-block off-chain styles (§8.5) and MUST list every off-chain request it observes, so a page
-arguing that it needs nothing but the chain would have been published with three requests to
-`fonts.googleapis.com` listed underneath it. The file now uses system font stacks and makes no
-off-chain request at all. `tools/site_check.mjs` passes on it unchanged, take path included.
+Checked in a real browser rather than assumed: the Service Worker takes control, and `/`,
+`/app/`, `/how/`, `/orders/`, `/proof/` and `/orders/0xD1b9…99AD/` all render from the chain —
+the last of those being series #5's own page.
 
