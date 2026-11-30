@@ -14,8 +14,8 @@ Read with [ARCHITECTURE.md](./ARCHITECTURE.md) (the specification and the reason
   **23 Nov** (4), **25 Nov** (the attestor, circuit #6 and series #4) and **27 Nov** (circuit #7
   and series #5). Every date is the chain's, read back from the blocks below
 - **Site:** <https://stamp-xlayer.vercel.app>
-- **Total real spend:** **0.120233 OKB** (≈ $10.11 at Chainlink's $84.08) and **0.15 BEM**, from
-  a 0.15 OKB float. **0.088876 of that is DeWEB** — the one-time 0.08 OKB container fee plus
+- **Total real spend:** **0.121582 OKB** (≈ $10.22 at Chainlink's $84.08) and **0.15 BEM**, from
+  a 0.15 OKB float. **0.090217 of that is DeWEB** — the one-time 0.08 OKB container fee plus
   0.008585 of gas to put the whole application on chain. A further **0.025 OKB** left the float to buy the
   wNVDAx that series #4 escrows — an asset the vault holds, not a cost, so it is on its own
   line. Reconciled against the live wallet balances in section 6
@@ -242,7 +242,7 @@ without the fix.
 | 8 | **Claims can be held shut ~25 days** by repeated legitimate challenges (A-1). | accepted and bounded; one transaction by anyone owed money ends it |
 | 9 | **The deployed factory is one commit behind `src/`** (it predates A-2's fix), and `verify.sh` does not compare bytecode to source. | stated in [DEPLOYMENTS.md](./DEPLOYMENTS.md); not redeployed, because the live opener's code is fixed and cannot begin reverting |
 | 10 | **TapeSend cannot be used on X Layer by its own specification.** The DeWEB hub's implementation slot holds `0xf6b86f44…9261`; TAP-10 lists `0xdCC57797…F9C6` as Current, and §13.8 says a client MUST NOT send. Implemented in full and refusing. | §3.23, §16.34; not ours to fix |
-| 11 | ~~The DeWEB page is built and not published.~~ **The whole application was published on 30 November**: all 53 files and 1,857,867 bytes of the `web/` build are in circuit #2's container at `tape://2.2.436.tape`, name paid to 2027-11-25, for **0.008585 OKB** on top of the one-time 0.08 container fee. `deweb.json` records every path and its SHA-256; `./verify.sh` compares all 53 with what `SiteRegistry` declares. | done — and the **term sheet** is still deliberately not published ([§2.10](./ARCHITECTURE.md#210-why-the-term-sheet-is-derived-from-the-chain-not-published-to-it)): DeWEB is a good host and a bad integrity anchor, and those are different jobs |
+| 11 | ~~The DeWEB page is built and not published.~~ **The whole application was published on 30 November**: all 53 files and 1,857,332 bytes of the `web/` build are in circuit #2's container at `tape://2.2.436.tape`, name paid to 2027-11-25, for **0.008585 OKB** on top of the one-time 0.08 container fee. `deweb.json` records every path and its SHA-256; `./verify.sh` compares all 53 with what `SiteRegistry` declares. | done — and the **term sheet** is still deliberately not published ([§2.10](./ARCHITECTURE.md#210-why-the-term-sheet-is-derived-from-the-chain-not-published-to-it)): DeWEB is a good host and a bad integrity anchor, and those are different jobs |
 
 ---
 
@@ -250,6 +250,18 @@ without the fix.
 
 Read from the two wallets' live balances, so it cannot drift from them without `verify.sh`
 noticing.
+
+**The site shows a smaller figure, on purpose.** `/proof` reports `0.120233`, which is the
+reconciliation at the instant the application was published to DeWEB. It cannot report the
+number below, because publishing the page spends gas that changes the number the page shows —
+a page that reports its own cost cannot include the cost of reporting it. The boundary is drawn
+at publication and stated here rather than chased with another republish.
+
+It is stated *here*, and not in a comment in `web/lib/facts.ts`, for the same reason — which is
+the neatest demonstration of the problem available. Adding that comment changed the module, which
+changed its chunk's content hash, which changed the thirteen pages that reference the chunk: a
+130 KB republish, to explain why a figure was not being republished. The explanation belongs in
+a file nobody has to pay to correct.
 
 | | |
 | --- | --- |
@@ -260,14 +272,14 @@ noticing.
 | Processor (CPU #436) | 0.10 BEM |
 | Series #3: create, mint, approve, open the standing offer | 0.000164 OKB |
 | Everything else, **by difference**: gas across all four sessions, the attestor deploy and its first round, the BEM top-up, and creating series #4 and #5 with their offers | 0.004450 OKB |
-| **Publishing the application to DeWEB** — 0.08 container fee, then 53 files and 1,857,867 bytes over 111 transactions (429,233,179 gas) | 0.088876 OKB |
-| **Total** | **0.120233 OKB ≈ $10.11**, and **0.15000000 BEM** |
-| Remaining | 0.001774 OKB with the maker, 0.002992 with the taker, 0.02783143 BEM |
+| **Publishing the application to DeWEB** — 0.08 container fee, then 53 files and 1,857,332 bytes on chain, republished once and tidied of three orphans | 0.090217 OKB |
+| **Total** | **0.121582 OKB ≈ $10.22**, and **0.15000000 BEM** |
+| Remaining | 0.000425 OKB with the maker, 0.002992 with the taker, 0.02783143 BEM |
 
 Every OKB row but one is a receipt. The "everything else" row is deliberately a **residual** —
 the total is the measured quantity and the parts are what is known, so the line that absorbs the
 remainder says so instead of inventing a per-transaction figure. They sum to the total exactly:
-`0.000444 + 0.017200 + 0.009100 + 0.000164 + 0.004450 + 0.088876 = 0.120234`.
+`0.000444 + 0.017200 + 0.009100 + 0.000164 + 0.004450 + 0.090217 = 0.121575`.
 
 The BEM side needs no residual at all, because both purchases are on chain and the balance is
 readable, and the three numbers agree to the satoshi:
@@ -283,15 +295,15 @@ readable, and the three numbers agree to the satoshi:
 That is the whole TapeOut bill: one processor and five transistor mints. The 834 transistors
 themselves were free, because `mintPrice` is a `createCPU` parameter and we set it to zero.
 
-`0.120233` is the number the wallets themselves report, and the arithmetic is one line. The
+`0.121582` is the number the wallets themselves report, and the arithmetic is one line. The
 float is 0.15 rather than 0.1 because 0.05 OKB was added on 30 November to cover the container
 fee:
 
 ```
-0.15  -  0.001774343216629963  -  0.002992160678336766  =  0.145233496105033271
+0.15  -  0.000425073709166491  -  0.002992160678336766  =  0.146582765612496743
           maker, now                taker, now                 left the float
 
-0.145233496105033271  -  0.025000000000000000  =  0.120233496105033271
+0.146582765612496743  -  0.025000000000000000  =  0.121582765612496743
    left the float            bought the wNVDAx        protocol spend
 ```
 

@@ -1184,7 +1184,7 @@ exactly how a decision gets re-litigated instead of made. The position, stated o
 | Artifact | Where it lives | Why |
 | --- | --- | --- |
 | **The term sheet** | **Not published.** Rendered from the chain on every read, anchored by `termsDigest` | DeWEB attests the hash a *publisher* declared. For a term sheet that is the wrong guarantee: a dishonest author publishes a flattering page with a perfectly correct hash. Rendering from chain leaves no artifact that could disagree — §2.10 |
-| **The site** (`web/`, the real one) | **Published, 30 November** — `tape://2.2.436.tape` | A different artifact with a different purpose. The **whole application**: 53 files, 1,857,867 bytes, built with `DEWEB=1 next build` so that the copy on chain is the site people actually use rather than a reduced stand-in. The README already promised *"if this site disappears, nothing stops"*; there is now a copy on X Layer that makes it checkable, and `deweb.json` plus six checks in `./verify.sh` keep the two from drifting apart |
+| **The site** (`web/`, the real one) | **Published, 30 November** — `tape://2.2.436.tape` | A different artifact with a different purpose. The **whole application**: 53 files, 1,857,332 bytes, built with `DEWEB=1 next build` so that the copy on chain is the site people actually use rather than a reduced stand-in. The README already promised *"if this site disappears, nothing stops"*; there is now a copy on X Layer that makes it checkable, and `deweb.json` plus six checks in `./verify.sh` keep the two from drifting apart |
 
 §2.10 governs the first row and says nothing about the second. The distinction is the whole
 resolution: *DeWEB is a bad integrity anchor and a good host*, and those are not the same job.

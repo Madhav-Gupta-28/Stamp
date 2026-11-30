@@ -495,10 +495,10 @@ stylesheet, and a prerendered page for each of the five instruments.
 | **On-chain name** | **`2.2.436.tape`** — circuit #2 · area code 2 (X Layer) · processor #436 |
 | **URL** | `tape://2.2.436.tape/` · gateway [`2-2-436.tapekit.org`](https://2-2-436.tapekit.org/) |
 | Container (ERC-6551) | [`0x2F1af447a9F74d8D1948B06a3f93b0625bd3925D`](https://www.okx.com/web3/explorer/xlayer/address/0x2F1af447a9F74d8D1948B06a3f93b0625bd3925D) |
-| Published | **53 files, 1,857,867 bytes**, from `DEWEB=1 next build` |
+| Published | **53 files, 1,857,332 bytes**, from `DEWEB=1 next build` |
 | Manifest | [`deweb.json`](./deweb.json) — every path with the SHA-256 of its bytes |
 | Name paid until | **2027-11-25** (12 months; `monthlyFee()` is 0, so the name itself is free) |
-| Cost | **0.08 OKB** container, once ([`0x802420e7…`](https://www.okx.com/web3/explorer/xlayer/tx/0x802420e76ffcbded4da8134a928a5d346021390107b275cb997a68b015fdec78)), plus **0.008585 OKB** of gas over 111 transactions |
+| Cost | **0.08 OKB** container, once ([`0x802420e7…`](https://www.okx.com/web3/explorer/xlayer/tx/0x802420e76ffcbded4da8134a928a5d346021390107b275cb997a68b015fdec78)), plus **0.009926 OKB** of gas: 111 transactions for the first pass (429,233,179 gas), then 25 files republished (67,065,523) and 3 orphans removed |
 
 The first publication, earlier the same day, was the legacy single-file page
 (`site/index.html`, 62,532 bytes, three chunks). It worked, and it was the wrong artifact: a
@@ -516,8 +516,19 @@ the copy on chain is the copy this repository builds.
 The publisher writes **`index.html` last**. Every other file goes up first, so a run that stops
 for any reason — gas, a flaky node — leaves the previous working entry point in place rather
 than a half-published site. It is also resumable: each file's declared SHA-256 is read from the
-chain before anything is sent, and a file that already matches is skipped. The run reported
-`published 53, skipped 0, gas 429,233,179`, with zero retries.
+chain before anything is sent, and a file that already matches is skipped. The first run reported `published 53, skipped 0, gas 429,233,179` with zero retries; a second,
+after a change to `web/lib/facts.ts`, reported `published 25, skipped 28` — the skips being
+files it read back from the chain and found already correct.
+
+**A container is a directory, not a deployment.** Nothing removes a file because the next build
+stopped emitting it, so three paths from the previous build id were deleted explicitly with
+`removeFile`, and `pathCount` is 53 against a manifest of 53 rather than 56 against 53.
+
+The DeWEB build also pins `generateBuildId`. Next puts a fresh build id in every page and in
+`_next/static/<id>/…`, so rebuilding **identical source** churned 25 of 53 files and would have
+cost a republish every time. Chunk filenames already carry content hashes, which is what
+actually busts caches, so the id is fixed and an unchanged rebuild now produces byte-identical
+output. The Vercel build keeps the default.
 
 ### What had to change in the application
 

@@ -68,6 +68,12 @@ export default {
   ...(DEWEB
     ? {
         output: "export",
+        // A fresh build id on every build renames `_next/static/<id>/…` and is embedded
+        // in every page, so rebuilding identical source churned 25 of 53 files and would
+        // have cost a republish each time. Chunk filenames already carry content hashes,
+        // which is what actually busts caches, so the id is pinned and a rebuild of
+        // unchanged source now produces byte-identical output. Vercel keeps the default.
+        generateBuildId: () => "stamp",
         // Every asset is referenced relative to the page, so the export works under
         // any origin -- a gateway subdomain, a native tape:// origin, or a file://
         // copy somebody saved. An absolute /_next/... would only work at a root.
