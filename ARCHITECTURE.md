@@ -1172,9 +1172,21 @@ Cerebr's own README, which records "brain wallet of circuit #5 opened → accoun
 `0x9E1d…3166`" — a useful cross-check that `accountOf` is the right derivation.)
 
 Criterion 3 of the judging rubric names DeWEB explicitly
-([§15.5](#155-how-this-scores-against-the-published-criteria)). A working,
-chain-verifiable on-chain term sheet is therefore both the right home for an
-instrument's terms and close to the first real use of the facility on this chain.
+([§15.5](#155-how-this-scores-against-the-published-criteria)).
+
+**This section used to end by concluding that an on-chain term sheet was "the right home for an
+instrument's terms", which [§2.10](#210-why-the-term-sheet-is-derived-from-the-chain-not-published-to-it)
+then refuted — and both sentences were left standing.** Together with the superseded §16.10 that
+made three places in this document arguing two different answers to one question, which is
+exactly how a decision gets re-litigated instead of made. The position, stated once:
+
+| Artifact | Where it lives | Why |
+| --- | --- | --- |
+| **The term sheet** | **Not published.** Rendered from the chain on every read, anchored by `termsDigest` | DeWEB attests the hash a *publisher* declared. For a term sheet that is the wrong guarantee: a dishonest author publishes a flattering page with a perfectly correct hash. Rendering from chain leaves no artifact that could disagree — §2.10 |
+| **The site** (`site/index.html`) | **Published to DeWEB** | A different artifact with a different purpose. It is one self-contained 62,369-byte file with no CDN, no web fonts and no analytics, and the README already promises *"if this site disappears, nothing stops."* A copy in the circuit's own container makes that promise a fact a reader can check rather than a sentence we wrote |
+
+§2.10 governs the first row and says nothing about the second. The distinction is the whole
+resolution: *DeWEB is a bad integrity anchor and a good host*, and those are not the same job.
 
 ---
 
