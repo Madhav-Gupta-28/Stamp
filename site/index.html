@@ -8,9 +8,6 @@
      brand/ is not inside the deployed directory. -->
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'> <rect width='64' height='64' rx='10' fill='#1d3f7a'/> <g fill='none' stroke='#ffffff' stroke-width='3.5' stroke-linecap='square'> <rect x='15' y='15' width='34' height='34' rx='1.5'/> <path d='M15 23H8M15 41H8M49 23h7M49 41h7'/> <path d='M23 26h8c3 4 5.5 8 12 10' stroke-width='4'/> </g> </svg>">
 <meta name="description" content="A tokenised share can only be held or sold. Stamp is the third option: split one into a floor and the upside, keep the half you want and sell the other. No borrowing, so nothing to liquidate. Read live from X Layer, with no wallet.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <style>
 /* Layout: a chip datasheet -- title block, specification tables, a pin-out, a curve to scale. */
 :root{
@@ -18,9 +15,14 @@
   --ink:#121820; --muted:#5b6774; --rule:#c6ced7;
   --accent:#1d3f7a; --accent-ink:#ffffff;
   --ok:#11624a; --warn:#7a5200; --crit:#99281c;
-  --display:"IBM Plex Sans Condensed","Helvetica Neue",Arial,sans-serif;
-  --body:"IBM Plex Sans","Helvetica Neue",Arial,sans-serif;
-  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  /* System stacks only. This page is published on chain (DeWEB, TAP-10), where a
+     shell MAY block off-chain styles and MUST list every off-chain request it sees
+     on the site's own /.tape/status page. Three Google Fonts requests would have
+     been listed there, under a page whose argument is that it needs nothing but the
+     chain -- so the dependency is gone rather than explained. */
+  --display:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --body:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){

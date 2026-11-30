@@ -55,7 +55,7 @@ export default function Verify() {
             <Cast
               cmd={
                 `git clone ${REPO} && cd Stamp\n` +
-                `./verify.sh      # 94 checks against live X Layer\n` +
+                `./verify.sh      # 101 checks against live X Layer\n` +
                 `forge test       # 372 tests`
               }
             />

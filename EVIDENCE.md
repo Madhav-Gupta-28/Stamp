@@ -2,7 +2,7 @@
 
 Every claim Stamp makes, and the thing on chain or in this repository that proves it. Nothing
 here is asserted from memory: each row names a mainnet transaction, a named test, or a check in
-`./verify.sh`, and `./verify.sh` re-runs **94 of them** (96 with `--full`) against live X Layer on
+`./verify.sh`, and `./verify.sh` re-runs **101 of them** (103 with `--full`) against live X Layer on
 every invocation. Every address and hash below links to the explorer, so no claim here needs to be
 taken on trust.
 
@@ -14,10 +14,11 @@ Read with [ARCHITECTURE.md](./ARCHITECTURE.md) (the specification and the reason
   **23 Nov** (4), **25 Nov** (the attestor, circuit #6 and series #4) and **27 Nov** (circuit #7
   and series #5). Every date is the chain's, read back from the blocks below
 - **Site:** <https://stamp-xlayer.vercel.app>
-- **Total real spend:** **0.031358 OKB** (≈ $2.64 at Chainlink's $84.08) and **0.15 BEM**, from
-  a 0.1 OKB float. A further **0.025 OKB** left the float to buy the wNVDAx that series #4
-  escrows — an asset the vault holds, not a cost, so it is on its own line. Reconciled against
-  the live wallet balances in section 6
+- **Total real spend:** **0.111649 OKB** (≈ $9.39 at Chainlink's $84.08) and **0.15 BEM**, from
+  a 0.15 OKB float. **0.080291 of that is the DeWEB publication on 30 November**, almost all of
+  it the one-time 0.08 OKB container fee. A further **0.025 OKB** left the float to buy the
+  wNVDAx that series #4 escrows — an asset the vault holds, not a cost, so it is on its own
+  line. Reconciled against the live wallet balances in section 6
 
 ---
 
@@ -176,7 +177,7 @@ privileged withdrawal and this protocol has none.
 | **Unit tests** | each contract's own rules, including hostile tokens and hostile callers | 18 files, **186 tests** |
 | **Fork tests** | the real factory, real feed, real interpreter, real processors | 20 files, **176 tests**, all against X Layer state |
 | **Stateful invariants** | 10 properties survive arbitrary call sequences | 256 × 64 by default; re-run for the audit at **2,000 runs × 256 depth — ~358,000 calls, zero reverts, zero discards** |
-| **`./verify.sh`** | every claim in the specification, re-checked against the live chain | **94 checks**, 96 with `--full` |
+| **`./verify.sh`** | every claim in the specification, re-checked against the live chain | **101 checks**, 103 with `--full` |
 | **All of it, in one command** | `forge test` | **372 tests across 39 suites, 0 failed** |
 | **The site's own script** | that the page *works*, not merely that it parses | `tools/site_check.mjs` drives `site/index.html`'s JavaScript against live X Layer in Node — **52 checks**, including hostile input and the whole take path against a recording wallet |
 | **Mainnet** | that it works where it cannot be mocked | 2 full lifecycles, **7 circuits**, **5 series**, 2 wallets |
@@ -241,7 +242,7 @@ without the fix.
 | 8 | **Claims can be held shut ~25 days** by repeated legitimate challenges (A-1). | accepted and bounded; one transaction by anyone owed money ends it |
 | 9 | **The deployed factory is one commit behind `src/`** (it predates A-2's fix), and `verify.sh` does not compare bytecode to source. | stated in [DEPLOYMENTS.md](./DEPLOYMENTS.md); not redeployed, because the live opener's code is fixed and cannot begin reverting |
 | 10 | **TapeSend cannot be used on X Layer by its own specification.** The DeWEB hub's implementation slot holds `0xf6b86f44…9261`; TAP-10 lists `0xdCC57797…F9C6` as Current, and §13.8 says a client MUST NOT send. Implemented in full and refusing. | §3.23, §16.34; not ours to fix |
-| 11 | **The DeWEB term sheet is built and not published, by argument rather than by ordering** ([§2.10](./ARCHITECTURE.md#210-why-the-term-sheet-is-derived-from-the-chain-not-published-to-it)): DeWEB attests the hash a *publisher* declared, not that the bytes are the terms that will settle, and rendering from chain on every read leaves no artifact that could disagree. `tools/termsheet.py publish` prints the three ready-to-sign commands anyway. | **Cost if it is ever wanted: 0.08 OKB (≈ $6.73), once.** Measured: the page is 3,349 bytes, so it is one `putFile` with no chunking; `monthlyFee()` is 0, so the name is free; gas is ~2.2 M at 0.02 gwei ≈ **$0.004**. The maker holds 0.040650 OKB, so the shortfall is 0.03935 OKB (≈ $3.31) — it was ~0.01 until circuit #7 and series #5 spent from the same wallet |
+| 11 | ~~The DeWEB page is built and not published.~~ **Published 30 November**: the single-file page is in circuit #2's container at `tape://2.2.436.tape`, 62,532 bytes over 3 chunks, name paid to 2027-11-25, for **0.080291 OKB**. Six checks in `./verify.sh` re-read it, including one that hashes `site/index.html` here and compares it to the SHA-256 the chain declares. | done — and the **term sheet** is still deliberately not published ([§2.10](./ARCHITECTURE.md#210-why-the-term-sheet-is-derived-from-the-chain-not-published-to-it)): DeWEB is a good host and a bad integrity anchor, and those are different jobs |
 
 ---
 
@@ -259,8 +260,9 @@ noticing.
 | Processor (CPU #436) | 0.10 BEM |
 | Series #3: create, mint, approve, open the standing offer | 0.000164 OKB |
 | Everything else, **by difference**: gas across all four sessions, the attestor deploy and its first round, the BEM top-up, and creating series #4 and #5 with their offers | 0.004450 OKB |
-| **Total** | **0.031358 OKB ≈ $2.64**, and **0.15000000 BEM** |
-| Remaining | 0.040650 OKB with the maker, 0.002992 with the taker, 0.02783143 BEM |
+| **Publishing the site to DeWEB** — 0.08 container fee + 14,541,645 gas over five transactions | 0.080291 OKB |
+| **Total** | **0.111649 OKB ≈ $9.39**, and **0.15000000 BEM** |
+| Remaining | 0.010359 OKB with the maker, 0.002992 with the taker, 0.02783143 BEM |
 
 Every OKB row but one is a receipt. The "everything else" row is deliberately a **residual** —
 the total is the measured quantity and the parts are what is known, so the line that absorbs the
@@ -281,13 +283,15 @@ readable, and the three numbers agree to the satoshi:
 That is the whole TapeOut bill: one processor and five transistor mints. The 834 transistors
 themselves were free, because `mintPrice` is a `createCPU` parameter and we set it to zero.
 
-`0.031358` is the number the wallets themselves report, and the arithmetic is one line:
+`0.111649` is the number the wallets themselves report, and the arithmetic is one line. The
+float is 0.15 rather than 0.1 because 0.05 OKB was added on 30 November to cover the container
+fee:
 
 ```
-0.1  -  0.040649840145380302  -  0.002992160678336766  =  0.056357999176282932
-         maker, now               taker, now                left the float
+0.15  -  0.010359007230838655  -  0.002992160678336766  =  0.136648832090824579
+          maker, now                taker, now                 left the float
 
-0.056357999176282932  -  0.025000000000000000  =  0.031357999176282932
+0.136648832090824579  -  0.025000000000000000  =  0.111648832090824579
    left the float            bought the wNVDAx        protocol spend
 ```
 
@@ -296,12 +300,13 @@ rather than a cost, which is why it is subtracted on its own line instead of bei
 the total.
 
 The taker wallet spent **0.0000079 OKB** of a 0.003 float across both lifecycles, and 0.002992 of
-it is still there — so the entire protocol, seven circuits, five series and two complete
-lifecycles cost about the price of a coffee, and the receipt is two balance reads.
+it is still there — so the entire protocol, seven circuits, five series, two complete lifecycles
+and a copy of the site hosted on the chain itself cost **under ten dollars**, and the receipt is
+two balance reads.
 
-An earlier version of this file reported `0.029942`, and before that `0.024345`. Neither was
-wrong when written: creating the standing offer, then circuit #7 and series #5, each spent real
-gas after the preceding reconciliation. The figure is re-derived in the pass that prints it,
+Earlier versions of this file reported `0.031358`, `0.029942` and `0.024345`. None was wrong
+when written: the standing offer, then circuit #7 and series #5, then the DeWEB publication each
+spent real money after the preceding reconciliation. The figure is re-derived in the pass that prints it,
 which is the only way a cost line stays true.
 
 ---

@@ -77,6 +77,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 <a href={scanAddr(STAMP_CPU)} target="_blank" rel="noreferrer">
                   Processor
                 </a>
+                {/* The copy of this site that lives on X Layer itself, in circuit #2's
+                    ERC-6551 container. It belongs in the footer rather than in a pitch:
+                    the point of it is that it keeps working when this deployment does
+                    not, which is a fact to be able to check rather than a thing to say. */}
+                <a href="https://2-2-436.tapekit.org/" target="_blank" rel="noreferrer">
+                  On chain ↗
+                </a>
                 <span className="ver">v1</span>
               </nav>
             </div>

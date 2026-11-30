@@ -91,7 +91,12 @@ describe("the spend reconciliation still adds up", () => {
     // Not everything that left the float was spent. 0.025 OKB bought the wNVDAx that
     // series #4 escrows, which is an asset rather than a cost, so it is subtracted on
     // its own line instead of being quietly folded into the headline.
-    const line = SPEND.reconciliation.find((l) => /=/.test(l) && !l.includes("0.1  -"))!;
+    // Found by shape, not by prefix. This used to exclude the first line with
+    // `!l.includes("0.1  -")`, which silently stopped working the moment the float
+    // became 0.15 -- the selector would have matched the four-number line instead.
+    const line = SPEND.reconciliation.find(
+      (l) => /=/.test(l) && (l.match(/[\d.]+/g) ?? []).length === 3,
+    )!;
     const nums = line.match(/[\d.]+/g)!;
     expect(nums).toHaveLength(3);
     const toWei = (x: string) => {
@@ -106,7 +111,9 @@ describe("the spend reconciliation still adds up", () => {
     // Derived, not pinned. A hardcoded literal here went stale the moment the project
     // spent anything else, and a headline that rounds UP would overstate what was spent
     // by a digit nobody could trace back to the subtraction.
-    const line = SPEND.reconciliation.find((l) => /=/.test(l) && !l.includes("0.1  -"))!;
+    const line = SPEND.reconciliation.find(
+      (l) => /=/.test(l) && (l.match(/[\d.]+/g) ?? []).length === 3,
+    )!;
     const protocol = line.split("=")[1].trim();
     const headline = SPEND.total.replace(" OKB", "");
     expect(protocol.startsWith(headline)).toBe(true);

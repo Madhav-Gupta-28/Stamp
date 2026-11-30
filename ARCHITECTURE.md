@@ -1157,7 +1157,8 @@ So the whole DeWEB cost of publishing an instrument's term sheet is **0.08 OKB
 plus gas**, once. TAP-10 requires that a client read `monthlyFee()` at payment
 time and never hard-code it, which `tools/termsheet.py` does.
 
-**And it is essentially unused.** Cerebr's circuit #5 is one of the few containers
+**And it is essentially unused** — though as of 30 November one of the opened containers is
+ours, holding the page at `tape://2.2.436.tape`. Cerebr's circuit #5 is one of the few others
 that has been opened at all:
 
 ```sh
@@ -1183,10 +1184,20 @@ exactly how a decision gets re-litigated instead of made. The position, stated o
 | Artifact | Where it lives | Why |
 | --- | --- | --- |
 | **The term sheet** | **Not published.** Rendered from the chain on every read, anchored by `termsDigest` | DeWEB attests the hash a *publisher* declared. For a term sheet that is the wrong guarantee: a dishonest author publishes a flattering page with a perfectly correct hash. Rendering from chain leaves no artifact that could disagree — §2.10 |
-| **The site** (`site/index.html`) | **Published to DeWEB** | A different artifact with a different purpose. It is one self-contained 62,369-byte file with no CDN, no web fonts and no analytics, and the README already promises *"if this site disappears, nothing stops."* A copy in the circuit's own container makes that promise a fact a reader can check rather than a sentence we wrote |
+| **The site** (`site/index.html`) | **Published, 30 November** — `tape://2.2.436.tape` | A different artifact with a different purpose. One self-contained file, now genuinely so: it had three Google Fonts requests, which §8.5 lets a shell block and §8.8 requires the site's own status page to list, so they were removed before publishing. The gateway now reports **off-chain addresses accessed at runtime: none**. The README already promised *"if this site disappears, nothing stops"*; there is now a copy on X Layer that makes it checkable |
 
 §2.10 governs the first row and says nothing about the second. The distinction is the whole
 resolution: *DeWEB is a bad integrity anchor and a good host*, and those are not the same job.
+
+The publication is recorded transaction by transaction in
+[DEPLOYMENTS.md](./DEPLOYMENTS.md), with the three things that had to be measured before
+anything was signed: the stored path must carry **no leading slash** (§7.2 step 3 strips it, and
+`tools/termsheet.py` had `"/index.html"`, which would have published a page nobody could open);
+the declared SHA-256 covers the **whole reassembled file**, established by reading another
+entry's 30-chunk, 697,389-byte bundle back and hashing it; and `appendChunk`'s selector
+`0xe2b51347` matches `appendChunk(address,string,uint256,bytes)` and none of the three shapes
+worth guessing. Six checks in `./verify.sh` now re-read the published file, one of them hashing
+the copy in this repository against the hash the chain declares.
 
 ---
 
@@ -3246,7 +3257,7 @@ manager, a named test fails and this document is wrong.
 ### 12.4 The reproduction script is part of the deliverable
 
 `./verify.sh` re-checks every claim this project makes and exits non-zero on any
-divergence. **94 checks, and it passes** — 96 with `--full`. Thirty-seven re-check the five live mainnet series, five
+divergence. **101 checks, and it passes** — 103 with `--full`. Thirty-seven re-check the five live mainnet series, five
 re-check our own processor and the route that bought it, one compares the netlist **on chain**
 against the fixture **in this repository** byte for byte, and two drive the site: once for the
 bytes it serves and once for whether its own script still answers correctly against the chain.
@@ -3286,11 +3297,11 @@ CHAIN -- every fact section 3 and section 17 assert about X Layer
   [ok] the BTC/USD feed still describes itself as BTC / USD, with 8 decimals
   [ok] a nonexistent Chainlink round answers with a zero price and does not revert
 
-[ok] 94 checks, none failed.
+[ok] 101 checks, none failed.
 ```
 
 Three modes. `--offline` drops the RPC and runs the local proofs alone.
-`--full` adds the two expensive scans and takes **96 checks** to zero failures:
+`--full` adds the two expensive scans and takes **103 checks** to zero failures:
 
 ```
 $ ./verify.sh --full
@@ -4809,7 +4820,7 @@ Morpho markets to X Layer mainnet. Two of them are NVDA long and short against
 `0xa8ddb5Cd96b5222AFe198316E9A57CAA642850D5` — **the same wrapped NVIDIA token series #4
 escrows** — at a 62.5% liquidation threshold, with sources verified on Sourcify. The sentence
 was false, in four places, in the paragraph a judge reads first, and nothing in `verify.sh`
-could have caught it: every one of its 94 checks interrogates something we deployed or something
+could have caught it: every one of its checks interrogates something we deployed or something
 TapeOut deployed, and none of them can know what a stranger shipped yesterday.
 
 Measured rather than simply reversed. Morpho on X Layer is

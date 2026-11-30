@@ -481,3 +481,59 @@ contract always had, and was only ever missing from the page.
 
 The collateral is `sCOLL`, whose `mint` is public, so a reader can hold a real floor claim on
 a real vault for the price of gas.
+
+## 30 November 2026 — the site, published on chain
+
+The single-file page is now served from circuit #2's own ERC-6551 container, on X Layer, with
+no host. `site/index.html` is the artifact; `web/` remains the Vercel app. Both read the same
+chain, and neither is the authority for anything — the chain is.
+
+| | |
+| --- | --- |
+| **On-chain name** | **`2.2.436.tape`** — circuit #2 · area code 2 (X Layer) · processor #436 |
+| **URL** | `tape://2.2.436.tape/` · gateway [`2-2-436.tapekit.org`](https://2-2-436.tapekit.org/) |
+| Container (ERC-6551) | [`0x2F1af447a9F74d8D1948B06a3f93b0625bd3925D`](https://www.okx.com/web3/explorer/xlayer/address/0x2F1af447a9F74d8D1948B06a3f93b0625bd3925D) |
+| Published file | `index.html`, **62,532 bytes**, 3 chunks |
+| SHA-256 | `0xdc11d47a443591cb3210e15786ddc7806936e22127340f9fe7ff0fdd60be087e` |
+| Name paid until | **2027-11-25** (12 months; `monthlyFee()` is 0, so the name itself is free) |
+
+| # | What | Transaction | Gas |
+| --- | --- | --- | --- |
+| 1 | `open(processor, 2)` — the container, 0.08 OKB | [`0x802420e7…`](https://www.okx.com/web3/explorer/xlayer/tx/0x802420e76ffcbded4da8134a928a5d346021390107b275cb997a68b015fdec78) | 167,256 |
+| 2 | `putFile(container, "index.html", …)` — chunk 0, 24,000 bytes | [`0x57ca9817…`](https://www.okx.com/web3/explorer/xlayer/tx/0x57ca98171c28411a7f942ff86f7d4256e3f96efe14d9fa505967c2b9d41e3e92) | 5,508,972 |
+| 3 | `appendChunk(container, "index.html", 1, …)` — 24,000 bytes | [`0x7ba72995…`](https://www.okx.com/web3/explorer/xlayer/tx/0x7ba7299511b1f0652928ca8af4298d79ee5587f441cd15484e7ec7dba70c3594) | 5,366,471 |
+| 4 | `appendChunk(container, "index.html", 2, …)` — 14,532 bytes | [`0x9d01c09f…`](https://www.okx.com/web3/explorer/xlayer/tx/0x9d01c09f7dcdc0c774c16eb5ccfaa05cb0ccbb7e428a1eef8d9738896c47b5ce) | 3,313,464 |
+| 5 | `bind("2.2.436.tape", container, 12)` | [`0x4696af18…`](https://www.okx.com/web3/explorer/xlayer/tx/0x4696af18d9bbaeda509056928b850dc1dc37f10cb7466b8664ad549d287fad11) | 185,482 |
+
+**Cost: 0.080291 OKB (≈ $6.75).** 0.08 of that is the container fee, which cannot be avoided;
+the remaining 0.000291 is 14,541,645 gas at 0.02 gwei across all five transactions.
+
+### Three things measured before anything was signed
+
+1. **The path must not have a leading slash.** TAP-10 §7.2 step 3 appends `index.html` to an
+   empty path and then removes the leading `/` before lookup, so a file stored at
+   `/index.html` is never found for a request to `/`. `tools/termsheet.py` had
+   `TERM_SHEET_PATH = "/index.html"` and would have published a page nobody could open.
+   Checked against a live DeWEB site rather than against the sentence: all 21 paths in another
+   entry's container read `assets/…` and `index.html`, never with a slash.
+2. **The declared SHA-256 covers the whole reassembled file, not the first chunk.** Established
+   by reading another entry's 697,389-byte, 30-chunk bundle back through `read()` and hashing
+   it — it matched the single hash in its `fileInfo` exactly. Guessing this wrong would have
+   published a file that failed its own verification.
+3. **`appendChunk`'s signature is not guessable.** The live dispatch table carries
+   `0xe2b51347`, which matches `appendChunk(address,string,uint256,bytes)` and none of the
+   three shapes a reasonable person would try first. Taken from TAP-10 §12 and confirmed
+   against the selector before use.
+
+### What the gateway's own status page reports
+
+TAP-10 §8.8 requires every site to expose `/.tape/status`. Ours reports `index.html`
+**verified against chain**, the name paid to 25/11/2027, processor **#436 · Stamp**, and —
+the line that matters — **off-chain addresses accessed at runtime: none.**
+
+That line is why `site/index.html` lost its three Google Fonts requests first. A shell MAY
+block off-chain styles (§8.5) and MUST list every off-chain request it observes, so a page
+arguing that it needs nothing but the chain would have been published with three requests to
+`fonts.googleapis.com` listed underneath it. The file now uses system font stacks and makes no
+off-chain request at all. `tools/site_check.mjs` passes on it unchanged, take path included.
+

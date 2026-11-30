@@ -37,7 +37,12 @@ CONTAINER_OPENER = "0x536adD8F30f03b69f6fbF29d425A816A0dC50106"
 TAPEOUT_FACTORY = "0x1f09DAeFA827f02CBb40967cc91b259763760761"
 XLAYER_AREA_CODE = 2
 
-TERM_SHEET_PATH = "/index.html"
+# No leading slash. TAP-10 section 7.2 step 3 appends `index.html` to an empty path and
+# then *removes* the leading `/` before lookup, so a file stored at "/index.html" is never
+# found for a request to "/". Confirmed against a live DeWEB site before it mattered: every
+# one of the 21 paths in Sworn's container reads "assets/..." and "index.html", never
+# "/assets/...". This was "/index.html" and would have published a page nobody could open.
+TERM_SHEET_PATH = "index.html"
 VERSION = b"stamp/2\x00"  # bytes8, right-padded exactly as Solidity pads a string literal
 ONE = 10**18
 

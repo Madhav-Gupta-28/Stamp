@@ -575,6 +575,54 @@ else
   bad "series #4 holds no wNVDAx"
 fi
 
+# ---------------------------------------------------------------- DeWEB (TAP-10)
+#
+# The single-file page is published into circuit #2's ERC-6551 container and served
+# at tape://2.2.436.tape. These checks exist because a published artifact is the one
+# kind of claim that can silently rot: the file could be removed, the name could
+# lapse, or site/index.html could be edited here and left to disagree with the copy
+# on chain. The last check is the one that matters -- it hashes the bytes in this
+# repository and compares them to the SHA-256 the chain itself declares.
+
+SR_DEWEB=0xd6EFb7adCc9c83dC4924Ad56f6a8E4e969b9ADB6
+DB_DEWEB=0x68809Fd2fb343aA57D0aeB7f33Defe477c9666f9
+OPENER=0x536adD8F30f03b69f6fbF29d425A816A0dC50106
+CONTAINER=0x2F1af447a9F74d8D1948B06a3f93b0625bd3925D
+
+assert "circuit #2's DeWEB container is open" \
+  "true" "$(call $OPENER 'isOpened(address,uint256)(bool)' $STAMP_CPU 2)"
+
+assert "the container the name resolves to is the one we published to" \
+  "$(printf '%s' $CONTAINER | tr 'A-Z' 'a-z')" \
+  "$(printf '%s' "$(call $OPENER 'accountOf(address,uint256)(address)' $STAMP_CPU 2)" | tr 'A-Z' 'a-z')"
+
+assert "the on-chain name 2.2.436.tape is paid and live" \
+  "true" "$(call $DB_DEWEB 'isLive(string,address)(bool)' '2.2.436.tape' $CONTAINER)"
+
+assert "the container serves exactly one path, and it is index.html" \
+  '["index.html"]' "$(call $SR_DEWEB 'pathsRange(address,uint256,uint256)(string[])' $CONTAINER 0 1)"
+
+# `fileInfo` returns five values, and `call` collapses newlines, so the tuple is decoded
+# from the raw return instead of being read off a line that no longer exists. The layout is
+# (uint32 size, string, bytes32 sha256, uint40, uint256 chunks) with the string's data last,
+# so word 0 is the size, word 2 the hash and word 4 the chunk count.
+finfo=$(rpc_retry cast call $SR_DEWEB "fileInfo(address,string)" $CONTAINER "index.html" --rpc-url "$RPC" | tr -d '\n')
+fhex=${finfo#0x}
+chain_size=$(cast --to-dec "0x$(printf '%s' "$fhex" | cut -c1-64)")
+chain_sha="0x$(printf '%s' "$fhex" | cut -c129-192)"
+chain_chunks=$(cast --to-dec "0x$(printf '%s' "$fhex" | cut -c257-320)")
+
+assert "the published size matches site/index.html byte for byte" \
+  "$(wc -c < site/index.html | tr -d ' ')" "$chain_size"
+
+assert "it is stored as three chunks and read back as one file" "3" "$chain_chunks"
+
+# The check that matters: the bytes in this repository hash to what the chain declares. A
+# published artifact is the one claim that can rot silently -- edit site/index.html and leave
+# the copy on chain behind, and every other check here would still pass.
+assert "and the SHA-256 the chain declares is the hash of the file in this repository" \
+  "0x$(shasum -a 256 site/index.html | awk '{print $1}')" "$chain_sha"
+
 # =============================================================================== verdict
 
 printf '\n'

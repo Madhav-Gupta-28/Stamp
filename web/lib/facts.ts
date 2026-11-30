@@ -33,19 +33,20 @@ export const SPEND = {
    * vault, not a cost, so it is excluded here and shown on its own line below.
    */
   // Truncated, not rounded, so the headline is literally findable in the subtraction
-  // below. 0.029943 would be the nearer figure and is not a prefix of 0.029942896...,
-  // and a headline a reader cannot trace to the arithmetic is the thing this block exists
-  // to prevent. test/facts.test.ts enforces it.
-  total: "0.029942 OKB",
-  usd: "$2.43",
-  bem: "0.14 BEM",
-  float: "0.1 OKB",
+  // below. A headline a reader cannot trace to the arithmetic is the thing this block
+  // exists to prevent, and a figure rounded UP overstates the spend by a digit nobody
+  // can find. test/facts.test.ts enforces both.
+  total: "0.111648 OKB",
+  usd: "$9.39",
+  bem: "0.15 BEM",
+  // 0.05 was added on 30 November to cover DeWEB's one-time container fee.
+  float: "0.15 OKB",
   /** Reconciled against the two wallets' live balances, to the wei. */
   reconciliation: [
-    "0.1  -  0.042064942491135418  -  0.002992160678336766  =  0.054942896830527816",
-    "         maker, now               taker, now                left the float",
+    "0.15  -  0.010359007230838655  -  0.002992160678336766  =  0.136648832090824579",
+    "          maker, now               taker, now                left the float",
     "",
-    "0.054942896830527816  -  0.025000000000000000  =  0.029942896830527816",
+    "0.136648832090824579  -  0.025000000000000000  =  0.111648832090824579",
     "   left the float            bought collateral          protocol spend",
   ],
   lines: [
@@ -58,8 +59,11 @@ export const SPEND = {
     ["Deploy StampPriceAttestor and attest the first NVDA price", "0.000061 OKB"],
     ["Tape out circuit #6 — the $156.00 NVDA collar", "0.001300 OKB"],
     ["Series #4: create, approve, mint and open on real wNVDAx", "0.000077 OKB"],
+    ["Tape out circuit #7 \u2014 the $70.00 OKB collar", "0.001300 OKB"],
+    ["Series #5 and all remaining gas, \u2014 by difference, not per transaction", "0.000114 OKB"],
+    ["Publish this site on chain (DeWEB container + 5 transactions)", "0.080291 OKB"],
     ["Processor (CPU #436)", "0.10 BEM"],
-    ["Transistor mints (112, 112, 385, 112)", "0.04 BEM"],
+    ["Transistor mints (112, 112, 385, 112, 113)", "0.05 BEM"],
   ] as const,
   /** Not a cost. An asset the vault holds, and the reason the float moved further. */
   collateralBought: "0.025 OKB -> 0.013242 wNVDAx, now escrowed in series #4",
@@ -424,7 +428,7 @@ export const CORRECTIONS = [
       "Levra deployed eight Morpho markets to X Layer on 22 November, two of them against the " +
       "very wNVDAx token series #4 escrows, at a 62.5% liquidation threshold. The sentence was " +
       "in four places including this site's own landing page, and no check here could have " +
-      "caught it: all 94 interrogate what we or TapeOut deployed. All eight markets read zero " +
+      "caught it: every one interrogates what we or TapeOut deployed. All eight markets read zero " +
       "supplied, so the claim is now that the loan exists, cannot be drawn, and still " +
       "liquidates — narrower, and a better argument than the absence was.",
     anchor: "1638-no-lender-on-x-layer-takes-tokenised-equity-wrong-within-six-days-because-a-rival-shipped",
