@@ -520,5 +520,5 @@ upstream so that a disagreement means the chain and the specification disagree
 rather than that our decoder is wrong.
 
 The payoff primitive, the conservation proof and the rounding discipline come from
-**Arka**, our own prior work, and are credited in
+**Aarka**, our own prior work, and are credited in
 [§2.7](./ARCHITECTURE.md#27-honest-prior-art).

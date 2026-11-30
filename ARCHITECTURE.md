@@ -45,7 +45,7 @@ Five conventions:
   [§15](#15-positioning) is the one section allowed to be prose, because it exists
   to be copied into a README and a landing page.
 - **Prior work is named, including our own.** [§2.7](#27-honest-prior-art) is
-  explicit about what Stamp inherits from Arka, Stego, Cerebr and from fifty years
+  explicit about what Stamp inherits from Aarka, Stego, Cerebr and from fifty years
   of fixed-income practice.
 
 | Section | What it answers |
@@ -2133,7 +2133,7 @@ It requires `pinIntact()`. It is the only place the circuit is called.
 
 **`challenge`** accepts a replacement only if the new report's observation timestamp
 is **strictly closer to `observeAt`** than the recorded one. That is an objective,
-arithmetic comparison with no judgement in it — exactly Arka's `NotAnImprovement`
+arithmetic comparison with no judgement in it — exactly Aarka's `NotAnImprovement`
 pattern, carried over. The window is `CHALLENGE_WINDOW = 1 hours`. A successful
 challenge restarts it.
 
