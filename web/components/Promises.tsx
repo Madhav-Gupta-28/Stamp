@@ -16,6 +16,11 @@ import Link from "next/link";
   container, so the claim is checkable rather than asserted. Every action remains callable with
   `cast` regardless, which is what ./verify.sh and the README cover.
 
+  It said "all 53 files" and the chain held 55, because an optimisation pass split a chunk and
+  the sentence did not follow. The count is not stated here any more: it changes on every
+  republish, and the two places that DO state it -- ./verify.sh and deweb.json -- both read it
+  rather than carry it. A figure a page cannot keep true is worse than no figure.
+
   The last card is the uncomfortable one and it stays in. A page that lists six guarantees
   and quietly omits the one exception is doing marketing; listing the exception beside them
   is the only thing that makes the other five believable.
@@ -65,7 +70,7 @@ const P: ReadonlyArray<{ h: string; b: React.ReactNode; bad?: boolean }> = [
         <a href="https://2-2-436.tapekit.org/" target="_blank" rel="noreferrer">
           tape://2.2.436.tape
         </a>{" "}
-        is all 53 files of it, in a circuit&rsquo;s own container on X Layer.
+        is every file of it, in a circuit&rsquo;s own container on X Layer.
       </>
     ),
   },

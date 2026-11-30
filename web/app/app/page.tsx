@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import Simulator from "@/components/Simulator";
@@ -32,6 +32,21 @@ export default function AppPage() {
   const list = series ?? [];
   const reduce = useReducedMotion();
   const [half, setHalf] = useState<"floor" | "upside">("upside");
+
+  /*
+    Which instrument the reader arrived asking about.
+
+    Read from `window.location.search` in an effect rather than with
+    `useSearchParams`, because this app is also exported statically and served
+    from a Service Worker at tape://2.2.436.tape: the hook needs a Suspense
+    boundary under `output: "export"`, and the gateway's own routing is not
+    Next's. `location.search` is the one thing both hosts agree about.
+  */
+  const [prefer, setPrefer] = useState<string | undefined>();
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("series");
+    if (q && /^0x[0-9a-fA-F]{40}$/.test(q)) setPrefer(q);
+  }, []);
 
   return (
     <>
@@ -88,7 +103,7 @@ export default function AppPage() {
       <section className="band" style={{ paddingTop: 26 }}>
         <div className="wrap">
           <Rise>
-            <Simulator series={list} half={half} />
+            <Simulator series={list} half={half} prefer={prefer} onPick={setPrefer} />
           </Rise>
         </div>
       </section>
@@ -111,7 +126,7 @@ export default function AppPage() {
                     <span className="eyebrow">real money · mainnet</span>
                   </div>
                   <div style={{ marginTop: 20 }}>
-                    <Desk series={list} />
+                    <Desk series={list} prefer={prefer} />
                   </div>
                   <p className="note" style={{ marginTop: 14, maxWidth: "58ch" }}>
                     One call, with the exact cost just quoted — never a blank cheque.

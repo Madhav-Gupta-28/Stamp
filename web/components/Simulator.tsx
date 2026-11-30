@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { usePublicClient } from "wagmi";
 import type { PublicClient } from "viem";
 import { lensAbi } from "@/lib/abi";
-import { LENS } from "@/lib/chain";
+import { KNOWN_SERIES, LENS } from "@/lib/chain";
 import { ONE, faultName, fmtW, fromUnits, mulDiv, toUnits } from "@/lib/format";
 import type { Series } from "@/lib/reads";
 
@@ -34,9 +34,20 @@ export default function Simulator({
    * upside than it does to somebody keeping the floor.
    */
   half = "upside",
+  /** The instrument named by `?series=` on /app, if it is one we can simulate. */
+  prefer,
+  /**
+   * Told to the page when the reader changes the dropdown, so the desk below
+   * quotes the instrument the curve above it describes. Without it the two
+   * panels disagreed by construction: this opened on the FIRST open series and
+   * the desk on the LAST, so /app explained series #3 and sold series #5.
+   */
+  onPick,
 }: {
   series: Series[];
   half?: "floor" | "upside";
+  prefer?: string;
+  onPick?: (addr: string) => void;
 }) {
   const client = usePublicClient();
   const usable = useMemo(() => series.filter((s) => s.sources.length > 0 && s.terms), [series]);
@@ -50,7 +61,12 @@ export default function Simulator({
     of the most interesting things here and it is a terrible first impression.
     The comparison on /app is where it earns its place.
   */
-  const preferred = Math.max(0, usable.findIndex((u) => u.health?.phase === 0));
+  const asked = prefer
+    ? usable.findIndex((u) => u.addr.toLowerCase() === prefer.toLowerCase())
+    : -1;
+  // The NEWEST open one, which is what the desk quotes, so the two agree.
+  const newestOpen = usable.map((u) => u.health?.phase === 0).lastIndexOf(true);
+  const preferred = asked >= 0 ? asked : Math.max(0, newestOpen);
   const [picked, setPicked] = useState<number | null>(null);
   const pick = picked ?? preferred;
   const setPick = setPicked;
@@ -61,25 +77,55 @@ export default function Simulator({
   const dp = s ? -s.sources[0].expo : 2;
   const cap = s ? s.sources[0].cap : 0n;
 
-  const [raw, setRaw] = useState("60000");
+  const [rawField, setRaw] = useState("60000");
   const [out, setOut] = useState<{ w: bigint; fault: number; clamped: boolean } | null>(null);
   const [msg, setMsg] = useState<React.ReactNode>(
     "Name a settlement price and the circuit will answer.",
   );
   const [busy, setBusy] = useState(false);
 
-  // When the instrument changes, re-centre on something inside its declared range.
+  /*
+    When the instrument changes, open at a price that tells the reader something.
+
+    This used to be `min(60000, cap/2)`, which is a number about the 24-bit input
+    range and not about the instrument. On series #4 -- a collar on NVIDIA, struck
+    at $156 -- it opened at $60,000 a share and reported "the floor keeps 0.26%".
+    Arithmetically perfect and the worst possible first impression: it reads as a
+    broken page, and it is the page a reader lands on from series #4's own
+    "Buy the upside" button.
+
+    A quarter above the strike instead, so every collar opens on a real split --
+    80% floor, 20% upside -- which is the shape of the product rather than a
+    corner of its domain. The strike is a term, so this cannot go stale. Unknown
+    instruments keep the old rule, because nothing better can be said about one.
+  */
   useEffect(() => {
     if (!s) return;
+    const strike = KNOWN_SERIES.find(
+      (k) => k.addr.toLowerCase() === s.addr.toLowerCase(),
+    )?.strike;
     const top = Number(cap) / Math.pow(10, dp);
-    setRaw(String(Math.min(60000, Math.max(1, Math.floor(top / 2)))));
+    const open = strike ? Math.min(top, strike * 1.25) : Math.min(60000, Math.max(1, top / 2));
+    const at = String(Number(open.toFixed(dp)));
+    setRaw(at);
     setOut(null);
-  }, [s?.addr]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (client) void run(at);
+  }, [s?.addr, client]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const sliderMax = s ? Math.max(1, Math.floor(Number(cap) / Math.pow(10, dp))) : 100;
 
-  async function run() {
+  /**
+   * Ask the circuit about `priceStr`, defaulting to whatever is in the field.
+   *
+   * The parameter is not a convenience. The effect below both *sets* the opening
+   * price and asks about it, and a `run()` that read `raw` from its closure read
+   * the value from the render before the one that set it -- so the field said 195
+   * and the answer underneath it was for 60,000. A readout that answers a
+   * different question than the box above it is worse than a bad default.
+   */
+  async function run(priceStr?: string) {
     if (!s || !client) return;
+    const raw = priceStr ?? rawField;
     const x0 = toUnits(raw, dp);
     if (x0 === null) {
       setOut(null);
@@ -137,11 +183,6 @@ export default function Simulator({
     }
   }
 
-  // First answer as soon as there is an instrument to ask about.
-  useEffect(() => {
-    if (s && client) void run();
-  }, [s?.addr, client]); // eslint-disable-line react-hooks/exhaustive-deps
-
   if (!usable.length) {
     return (
       <div className="panel">
@@ -164,7 +205,11 @@ export default function Simulator({
           <select
             id="simSeries"
             value={pick}
-            onChange={(e) => setPick(Number(e.target.value))}
+            onChange={(e) => {
+              const i = Number(e.target.value);
+              setPick(i);
+              if (usable[i]) onPick?.(usable[i].addr);
+            }}
           >
             {usable.map((u, i) => (
               <option key={u.addr} value={i}>
@@ -181,7 +226,7 @@ export default function Simulator({
             type="text"
             inputMode="decimal"
             autoComplete="off"
-            value={raw}
+            value={rawField}
             onChange={(e) => setRaw(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
@@ -202,7 +247,7 @@ export default function Simulator({
           min={1}
           max={sliderMax}
           step={Math.max(1, Math.floor(sliderMax / 400))}
-          value={Math.min(sliderMax, Number(raw) || 1)}
+          value={Math.min(sliderMax, Number(rawField) || 1)}
           onChange={(e) => setRaw(e.target.value)}
           onMouseUp={() => void run()}
           onTouchEnd={() => void run()}

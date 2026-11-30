@@ -122,9 +122,13 @@ export default function SeriesView() {
             )}
           </div>
 
+          {/* The series is named in the link. A desk that quotes a different
+              instrument than the page the reader clicked "Buy the upside" on is
+              the defect `?series=` exists to close -- it used to send every
+              reader to whichever series was newest. */}
           <div className="row" style={{ marginTop: 22 }}>
             {open && (
-              <Link className="btn" href="/app#desk">
+              <Link className="btn" href={`/app?series=${s.addr}#desk`}>
                 Buy the upside
               </Link>
             )}

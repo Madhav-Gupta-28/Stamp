@@ -88,11 +88,21 @@ export const CIRCUIT_BEACON = "0xf70d1ed4f62CF3780157B0b421b7E2F45bD0991C" as co
  * #5 settles on 1 December, inside the judging window, and would have arrived on
  * the page wearing series #2's name.
  */
+/**
+ * `strike` is the price the collar clamps at -- `min(x, K)`, in the source's own
+ * units. It is a TERM: it sits in the terms digest, hence in the series' address,
+ * so unlike a price it cannot go stale. /app opens the simulator a quarter above
+ * it, which is the only opening price that shows a reader a real split.
+ *
+ * Series #1 has none, because Cerebr's circuit 16 is not a collar.
+ */
 export const KNOWN_SERIES = [
   {
     n: 1,
     addr: "0x752706fF54C93C2Bd699578b31D58c459138a903",
     title: "Cerebr's circuit 16",
+    /** Not a collar. Circuit 16 does not clamp, so there is no strike to name. */
+    strike: undefined,
     line: "A payoff a stranger wrote. We have never read it.",
     blurb:
       "A payoff we did not write, cannot change and have never read. Settled against the live " +
@@ -103,6 +113,7 @@ export const KNOWN_SERIES = [
     n: 2,
     addr: "0x865a6a7575fA788e4C591904E694a93F605e1cC6",
     title: "The $50,000 BTC collar",
+    strike: 50_000,
     line: "Our own collar, proved on all 16,777,216 inputs first.",
     blurb:
       "Circuit #2 on our own processor: min(x, 5,000,000) over 24 bits, proved correct on all " +
@@ -113,6 +124,7 @@ export const KNOWN_SERIES = [
     n: 3,
     addr: "0xeB8A7e010E725026a0d5D51545e139213FAC8d70",
     title: "The standing offer",
+    strike: 50_000,
     line: "The same collar, still open, so there is something to take.",
     blurb:
       "The same $50,000 collar, open until 21 February 2027 with 1,004.95 legs resting at 1 sQUOTE " +
@@ -123,6 +135,7 @@ export const KNOWN_SERIES = [
     n: 4,
     addr: "0xEC10A1C759B7Ba6d292E2fa6DaBe08040f8c04ad",
     title: "The $156.00 NVIDIA collar",
+    strike: 156,
     line: "Real wrapped NVIDIA, split at $156.00.",
     blurb:
       "Real wrapped NVIDIA stock as collateral, not a stand-in. Circuit #6 on our own " +
@@ -134,6 +147,7 @@ export const KNOWN_SERIES = [
     n: 5,
     addr: "0xD1b9a66A8f8377Ad2bbcc4F5c4a5Cb01028199AD",
     title: "The $70.00 OKB collar",
+    strike: 70,
     line: "Settles against Chainlink. No oracle of ours anywhere in it.",
     blurb:
       "The instrument that needs nothing we control. Circuit #7 on our own processor: " +

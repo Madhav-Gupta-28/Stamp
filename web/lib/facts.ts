@@ -315,12 +315,15 @@ export const LIMITS = [
     status: "§3.23, §16.34 — not ours to fix",
   },
   {
-    limit: "The DeWEB term sheet is built and not published",
+    limit: "The term sheet is deliberately not published, though the container is open",
     detail:
-      "tools/termsheet.py publish prints three ready-to-sign commands and the rendered page's " +
-      "digest already matches the chain's termsDigest. Opening the container costs 0.08 OKB and " +
-      "the maker holds 0.0725.",
-    status: "blocked on about 0.01 OKB, nothing else",
+      "This used to read \"built and not published, blocked on about 0.01 OKB\" \u2014 a cost " +
+      "excuse that stopped being true on 30 November, when the container was opened for 0.08 OKB " +
+      "and the whole application went into it. The term sheet still is not there, and now for " +
+      "the only reason that was ever load-bearing: DeWEB attests the hash its publisher " +
+      "declared, not the terms that will settle, so it is a good host and a bad integrity " +
+      "anchor. tools/termsheet.py renders the page and its digest matches termsDigest.",
+    status: "deliberate \u2014 \u00a72.10 and \u00a73.13; the site is published, the anchor is the chain",
   },
   {
     limit: "Claims can be held shut about 25 days by repeated legitimate challenges",

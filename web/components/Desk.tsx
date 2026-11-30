@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAccount, useConnect, usePublicClient, useSwitchChain, useWalletClient } from "wagmi";
 import type { PublicClient } from "viem";
 import { erc20Abi, seriesAbi } from "@/lib/abi";
-import { MAKER, scanTx, xLayer } from "@/lib/chain";
+import { KNOWN_SERIES, MAKER, WNVDAX, scanTx, xLayer } from "@/lib/chain";
 import { MAX_UINT256, fromUnits, num, short, toUnits } from "@/lib/format";
 import { readOffer, readWallet, type Offer, type Series } from "@/lib/reads";
 import { Addr } from "./bits";
@@ -66,7 +66,22 @@ function exactUnits(v: bigint, decimals: number): string {
  *    "1.234.567.890000", where the grouping separator cannot be told from the
  *    decimal point. Everything goes through `fromUnits`.
  */
-export default function Desk({ series }: { series: Series[] }) {
+export default function Desk({
+  series,
+  /**
+   * The instrument the reader asked for, from `?series=` on /app.
+   *
+   * Without this the desk always quoted the NEWEST open series, so "Buy the
+   * upside" on series #4's own page -- the one holding real wrapped NVIDIA --
+   * landed on a desk quoting series #5, an OKB collar. The page named neither,
+   * so the swap was silent: a reader following the one button that moves money
+   * bought exposure to an asset they had not been looking at.
+   */
+  prefer,
+}: {
+  series: Series[];
+  prefer?: string;
+}) {
   const client = usePublicClient();
   const { data: wallet } = useWalletClient();
   const { address, chainId, isConnected } = useAccount();
@@ -79,7 +94,10 @@ export default function Desk({ series }: { series: Series[] }) {
     candidate, and the readout, not this line, is what decides the desk is
     usable.
   */
-  const s = [...series].reverse().find((x) => x.health?.phase === 0);
+  const open = (x: Series) => x.health?.phase === 0;
+  const s =
+    series.find((x) => open(x) && x.addr.toLowerCase() === prefer?.toLowerCase()) ??
+    [...series].reverse().find(open);
 
   const [legsRaw, setLegsRaw] = useState("1");
   const [offer, setOffer] = useState<Offer | null>(null);
@@ -245,6 +263,8 @@ export default function Desk({ series }: { series: Series[] }) {
 
   const qd = offer?.quoteCheck.decimals ?? 6;
   const qsym = offer?.quoteCheck.symbol ?? "quote";
+  const known = KNOWN_SERIES.find((k) => k.addr.toLowerCase() === s.addr.toLowerCase());
+  const realEquity = s.terms?.collateral.toLowerCase() === WNVDAX.toLowerCase();
   const legsLeft = offer && s?.terms ? fromUnits(offer.escrowed, s.terms.decimals, 6) : null;
   const canTake =
     !!offer && offer.takeable && !!amount && !!address && offer.escrowed >= amount && !busy;
@@ -277,6 +297,21 @@ export default function Desk({ series }: { series: Series[] }) {
             : "not connected"}
         </span>
       </div>
+
+      {/*
+        Which instrument this desk is quoting.
+
+        It said nothing at all, which is indefensible on the one panel here that
+        signs a transaction: four figures, a quantity and a Take button, and no
+        statement of what was being bought. `Floor` named its series from the
+        start; this did not, and this is the side a reader reaches first.
+      */}
+      <p className="note" style={{ marginTop: 14, marginBottom: 0 }}>
+        Buying the upside on <strong>series #{s.index}</strong>
+        {known ? ` \u2014 ${known.title}` : ""} &middot; collateral{" "}
+        <Addr a={s.terms?.collateral ?? s.addr} />
+        {realEquity ? ", real wrapped NVIDIA" : ""}
+      </p>
 
       <div className="readout" style={{ marginTop: 16 }}>
         <div>

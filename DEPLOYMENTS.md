@@ -495,7 +495,7 @@ stylesheet, and a prerendered page for each of the five instruments.
 | **On-chain name** | **`2.2.436.tape`** — circuit #2 · area code 2 (X Layer) · processor #436 |
 | **URL** | `tape://2.2.436.tape/` · gateway [`2-2-436.tapekit.org`](https://2-2-436.tapekit.org/) |
 | Container (ERC-6551) | [`0x2F1af447a9F74d8D1948B06a3f93b0625bd3925D`](https://www.okx.com/web3/explorer/xlayer/address/0x2F1af447a9F74d8D1948B06a3f93b0625bd3925D) |
-| Published | **53 files, 1,857,554 bytes**, from `DEWEB=1 next build` |
+| Published | **55 files, 1,862,980 bytes**, from `DEWEB=1 next build` |
 | Manifest | [`deweb.json`](./deweb.json) — every path with the SHA-256 of its bytes |
 | Name paid until | **2027-11-25** (12 months; `monthlyFee()` is 0, so the name itself is free) |
 | Cost | **0.08 OKB** container, once ([`0x802420e7…`](https://www.okx.com/web3/explorer/xlayer/tx/0x802420e76ffcbded4da8134a928a5d346021390107b275cb997a68b015fdec78)), plus **0.009926 OKB** of gas: 111 transactions for the first pass (429,233,179 gas), then 25 files republished (67,065,523) and 3 orphans removed |
@@ -522,10 +522,10 @@ files it read back from the chain and found already correct.
 
 **A container is a directory, not a deployment.** Nothing removes a file because the next build
 stopped emitting it, so three paths from the previous build id were deleted explicitly with
-`removeFile`, and `pathCount` is 53 against a manifest of 53 rather than 56 against 53.
+`removeFile`, and `pathCount` is 55 against a manifest of 55 rather than 60 against 55.
 
 The DeWEB build also pins `generateBuildId`. Next puts a fresh build id in every page and in
-`_next/static/<id>/…`, so rebuilding **identical source** churned 25 of 53 files and would have
+`_next/static/<id>/…`, so rebuilding **identical source** churned 25 of 55 files and would have
 cost a republish every time. Chunk filenames already carry content hashes, which is what
 actually busts caches, so the id is fixed and an unchanged rebuild now produces byte-identical
 output. The Vercel build keeps the default.
