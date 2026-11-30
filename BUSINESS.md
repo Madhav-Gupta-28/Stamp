@@ -98,6 +98,30 @@ credibility *is* that it cannot reach the money, and a protocol fee would cost m
 assurance than it could earn. The business is the instrument set, and the way to own the
 instrument set is to author the instruments in it.
 
+### What the buyer of a strike actually buys
+
+The author fee follows `ownerOf(circuitId)`, so a taped-out strike is a transferable
+revenue-bearing asset and TapeOut already runs the market for it. Worth being precise about
+what changes hands, because it is more than a cash flow:
+
+| | |
+| --- | --- |
+| **The fee stream** | 0.50% of every deposit against that strike, for as long as anyone uses it, paid by `_tryPay` to whoever holds the NFT *at the time of the deposit* |
+| **The evaluation** | the netlist is on chain behind an interpreter whose beacon is renounced, so the payoff the buyer bought is the payoff that settles |
+| **The interface** | the circuit's **ERC-6551 container**, which since 30 November holds Stamp's entire front end at `tape://2.2.436.tape` |
+
+The third row is the one that needs DeWEB and has no off-chain equivalent. A container is bound
+to its circuit NFT, so when the strike is sold the site goes with it. Hosting the interface on a
+domain we control would mean selling someone a fee stream and a link that stops working the day
+we stop paying for it; hosting it in the container means the asset is **self-describing** — it
+carries the thing that explains it and lets people use it.
+
+That is the entire argument for publishing on DeWEB, and it is a business argument rather than
+an integrity one. The integrity question goes the other way: a term sheet is **not** published
+there, because DeWEB attests the hash its publisher declared rather than the terms that will
+settle ([§2.10](./ARCHITECTURE.md#210-why-the-term-sheet-is-derived-from-the-chain-not-published-to-it)).
+Good host, bad anchor.
+
 ## 4. The market, sized honestly
 
 ### The market this sits in

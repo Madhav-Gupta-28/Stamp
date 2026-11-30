@@ -78,9 +78,9 @@
    "bytes": 4241,
    "sha256": "0xe9c631296fc24e2ecfeab154130076e266838ba900328fc1e913c507e9a1a452"
   },
-  "_next/static/chunks/app/page-e5cc213c79099a02.js": {
-   "bytes": 20599,
-   "sha256": "0x7171c18735b16ef5b50a798a3c61949d3cd1b2dd28cdca8e5fadee11de0938f1"
+  "_next/static/chunks/app/page-b026ce5ed7e4b26d.js": {
+   "bytes": 20707,
+   "sha256": "0xf61259e7d568635fabdab29454b93ed7d8bdfa6fa47d4d36006aba3ddec8910d"
   },
   "_next/static/chunks/app/proof/page-6f61be57fc51170c.js": {
    "bytes": 13507,
@@ -147,12 +147,12 @@
    "sha256": "0x4fe8d65e8aa3e4a5147d0fca0cead1e3c337b87b4020c7bb8b65dc0f832b915c"
   },
   "index.html": {
-   "bytes": 25248,
-   "sha256": "0x64a71c21fa16cb0e406c245bddc2a1e427716c991045305e0724952eb67c9c68"
+   "bytes": 25362,
+   "sha256": "0x58525372fcb6206c2d0ad71bb7298bedbea207a75fd18a3c14c634297f37ac14"
   },
   "index.txt": {
    "bytes": 6293,
-   "sha256": "0xaad15a30c4df9e40e4e9b93423fec0f27feca5ab839561d111a45672df3f6a68"
+   "sha256": "0xd4d67d7968801c0e96c09ffb5183ab5f97b633d4a983316bf6d6cfb9a6de6863"
   },
   "orders/0x752706fF54C93C2Bd699578b31D58c459138a903/index.html": {
    "bytes": 12699,
@@ -216,5 +216,5 @@
   }
  },
  "totalFiles": 53,
- "totalBytes": 1857332
+ "totalBytes": 1857554
 }

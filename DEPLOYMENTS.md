@@ -321,7 +321,7 @@ offer empties.
 
 ### The site
 
-**<https://stamp-xlayer.vercel.app>** — the application in `web/`: four pages, no backend. It
+**<https://xstamp.vercel.app>** — the application in `web/`: four pages, no backend. It
 discovers the instruments from the factory, reads them through the deployed lens, and plots each
 payoff curve from the circuit's own answers.
 
@@ -495,7 +495,7 @@ stylesheet, and a prerendered page for each of the five instruments.
 | **On-chain name** | **`2.2.436.tape`** — circuit #2 · area code 2 (X Layer) · processor #436 |
 | **URL** | `tape://2.2.436.tape/` · gateway [`2-2-436.tapekit.org`](https://2-2-436.tapekit.org/) |
 | Container (ERC-6551) | [`0x2F1af447a9F74d8D1948B06a3f93b0625bd3925D`](https://www.okx.com/web3/explorer/xlayer/address/0x2F1af447a9F74d8D1948B06a3f93b0625bd3925D) |
-| Published | **53 files, 1,857,332 bytes**, from `DEWEB=1 next build` |
+| Published | **53 files, 1,857,554 bytes**, from `DEWEB=1 next build` |
 | Manifest | [`deweb.json`](./deweb.json) — every path with the SHA-256 of its bytes |
 | Name paid until | **2027-11-25** (12 months; `monthlyFee()` is 0, so the name itself is free) |
 | Cost | **0.08 OKB** container, once ([`0x802420e7…`](https://www.okx.com/web3/explorer/xlayer/tx/0x802420e76ffcbded4da8134a928a5d346021390107b275cb997a68b015fdec78)), plus **0.009926 OKB** of gas: 111 transactions for the first pass (429,233,179 gas), then 25 files republished (67,065,523) and 3 orphans removed |
@@ -503,7 +503,7 @@ stylesheet, and a prerendered page for each of the five instruments.
 The first publication, earlier the same day, was the legacy single-file page
 (`site/index.html`, 62,532 bytes, three chunks). It worked, and it was the wrong artifact: a
 judge opening `2-2-436.tapekit.org` saw an **older site** than the one at
-`stamp-xlayer.vercel.app`, with a different headline. Two sites claiming to be the same project
+`xstamp.vercel.app`, with a different headline. Two sites claiming to be the same project
 is worse than one site, so the container now holds the real application and `index.html` was
 replaced in the final transaction of the run.
 
@@ -529,6 +529,29 @@ The DeWEB build also pins `generateBuildId`. Next puts a fresh build id in every
 cost a republish every time. Chunk filenames already carry content hashes, which is what
 actually busts caches, so the id is fixed and an unchanged rebuild now produces byte-identical
 output. The Vercel build keeps the default.
+
+### Writing index.html last is necessary and not sufficient
+
+The publisher writes the entry point last so that a run which stops early leaves the previous
+working page in place. That held: a later run ran out of gas on `index.html` itself and the
+gateway kept serving the previous copy, intact.
+
+**The gap is inside a multi-chunk file.** `putFile` replaces the file and writes chunk 0
+immediately, so between that transaction and the final `appendChunk` the entry point is
+*truncated* — on the next run the balance covered `putFile` and not the 1,362-byte append, and
+`index.html` sat on chain at 24,000 of its 25,362 bytes until the append landed a minute later.
+Nothing else was wrong and no other file was touched, but for that minute the site was broken,
+and the ordering rule did not prevent it.
+
+Two things follow, both now true of the tooling:
+
+1. **Size `--gas-limit` against the balance, not against expected usage.** A transaction is
+   rejected when `gasLimit × gasPrice` exceeds the balance even if it would have used a tenth of
+   it, and the reservation observed here was twice the limit passed. The limit came down from
+   8,000,000 to 6,000,000, and the 1,362-byte append went through at 900,000 — using 459,208.
+2. **An entry point that fits in one chunk has no such window.** `putFile` is then atomic for
+   that file. 25,362 bytes is 1,362 over the 24,000-byte limit, which is worth knowing before a
+   run rather than during one.
 
 ### What had to change in the application
 

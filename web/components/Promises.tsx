@@ -10,6 +10,12 @@ import Link from "next/link";
   Tuesday. Each one is also checked by ./verify.sh or by the live checks on /proof, so the
   claim and its test ship together.
 
+  The "if this site disappears" card used to answer with what the page does NOT have -- no keys,
+  no backend, no storage. True, and still an argument. Since 30 November it can answer with
+  something a reader can open instead: the application is published into circuit #2's ERC-6551
+  container, so the claim is checkable rather than asserted. Every action remains callable with
+  `cast` regardless, which is what ./verify.sh and the README cover.
+
   The last card is the uncomfortable one and it stays in. A page that lists six guarantees
   and quietly omits the one exception is doing marketing; listing the exception beside them
   is the only thing that makes the other five believable.
@@ -55,8 +61,11 @@ const P: ReadonlyArray<{ h: string; b: React.ReactNode; bad?: boolean }> = [
     h: "If this site disappears, nothing stops",
     b: (
       <>
-        No keys, no backend, no storage. Every action is callable with{" "}
-        <span className="mono">cast</span>.
+        Because it has not got a host to lose:{" "}
+        <a href="https://2-2-436.tapekit.org/" target="_blank" rel="noreferrer">
+          tape://2.2.436.tape
+        </a>{" "}
+        is all 53 files of it, in a circuit&rsquo;s own container on X Layer.
       </>
     ),
   },

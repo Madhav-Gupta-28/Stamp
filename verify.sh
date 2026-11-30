@@ -404,7 +404,7 @@ assert "the netlist on chain is byte-identical to the committed fixture" \
 # tools/site_check.mjs below. It is the legacy single-file page, kept because its 52 checks are
 # a real test of the money path and because section 16.36 is about it.
 if command -v curl >/dev/null 2>&1; then
-  hdrs=$(curl -s -D - -o /tmp/stamp-site.$$ --max-time 20 https://stamp-xlayer.vercel.app 2>/dev/null || true)
+  hdrs=$(curl -s -D - -o /tmp/stamp-site.$$ --max-time 20 https://xstamp.vercel.app 2>/dev/null || true)
   code=$(printf '%s' "$hdrs" | awk 'NR==1{print $2}')
   # The marker is structural, not editorial. It used to be the phrase "taped-out logic
   # circuits", which was in the page's own metadata -- until the re-headline removed it and

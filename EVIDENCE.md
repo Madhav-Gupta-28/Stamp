@@ -13,7 +13,7 @@ Read with [ARCHITECTURE.md](./ARCHITECTURE.md) (the specification and the reason
 - **Dates:** first commit 2026-11-19. Mainnet sessions on **20 Nov** (18 transactions),
   **23 Nov** (4), **25 Nov** (the attestor, circuit #6 and series #4) and **27 Nov** (circuit #7
   and series #5). Every date is the chain's, read back from the blocks below
-- **Site:** <https://stamp-xlayer.vercel.app>
+- **Site:** <https://xstamp.vercel.app>
 - **Total real spend:** **0.121582 OKB** (≈ $10.22 at Chainlink's $84.08) and **0.15 BEM**, from
   a 0.15 OKB float. **0.090217 of that is DeWEB** — the one-time 0.08 OKB container fee plus
   0.008585 of gas to put the whole application on chain. A further **0.025 OKB** left the float to buy the
@@ -242,7 +242,7 @@ without the fix.
 | 8 | **Claims can be held shut ~25 days** by repeated legitimate challenges (A-1). | accepted and bounded; one transaction by anyone owed money ends it |
 | 9 | **The deployed factory is one commit behind `src/`** (it predates A-2's fix), and `verify.sh` does not compare bytecode to source. | stated in [DEPLOYMENTS.md](./DEPLOYMENTS.md); not redeployed, because the live opener's code is fixed and cannot begin reverting |
 | 10 | **TapeSend cannot be used on X Layer by its own specification.** The DeWEB hub's implementation slot holds `0xf6b86f44…9261`; TAP-10 lists `0xdCC57797…F9C6` as Current, and §13.8 says a client MUST NOT send. Implemented in full and refusing. | §3.23, §16.34; not ours to fix |
-| 11 | ~~The DeWEB page is built and not published.~~ **The whole application was published on 30 November**: all 53 files and 1,857,332 bytes of the `web/` build are in circuit #2's container at `tape://2.2.436.tape`, name paid to 2027-11-25, for **0.008585 OKB** on top of the one-time 0.08 container fee. `deweb.json` records every path and its SHA-256; `./verify.sh` compares all 53 with what `SiteRegistry` declares. | done — and the **term sheet** is still deliberately not published ([§2.10](./ARCHITECTURE.md#210-why-the-term-sheet-is-derived-from-the-chain-not-published-to-it)): DeWEB is a good host and a bad integrity anchor, and those are different jobs |
+| 11 | ~~The DeWEB page is built and not published.~~ **The whole application was published on 30 November**: all 53 files and 1,857,554 bytes of the `web/` build are in circuit #2's container at `tape://2.2.436.tape`, name paid to 2027-11-25, for **0.008585 OKB** on top of the one-time 0.08 container fee. `deweb.json` records every path and its SHA-256; `./verify.sh` compares all 53 with what `SiteRegistry` declares. | done — and the **term sheet** is still deliberately not published ([§2.10](./ARCHITECTURE.md#210-why-the-term-sheet-is-derived-from-the-chain-not-published-to-it)): DeWEB is a good host and a bad integrity anchor, and those are different jobs |
 
 ---
 
@@ -272,7 +272,7 @@ a file nobody has to pay to correct.
 | Processor (CPU #436) | 0.10 BEM |
 | Series #3: create, mint, approve, open the standing offer | 0.000164 OKB |
 | Everything else, **by difference**: gas across all four sessions, the attestor deploy and its first round, the BEM top-up, and creating series #4 and #5 with their offers | 0.004450 OKB |
-| **Publishing the application to DeWEB** — 0.08 container fee, then 53 files and 1,857,332 bytes on chain, republished once and tidied of three orphans | 0.090217 OKB |
+| **Publishing the application to DeWEB** — 0.08 container fee, then 53 files and 1,857,554 bytes on chain, republished once and tidied of three orphans | 0.090217 OKB |
 | **Total** | **0.121582 OKB ≈ $10.22**, and **0.15000000 BEM** |
 | Remaining | 0.000425 OKB with the maker, 0.002992 with the taker, 0.02783143 BEM |
 

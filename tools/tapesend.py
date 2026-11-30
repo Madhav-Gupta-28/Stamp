@@ -258,7 +258,7 @@ def cmd_notify(args) -> int:
             f"You were not asked and did not have to agree. The vault pins your circuit's netlist "
             f"at registration and refuses to settle if it changes, so nothing about your circuit "
             f"was trusted and nothing about it can be altered by us.\n\n"
-            f"https://stamp-xlayer.vercel.app"
+            f"https://xstamp.vercel.app"
         ),
     }
     pl = payload_public(content)
