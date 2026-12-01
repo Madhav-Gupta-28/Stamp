@@ -6,6 +6,7 @@
 | `x-header.png` | **1500×500** | **X header.** The bottom-left is deliberately empty, because X overlays the avatar there |
 | `stamp-badge.svg` | the mark on its own navy field | **README.** Legible on any background — see the note in the file for why `stamp-mark.svg` is not |
 | `stamp-mark.svg` | monoline, `currentColor` | inside the site, where `currentColor` inherits |
+| `logo-256.png` | **256×256**, navy field, white mark | **Hackathon submission form**, which specifies 256×256 and at most 10 MB. Rendered from `x-avatar.svg` at 256 rather than resampled from the 400×400 avatar, so the geometry is the SVG's and not an interpolation |
 | `favicon.svg` | small-size geometry | inlined into `site/index.html` as a data URI |
 | `x-avatar.svg`, `x-header.html` | the sources the two PNGs are rendered from | re-render with the command below |
 
