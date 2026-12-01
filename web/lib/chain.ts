@@ -40,7 +40,7 @@ export const xLayer = defineChain({
   nativeCurrency: { name: "OKB", symbol: "OKB", decimals: 18 },
   rpcUrls: { default: { http: [...RPCS] } },
   blockExplorers: {
-    default: { name: "OKX Explorer", url: "https://www.okx.com/web3/explorer/xlayer" },
+    default: { name: "OKX Explorer", url: "https://www.oklink.com/x-layer" },
   },
   contracts: { multicall3: { address: MULTICALL3 } },
 });
@@ -214,7 +214,7 @@ export const TAKER = "0xb5d5bB577EEB7F2Ada9dA72ddf8b6D313934B919" as const;
 
 /* ---- links ------------------------------------------------------------------------------ */
 
-const SCAN = "https://www.okx.com/web3/explorer/xlayer";
+const SCAN = "https://www.oklink.com/x-layer";
 export const scanAddr = (a: string) => `${SCAN}/address/${a}`;
 export const scanTx = (h: string) => `${SCAN}/tx/${h}`;
 export const scanBlock = (b: number | bigint) => `${SCAN}/block/${b}`;

@@ -53,7 +53,7 @@ export default function How() {
           ["standard", "TAP-02", spec("35-tap-02-interfaces-used-verified-from-v800-source")],
           ["compiler", "compile_instruments.py", repoFile("tools/compile_instruments.py")],
           ["proved on", "16,777,216 inputs", spec("1618-the-exhaustive-check-earned-its-keep-on-the-first-run")],
-          ["beacon", "owner() is 0x0", `https://www.okx.com/web3/explorer/xlayer/address/${CIRCUIT_BEACON}`],
+          ["beacon", "owner() is 0x0", `https://www.oklink.com/x-layer/address/${CIRCUIT_BEACON}`],
           ["evidence", "§3.2", spec("32-the-interpreter-is-immutable--and-this-is-new")],
           ["we got this wrong", "§16.6", spec("166-tapeouts-processors-are-upgradeable-so-a-netlists-meaning-is-not-permanent-wrong-since-22-october-2026-and-still-the-published-position-everywhere")],
         ]}
@@ -72,7 +72,7 @@ export default function How() {
           ["we got this wrong", "§16.27", spec("1627-the-junior-payout-is-the-remainder-and-fill-rounding-does-not-compound-wrong-twice")],
           ["who pays what", "BUSINESS.md", `${REPO}/blob/main/BUSINESS.md`],
           ["the ceiling", "MAX_AUTHOR_FEE_BPS = 50", repoFile("src/Instrument.sol")],
-          ["our processor", "CPU #436", `https://www.okx.com/web3/explorer/xlayer/address/${STAMP_CPU}`],
+          ["our processor", "CPU #436", `https://www.oklink.com/x-layer/address/${STAMP_CPU}`],
         ]}
       >
         <EnvelopeMech />

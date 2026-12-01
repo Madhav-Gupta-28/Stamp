@@ -14,11 +14,12 @@ Read with [ARCHITECTURE.md](./ARCHITECTURE.md) (the specification and the reason
   **23 Nov** (4), **25 Nov** (the attestor, circuit #6 and series #4) and **27 Nov** (circuit #7
   and series #5). Every date is the chain's, read back from the blocks below
 - **Site:** <https://xstamp.vercel.app>
-- **Total real spend:** **0.129253 OKB** (≈ $11.09 at Chainlink's $85.77) and **0.15 BEM**, from
-  a 0.172 OKB float. **0.097887 of that is DeWEB** — the one-time 0.08 OKB container fee plus
-  0.017887 of gas to put the whole application on chain and keep it current across three
-  republishes. A further **0.025 OKB** left the float to buy the wNVDAx that series #4 escrows —
-  an asset the vault holds, not a cost, so it is on its own line. Reconciled against the live
+- **Total real spend:** **0.130746 OKB** (≈ $11.39 at Chainlink's $87.13) and **0.15 BEM**, from
+  a 0.172 OKB float. **0.099380 of that is DeWEB** — the one-time 0.08 OKB container fee plus
+  0.019380 of gas to put the whole application on chain and keep it current across four
+  republishes. Two further amounts left the float and are **not** protocol spend, so they sit on
+  their own lines: **0.025 OKB** bought the wNVDAx series #4 escrows (an asset the vault holds),
+  and **0.003 OKB** funded the wallet used to record the demo. Reconciled against the live
   wallet balances in section 6
 
 ---
@@ -29,29 +30,29 @@ Read with [ARCHITECTURE.md](./ARCHITECTURE.md) (the specification and the reason
 
 | What | Address | Created by |
 | --- | --- | --- |
-| `StampFactory` | [`0x162942242A8DFED144fD7a756AA8c6c6849f999C`](https://www.okx.com/web3/explorer/xlayer/address/0x162942242A8DFED144fD7a756AA8c6c6849f999C) | deployment session, 20 Nov |
-| `SeriesDeployer` | [`0x58a446b2D88eD67ac4151C50756E80E64D5D8fE4`](https://www.okx.com/web3/explorer/xlayer/address/0x58a446b2D88eD67ac4151C50756E80E64D5D8fE4) | " |
-| `StampLens` | [`0xeC6dD80879aC41aDbC2e3c9d7a6f5DE4Fa669De7`](https://www.okx.com/web3/explorer/xlayer/address/0xeC6dD80879aC41aDbC2e3c9d7a6f5DE4Fa669De7) | " |
-| library `CircuitPin` | [`0x062e3353Dc346d4E9E8218747212166f6F5D1DA9`](https://www.okx.com/web3/explorer/xlayer/address/0x062e3353Dc346d4E9E8218747212166f6F5D1DA9) | " |
-| library `Observation` | [`0x0C100601F9fDD570bdc8e3206F3BaB5279453db2`](https://www.okx.com/web3/explorer/xlayer/address/0x0C100601F9fDD570bdc8e3206F3BaB5279453db2) | " |
-| library `PayoffCircuit` | [`0xC16dbB9a2a95D46555266e84ac6AC6eAa33449da`](https://www.okx.com/web3/explorer/xlayer/address/0xC16dbB9a2a95D46555266e84ac6AC6eAa33449da) | " |
+| `StampFactory` | [`0x162942242A8DFED144fD7a756AA8c6c6849f999C`](https://www.oklink.com/x-layer/address/0x162942242A8DFED144fD7a756AA8c6c6849f999C) | deployment session, 20 Nov |
+| `SeriesDeployer` | [`0x58a446b2D88eD67ac4151C50756E80E64D5D8fE4`](https://www.oklink.com/x-layer/address/0x58a446b2D88eD67ac4151C50756E80E64D5D8fE4) | " |
+| `StampLens` | [`0xeC6dD80879aC41aDbC2e3c9d7a6f5DE4Fa669De7`](https://www.oklink.com/x-layer/address/0xeC6dD80879aC41aDbC2e3c9d7a6f5DE4Fa669De7) | " |
+| library `CircuitPin` | [`0x062e3353Dc346d4E9E8218747212166f6F5D1DA9`](https://www.oklink.com/x-layer/address/0x062e3353Dc346d4E9E8218747212166f6F5D1DA9) | " |
+| library `Observation` | [`0x0C100601F9fDD570bdc8e3206F3BaB5279453db2`](https://www.oklink.com/x-layer/address/0x0C100601F9fDD570bdc8e3206F3BaB5279453db2) | " |
+| library `PayoffCircuit` | [`0xC16dbB9a2a95D46555266e84ac6AC6eAa33449da`](https://www.oklink.com/x-layer/address/0xC16dbB9a2a95D46555266e84ac6AC6eAa33449da) | " |
 
 ### Our own silicon
 
 | What | Address / id | Transaction |
 | --- | --- | --- |
-| Buy 0.1375 BEM for 0.0172 OKB | Uniswap v3 BEM/WOKB, 1% | [`0xa9435752…`](https://www.okx.com/web3/explorer/xlayer/tx/0xa94357520fd9650209d25f7b2458e5c2451c2deb52ceaed817adaac1adba0c47) |
-| **Stamp processor** (CPU #436) | [`0xCc42b53B967F341534F285010F4ffF67107B958a`](https://www.okx.com/web3/explorer/xlayer/address/0xCc42b53B967F341534F285010F4ffF67107B958a) | [`0x89a7bccd…`](https://www.okx.com/web3/explorer/xlayer/tx/0x89a7bccd4eec0d019a5878b4799d5a0434e5adffb5c031d9f708208088bd3e1f) |
-| **Stamp transistors** (`mintPrice` 0) | [`0x168B2f9Bd80444b85783202455EFb54C7D80feD6`](https://www.okx.com/web3/explorer/xlayer/address/0x168B2f9Bd80444b85783202455EFb54C7D80feD6) | — returned by `createCPU` |
-| Mint 112 transistors | — | [`0xf23f530c…`](https://www.okx.com/web3/explorer/xlayer/tx/0xf23f530c8d9677f20e3156b620745c7c9b962698474465cee7b201bd2e47d608) |
-| **Circuit #1** — collar, `min(x, 22,000)` | 24/24/0, **112 gates** | [`0xfdfd9001…`](https://www.okx.com/web3/explorer/xlayer/tx/0xfdfd9001532fcc624d1623a9cc5a9ed421dc9c025d831faaa80d9a81b578a4a5) |
-| Mint 385 transistors (one fee) | — | [`0x54cdf2da…`](https://www.okx.com/web3/explorer/xlayer/tx/0x54cdf2dae5c7794871883ac0ec458e022ca85207d03a3a4beba1f366101c000a) |
-| **Circuit #3** — `cmp24` | 48/1/0, **312 gates** | [`0x887cf34e…`](https://www.okx.com/web3/explorer/xlayer/tx/0x887cf34e56316cccff90d744134e9067da768ba922b0692b89d3636231f8dad1) |
-| **Circuit #4** — `mux24` | 49/24/0, **73 gates** | [`0x469df7bf…`](https://www.okx.com/web3/explorer/xlayer/tx/0x469df7bf1eb2e923133e840ec3aecbe3baec0445f3e53637b8fe9e934e383a48) |
-| **Circuit #5** — `min24`, **composed** | 48/24/0, **385 reported**, 0 burned | [`0xab54a5cb…`](https://www.okx.com/web3/explorer/xlayer/tx/0xab54a5cbf0b62e6b08194314bec3aca07b30e9eb05ad2ab95c6ac344a419adff) |
-| **Circuit #6** — `min(x, 15,600)`, the $156.00 NVDA collar | 24/24/0, **112 gates**, 784 bytes | [`0x4f9ea3e2…`](https://www.okx.com/web3/explorer/xlayer/tx/0x4f9ea3e214ee21db21ba728b6a53ef57b8a247552d7f3ebd10017cba1e8a5998) |
-| **Circuit #7** — `min(x, 7,000)`, the $70.00 OKB collar | 24/24/0, **113 gates**, 791 bytes | mint [`0xad29d174…`](https://www.okx.com/web3/explorer/xlayer/tx/0xad29d174a8782e587edd5408c94bb8d0d4ca02f4eff61f8afe9395f1b2d5c822), tape-out [`0x84c707e1…`](https://www.okx.com/web3/explorer/xlayer/tx/0x84c707e15d5609748ae40a46d4f6e2fcf8255d4f5933b930d2cbb8f10ee126aa) |
-| `StampPriceAttestor` — NVDA/USD, author-operated and says so on chain | [`0xeC6799ADF9779Ca3709c372bba507aFaeDAeC4E8`](https://www.okx.com/web3/explorer/xlayer/address/0xeC6799ADF9779Ca3709c372bba507aFaeDAeC4E8) | [`0x079f8943…`](https://www.okx.com/web3/explorer/xlayer/tx/0x079f8943fe48f52f6fc24d46df8fd068f33afc671d5bb3cc2a771df1be7a4f1b) |
+| Buy 0.1375 BEM for 0.0172 OKB | Uniswap v3 BEM/WOKB, 1% | [`0xa9435752…`](https://www.oklink.com/x-layer/tx/0xa94357520fd9650209d25f7b2458e5c2451c2deb52ceaed817adaac1adba0c47) |
+| **Stamp processor** (CPU #436) | [`0xCc42b53B967F341534F285010F4ffF67107B958a`](https://www.oklink.com/x-layer/address/0xCc42b53B967F341534F285010F4ffF67107B958a) | [`0x89a7bccd…`](https://www.oklink.com/x-layer/tx/0x89a7bccd4eec0d019a5878b4799d5a0434e5adffb5c031d9f708208088bd3e1f) |
+| **Stamp transistors** (`mintPrice` 0) | [`0x168B2f9Bd80444b85783202455EFb54C7D80feD6`](https://www.oklink.com/x-layer/address/0x168B2f9Bd80444b85783202455EFb54C7D80feD6) | — returned by `createCPU` |
+| Mint 112 transistors | — | [`0xf23f530c…`](https://www.oklink.com/x-layer/tx/0xf23f530c8d9677f20e3156b620745c7c9b962698474465cee7b201bd2e47d608) |
+| **Circuit #1** — collar, `min(x, 22,000)` | 24/24/0, **112 gates** | [`0xfdfd9001…`](https://www.oklink.com/x-layer/tx/0xfdfd9001532fcc624d1623a9cc5a9ed421dc9c025d831faaa80d9a81b578a4a5) |
+| Mint 385 transistors (one fee) | — | [`0x54cdf2da…`](https://www.oklink.com/x-layer/tx/0x54cdf2dae5c7794871883ac0ec458e022ca85207d03a3a4beba1f366101c000a) |
+| **Circuit #3** — `cmp24` | 48/1/0, **312 gates** | [`0x887cf34e…`](https://www.oklink.com/x-layer/tx/0x887cf34e56316cccff90d744134e9067da768ba922b0692b89d3636231f8dad1) |
+| **Circuit #4** — `mux24` | 49/24/0, **73 gates** | [`0x469df7bf…`](https://www.oklink.com/x-layer/tx/0x469df7bf1eb2e923133e840ec3aecbe3baec0445f3e53637b8fe9e934e383a48) |
+| **Circuit #5** — `min24`, **composed** | 48/24/0, **385 reported**, 0 burned | [`0xab54a5cb…`](https://www.oklink.com/x-layer/tx/0xab54a5cbf0b62e6b08194314bec3aca07b30e9eb05ad2ab95c6ac344a419adff) |
+| **Circuit #6** — `min(x, 15,600)`, the $156.00 NVDA collar | 24/24/0, **112 gates**, 784 bytes | [`0x4f9ea3e2…`](https://www.oklink.com/x-layer/tx/0x4f9ea3e214ee21db21ba728b6a53ef57b8a247552d7f3ebd10017cba1e8a5998) |
+| **Circuit #7** — `min(x, 7,000)`, the $70.00 OKB collar | 24/24/0, **113 gates**, 791 bytes | mint [`0xad29d174…`](https://www.oklink.com/x-layer/tx/0xad29d174a8782e587edd5408c94bb8d0d4ca02f4eff61f8afe9395f1b2d5c822), tape-out [`0x84c707e1…`](https://www.oklink.com/x-layer/tx/0x84c707e15d5609748ae40a46d4f6e2fcf8255d4f5933b930d2cbb8f10ee126aa) |
+| `StampPriceAttestor` — NVDA/USD, author-operated and says so on chain | [`0xeC6799ADF9779Ca3709c372bba507aFaeDAeC4E8`](https://www.oklink.com/x-layer/address/0xeC6799ADF9779Ca3709c372bba507aFaeDAeC4E8) | [`0x079f8943…`](https://www.oklink.com/x-layer/tx/0x079f8943fe48f52f6fc24d46df8fd068f33afc671d5bb3cc2a771df1be7a4f1b) |
 
 Circuit **#2** (the BTC collar, `min(x, 5,000,000)` = a $50,000.00 floor) is on the same processor
 and is what series **#2 and #3** settle against. Circuits **#6** and **#7** were each proved on
@@ -67,7 +68,7 @@ hand — `./verify.sh` re-reads them on every run.
 
 | | **Series #3** | **Series #4** | **Series #5** |
 | --- | --- | --- | --- |
-| Vault | [`0xeB8A7e010E725026a0d5D51545e139213FAC8d70`](https://www.okx.com/web3/explorer/xlayer/address/0xeB8A7e010E725026a0d5D51545e139213FAC8d70) | [`0xEC10A1C759B7Ba6d292E2fa6DaBe08040f8c04ad`](https://www.okx.com/web3/explorer/xlayer/address/0xEC10A1C759B7Ba6d292E2fa6DaBe08040f8c04ad) | [`0xD1b9a66A8f8377Ad2bbcc4F5c4a5Cb01028199AD`](https://www.okx.com/web3/explorer/xlayer/address/0xD1b9a66A8f8377Ad2bbcc4F5c4a5Cb01028199AD) |
+| Vault | [`0xeB8A7e010E725026a0d5D51545e139213FAC8d70`](https://www.oklink.com/x-layer/address/0xeB8A7e010E725026a0d5D51545e139213FAC8d70) | [`0xEC10A1C759B7Ba6d292E2fa6DaBe08040f8c04ad`](https://www.oklink.com/x-layer/address/0xEC10A1C759B7Ba6d292E2fa6DaBe08040f8c04ad) | [`0xD1b9a66A8f8377Ad2bbcc4F5c4a5Cb01028199AD`](https://www.oklink.com/x-layer/address/0xD1b9a66A8f8377Ad2bbcc4F5c4a5Cb01028199AD) |
 | What it is | the $50,000 BTC collar, kept open | a **real** $156.00 NVIDIA collar | the $70.00 OKB collar |
 | Collateral | `sCOLL` (stand-in) | **`wNVDAx`**, a real tokenised equity | `sCOLL` (stand-in) |
 | Circuit | #2, 112 gates | #6, 112 gates | #7, 113 gates |
@@ -76,18 +77,18 @@ hand — `./verify.sh` re-reads them on every run.
 | `observeAt` | 1803193377 — **2027-02-21** | 1804000000 — **2027-03-02** | 1796126400 — **2026-12-01** |
 | `authorFeeBps` | **50** (the 0.50% maximum) | **50** | 0 |
 
-Series #3's claims are [`0x6fbFAd1e1C9BF1A229EB258D095d4753326e782d`](https://www.okx.com/web3/explorer/xlayer/address/0x6fbFAd1e1C9BF1A229EB258D095d4753326e782d) and
-[`0x00DE90F1185186143C9426cb07892f793a129046`](https://www.okx.com/web3/explorer/xlayer/address/0x00DE90F1185186143C9426cb07892f793a129046); it was created by
-[`0xa157bb00…`](https://www.okx.com/web3/explorer/xlayer/tx/0xa157bb007fe568e028a0e5367a290c6d27b8d1d7a6383a364d5b2a0a2f2ea75b), its offer opened by
-[`0xa4d9f1ed…`](https://www.okx.com/web3/explorer/xlayer/tx/0xa4d9f1edfc1d93e185715c366c2651c688105e35e9e424bf1701c0d951ea052a) and topped up by
-[`0x69ce8609…`](https://www.okx.com/web3/explorer/xlayer/tx/0x69ce86091e92648c0ff2e280c36e60b0eae01e42d165b82ce3b14f4494da4e9c) — which is why it rests
+Series #3's claims are [`0x6fbFAd1e1C9BF1A229EB258D095d4753326e782d`](https://www.oklink.com/x-layer/address/0x6fbFAd1e1C9BF1A229EB258D095d4753326e782d) and
+[`0x00DE90F1185186143C9426cb07892f793a129046`](https://www.oklink.com/x-layer/address/0x00DE90F1185186143C9426cb07892f793a129046); it was created by
+[`0xa157bb00…`](https://www.oklink.com/x-layer/tx/0xa157bb007fe568e028a0e5367a290c6d27b8d1d7a6383a364d5b2a0a2f2ea75b), its offer opened by
+[`0xa4d9f1ed…`](https://www.oklink.com/x-layer/tx/0xa4d9f1edfc1d93e185715c366c2651c688105e35e9e424bf1701c0d951ea052a) and topped up by
+[`0x69ce8609…`](https://www.oklink.com/x-layer/tx/0x69ce86091e92648c0ff2e280c36e60b0eae01e42d165b82ce3b14f4494da4e9c) — which is why it rests
 1,004.95 legs and not the 995 it opened with.
 
-Series #4 was created by [`0xa56c35f9…`](https://www.okx.com/web3/explorer/xlayer/tx/0xa56c35f9c9fe2c6b318dcb559fdae84cb85ccb21be2fe71ee45f07e2c062460d)
-and minted and offered by [`0xac0b937c…`](https://www.okx.com/web3/explorer/xlayer/tx/0xac0b937cc6635d7c894f0da7edd73e1e79b463b9c3673ad9c9a97ed89039df2b).
-Series #5's claims are [`0x12a9eBF88D224700E43Cd09CB2d1eDF0AEAE0329`](https://www.okx.com/web3/explorer/xlayer/address/0x12a9eBF88D224700E43Cd09CB2d1eDF0AEAE0329) and
-[`0x6e0B889559Ba61B9CeB5FdBf4FBD837e27C95933`](https://www.okx.com/web3/explorer/xlayer/address/0x6e0B889559Ba61B9CeB5FdBf4FBD837e27C95933), and it settles against Chainlink
-[`0x4Ff345b18a2bF894F8627F41501FBf30d5C5e7BE`](https://www.okx.com/web3/explorer/xlayer/address/0x4Ff345b18a2bF894F8627F41501FBf30d5C5e7BE) — free to read and operated by nobody here.
+Series #4 was created by [`0xa56c35f9…`](https://www.oklink.com/x-layer/tx/0xa56c35f9c9fe2c6b318dcb559fdae84cb85ccb21be2fe71ee45f07e2c062460d)
+and minted and offered by [`0xac0b937c…`](https://www.oklink.com/x-layer/tx/0xac0b937cc6635d7c894f0da7edd73e1e79b463b9c3673ad9c9a97ed89039df2b).
+Series #5's claims are [`0x12a9eBF88D224700E43Cd09CB2d1eDF0AEAE0329`](https://www.oklink.com/x-layer/address/0x12a9eBF88D224700E43Cd09CB2d1eDF0AEAE0329) and
+[`0x6e0B889559Ba61B9CeB5FdBf4FBD837e27C95933`](https://www.oklink.com/x-layer/address/0x6e0B889559Ba61B9CeB5FdBf4FBD837e27C95933), and it settles against Chainlink
+[`0x4Ff345b18a2bF894F8627F41501FBf30d5C5e7BE`](https://www.oklink.com/x-layer/address/0x4Ff345b18a2bF894F8627F41501FBf30d5C5e7BE) — free to read and operated by nobody here.
 
 **Series #5 is the one that answers the oracle objection.** Series #4 holds a real equity but
 declares a price *we* publish; series #5 declares Chainlink's, so its weakest external link is a
@@ -243,7 +244,7 @@ without the fix.
 | 8 | **Claims can be held shut ~25 days** by repeated legitimate challenges (A-1). | accepted and bounded; one transaction by anyone owed money ends it |
 | 9 | **The deployed factory is one commit behind `src/`** (it predates A-2's fix), and `verify.sh` does not compare bytecode to source. | stated in [DEPLOYMENTS.md](./DEPLOYMENTS.md); not redeployed, because the live opener's code is fixed and cannot begin reverting |
 | 10 | **TapeSend cannot be used on X Layer by its own specification.** The DeWEB hub's implementation slot holds `0xf6b86f44…9261`; TAP-10 lists `0xdCC57797…F9C6` as Current, and §13.8 says a client MUST NOT send. Implemented in full and refusing. | §3.23, §16.34; not ours to fix |
-| 11 | ~~The DeWEB page is built and not published.~~ **The whole application was published on 30 November**: all **55 files and 1,862,980 bytes** of the `web/` build are in circuit #2's container at `tape://2.2.436.tape`, name paid to 2027-11-25, for **0.017887 OKB** of writes on top of the one-time 0.08 container fee — three republishes since, each tidied of the chunks the previous build id left behind. `deweb.json` records every path and its SHA-256; `./verify.sh` reads the count from the manifest rather than carrying one, which is why that number has never been wrong here. | done — and the **term sheet** is still deliberately not published ([§2.10](./ARCHITECTURE.md#210-why-the-term-sheet-is-derived-from-the-chain-not-published-to-it)): DeWEB is a good host and a bad integrity anchor, and those are different jobs |
+| 11 | ~~The DeWEB page is built and not published.~~ **The whole application was published on 30 November**: all **55 files and 1,861,820 bytes** of the `web/` build are in circuit #2's container at `tape://2.2.436.tape`, name paid to 2027-11-25, for **0.017887 OKB** of writes on top of the one-time 0.08 container fee — three republishes since, each tidied of the chunks the previous build id left behind. `deweb.json` records every path and its SHA-256; `./verify.sh` reads the count from the manifest rather than carrying one, which is why that number has never been wrong here. | done — and the **term sheet** is still deliberately not published ([§2.10](./ARCHITECTURE.md#210-why-the-term-sheet-is-derived-from-the-chain-not-published-to-it)): DeWEB is a good host and a bad integrity anchor, and those are different jobs |
 
 ---
 
@@ -273,14 +274,14 @@ a file nobody has to pay to correct.
 | Processor (CPU #436) | 0.10 BEM |
 | Series #3: create, mint, approve, open the standing offer | 0.000164 OKB |
 | Everything else, **by difference**: gas across all four sessions, the attestor deploy and its first round, the BEM top-up, and creating series #4 and #5 with their offers | 0.004458 OKB |
-| **Publishing the application to DeWEB** — 0.08 container fee, then 55 files and 1,862,980 bytes on chain, republished three times and tidied of 20 orphans | 0.097887 OKB |
-| **Total** | **0.129253 OKB ≈ $11.09**, and **0.15000000 BEM** |
-| Remaining | 0.014755 OKB with the maker, 0.002992 with the taker, 0.02783143 BEM |
+| **Publishing the application to DeWEB** — 0.08 container fee, then 55 files and 1,861,820 bytes on chain, republished four times and tidied of 23 orphans | 0.099380 OKB |
+| **Total** | **0.130746 OKB ≈ $11.39**, and **0.15000000 BEM** |
+| Remaining | 0.010262 OKB with the maker, 0.002992 with the taker, 0.02783143 BEM |
 
 Every OKB row but one is a receipt. The "everything else" row is deliberately a **residual** —
 the total is the measured quantity and the parts are what is known, so the line that absorbs the
 remainder says so instead of inventing a per-transaction figure. They sum to the total exactly:
-`0.000444 + 0.017200 + 0.009100 + 0.000164 + 0.004458 + 0.097887 = 0.129253`.
+`0.000444 + 0.017200 + 0.009100 + 0.000164 + 0.004458 + 0.099380 = 0.130746`.
 
 The BEM side needs no residual at all, because both purchases are on chain and the balance is
 readable, and the three numbers agree to the satoshi:
@@ -296,16 +297,16 @@ readable, and the three numbers agree to the satoshi:
 That is the whole TapeOut bill: one processor and five transistor mints. The 834 transistors
 themselves were free, because `mintPrice` is a `createCPU` parameter and we set it to zero.
 
-`0.129253` is the number the wallets themselves report, and the arithmetic is one line. The
+`0.130746` is the number the wallets themselves report, and the arithmetic is one line. The
 float is 0.172 rather than 0.1 because 0.05 OKB was added on 30 November to cover the container
 fee and 0.022 on 1 December to cover republishing:
 
 ```
-0.172  -  0.014754614885643568  -  0.002992160678336766  =  0.154253224436019666
+0.172  -  0.010262330531029356  -  0.002992160678336766  =  0.158745508790633878
            maker, now                 taker, now                 left the float
 
-0.154253224436019666  -  0.025000000000000000  =  0.129253224436019666
-   left the float            bought the wNVDAx        protocol spend
+0.158745508790633878  -  0.025  -  0.003  =  0.130745508790633878
+   left the float          wNVDAx    demo wallet       protocol spend
 ```
 
 The 0.025 OKB bought the real NVIDIA that series #4 escrows. It is an asset the vault holds
@@ -317,14 +318,14 @@ it is still there — so the entire protocol, seven circuits, five series, two c
 and the whole application hosted on the chain itself cost **about eleven dollars**, and the receipt
 is two balance reads.
 
-Three quarters of that bill is hosting. 0.097887 of 0.129253 OKB went into the container — the
+Three quarters of that bill is hosting. 0.099380 of 0.130746 OKB went into the container — the
 0.08 fee once, and then **every byte of every republish**, because a chunk whose content hash
 changes is a chunk written again. The protocol itself, all seven circuits and all five series,
 cost 0.031 OKB. Worth stating plainly: on this chain, publishing the interface costs three times
 as much as deploying the thing it is an interface to.
 
-Earlier versions of this file reported `0.031358`, `0.029942`, `0.024345` and `0.121582`. None
-was wrong when written: the standing offer, then circuit #7 and series #5, then the DeWEB
+Earlier versions of this file reported `0.031358`, `0.029942`, `0.024345`, `0.121582` and
+`0.129253`. None was wrong when written: the standing offer, then circuit #7 and series #5, then the DeWEB
 publication, then three republishes of it, each spent real money after the preceding
 reconciliation. The figure is re-derived in the pass that prints it, which is the only way a cost
 line stays true.

@@ -475,7 +475,7 @@ contract always had, and was only ever missing from the page.
 
 | | |
 | --- | --- |
-| `open(10 sCOLL, 1 sQUOTE, sQUOTE)` on series #3 | [`0x69ce8609…`](https://www.okx.com/web3/explorer/xlayer/tx/0x69ce86091e92648c0ff2e280c36e60b0eae01e42d165b82ce3b14f4494da4e9c) |
+| `open(10 sCOLL, 1 sQUOTE, sQUOTE)` on series #3 | [`0x69ce8609…`](https://www.oklink.com/x-layer/tx/0x69ce86091e92648c0ff2e280c36e60b0eae01e42d165b82ce3b14f4494da4e9c) |
 | gas | 109,355 |
 | minted | 9.95 of each leg — 10 sCOLL in, **0.05 to `ownerOf(2)`**, exactly 0.50% |
 | the offer | 995,000,000 → **1,004,950,000** units |
@@ -494,11 +494,11 @@ stylesheet, and a prerendered page for each of the five instruments.
 | --- | --- |
 | **On-chain name** | **`2.2.436.tape`** — circuit #2 · area code 2 (X Layer) · processor #436 |
 | **URL** | `tape://2.2.436.tape/` · gateway [`2-2-436.tapekit.org`](https://2-2-436.tapekit.org/) |
-| Container (ERC-6551) | [`0x2F1af447a9F74d8D1948B06a3f93b0625bd3925D`](https://www.okx.com/web3/explorer/xlayer/address/0x2F1af447a9F74d8D1948B06a3f93b0625bd3925D) |
-| Published | **55 files, 1,862,980 bytes**, from `DEWEB=1 next build` |
+| Container (ERC-6551) | [`0x2F1af447a9F74d8D1948B06a3f93b0625bd3925D`](https://www.oklink.com/x-layer/address/0x2F1af447a9F74d8D1948B06a3f93b0625bd3925D) |
+| Published | **55 files, 1,861,820 bytes**, from `DEWEB=1 next build` |
 | Manifest | [`deweb.json`](./deweb.json) — every path with the SHA-256 of its bytes |
 | Name paid until | **2027-11-25** (12 months; `monthlyFee()` is 0, so the name itself is free) |
-| Cost | **0.08 OKB** container, once ([`0x802420e7…`](https://www.okx.com/web3/explorer/xlayer/tx/0x802420e76ffcbded4da8134a928a5d346021390107b275cb997a68b015fdec78)), plus **0.009926 OKB** of gas: 111 transactions for the first pass (429,233,179 gas), then 25 files republished (67,065,523) and 3 orphans removed |
+| Cost | **0.08 OKB** container, once ([`0x802420e7…`](https://www.oklink.com/x-layer/tx/0x802420e76ffcbded4da8134a928a5d346021390107b275cb997a68b015fdec78)), plus **0.009926 OKB** of gas: 111 transactions for the first pass (429,233,179 gas), then 25 files republished (67,065,523) and 3 orphans removed |
 
 The first publication, earlier the same day, was the legacy single-file page
 (`site/index.html`, 62,532 bytes, three chunks). It worked, and it was the wrong artifact: a

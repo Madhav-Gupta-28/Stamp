@@ -450,7 +450,7 @@ const dur  = s => { s=Number(s); if(!s) return "0 s";
 const esc = s => String(s).replace(/[&<>]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
 const yn  = (v, goodWord, badWord) =>
   `<span class="${v?"good":"bad"}">${v?goodWord:badWord}</span>`;
-const scan = a => `https://www.okx.com/web3/explorer/xlayer/address/${a}`;
+const scan = a => `https://www.oklink.com/x-layer/address/${a}`;
 const link = a => `<a href="${scan(a)}" target="_blank" rel="noopener">${short(a)}</a>`;
 
 /* ---- calldata encoding (no library: this page is one file and stays one file) --------- */
@@ -868,7 +868,7 @@ async function simRun(){
 const WAL = { p:null, acct:null, s:null, offer:null };
 
 function wlog(html){ document.getElementById("wLog").innerHTML = html; }
-const txLink = h => '<a href="https://www.okx.com/web3/explorer/xlayer/tx/' + h + '" target="_blank" rel="noopener">' + h.slice(0,10) + '…</a>';
+const txLink = h => '<a href="https://www.oklink.com/x-layer/tx/' + h + '" target="_blank" rel="noopener">' + h.slice(0,10) + '…</a>';
 
 function provider(){
   const e = window.ethereum;
@@ -889,7 +889,7 @@ async function ensureChain(){
         chainId:CHAIN_HEX, chainName:"X Layer",
         nativeCurrency:{name:"OKB", symbol:"OKB", decimals:18},
         rpcUrls:["https://rpc.xlayer.tech"],
-        blockExplorerUrls:["https://www.okx.com/web3/explorer/xlayer"]
+        blockExplorerUrls:["https://www.oklink.com/x-layer"]
       }]});
     } else throw e;
   }
