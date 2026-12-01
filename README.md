@@ -24,9 +24,10 @@
 
 | | |
 |---|---|
+| **Demo video** | *(paste the link here before submitting — the form and the judging criteria both ask for it)* |
 | **Try it, no wallet** | [/app](https://xstamp.vercel.app/app) — name a price; TapeOut's interpreter runs the netlist and returns the split |
 | **Take a live offer** | [/orders](https://xstamp.vercel.app/orders) — three rest on mainnet at 1 sQUOTE a leg, quote asset has a public faucet |
-| **Our processor** | [CPU #436](https://www.okx.com/web3/explorer/xlayer/address/0xCc42b53B967F341534F285010F4ffF67107B958a) — **7 circuits** taped out, **834** transistors burned |
+| **Processor + circuit IDs** | [`0xCc42b53B967F341534F285010F4ffF67107B958a`](https://www.okx.com/web3/explorer/xlayer/address/0xCc42b53B967F341534F285010F4ffF67107B958a) — CPU #436. Circuits **#1** reference collar · **#2** $50,000 BTC collar · **#3** cmp24 · **#4** mux24 · **#5** min24, REF-composed · **#6** $156.00 NVDA collar · **#7** $70.00 OKB collar. **834** transistors burned |
 | **A real equity** | Series #4 escrows real **wNVDAx**, split at $156.00 by circuit #6 |
 | **Served from the chain** | **`tape://2.2.436.tape`** — the whole app, 55 files, in circuit #2's container |
 | **A stranger's silicon** | Series #1 settles against **Cerebr's circuit 16** — never written, never read by us |
@@ -82,60 +83,51 @@ That is what lets the vault accept a payoff written by a stranger with no whitel
 
 ## How it works
 
-One instrument, from a chip nobody can change to two people being paid. **Amber is our contracts, blue is TapeOut and X Layer acting**, green is an ending and red is a refusal.
+One instrument, from a chip nobody can change to two people being paid. **Amber is our contracts, blue is TapeOut and X Layer doing the work**, green is an ending.
 
 ```mermaid
 ---
 config:
   flowchart:
-    nodeSpacing: 28
-    rankSpacing: 36
+    nodeSpacing: 30
+    rankSpacing: 38
     padding: 6
     useMaxWidth: true
   themeVariables:
     fontSize: 12px
 ---
 flowchart TD
-    PROVE(["🧪 Compile a payoff and prove it on all 16,777,216 inputs"])
-    PROVE --> TAPE
-    TAPE["🔲 <b>Tape it out</b> — the netlist becomes an NFT<br/>0.0013 OKB, once · the author is paid forever"]
+    TAPE["🔲 <b>Tape out a payoff</b> — proved on all 16,777,216 inputs first<br/>0.0013 OKB once, and it pays its author forever"]
     TAPE --> CREATE
-    CREATE["<b>StampFactory.create()</b><br/>CREATE2 from the terms digest — the address <i>is</i> the terms"]
-    CREATE --> PIN
-    PIN{"interpreter + netlist<br/>still the ones pinned?"}
-    PIN -->|no| HALT["🚫 every path reverts — nothing settles"]
-    PIN -->|yes| OPEN
-    OPEN["<b>open(amount, askPerLeg, quote)</b><br/>one deposit → floor + upside<br/>floor to the maker · upside on the book at their price"]
+    CREATE["<b>create()</b> — CREATE2 from the terms digest<br/>the address <i>is</i> the terms"]
+    CREATE --> OPEN
+    OPEN["<b>open(amount, askPerLeg, quote)</b> — one deposit, two claims<br/>floor to the maker · upside on the book at their price"]
     OPEN --> TAKE
-    TAKE{"anyone takes<br/>the other half?"}
-    TAKE -->|no| CANCEL["<b>cancel</b> — the maker redeems both halves, any time"]
-    TAKE -->|yes| HELD
-    HELD["<b>take(maker, legs, maxCost)</b> — the exact quoted cost, never a blank cheque"]
-    HELD --> OBS
-    OBS["⏱️ <b>observe(proofs)</b> at the instant the terms name<br/>anyone may call it · no keeper, no bot"]
-    OBS --> EVAL
-    EVAL["🔲 <b>the chip decides</b><br/>the processor evaluates the netlist <i>on chain, in this transaction</i>"]
-    EVAL --> CLAMP
-    CLAMP["<b>w = min(num, den) · 1e18 / den</b><br/>the vault's own arithmetic, outside the circuit"]
-    CLAMP --> PAY
+    TAKE{"someone takes<br/>the other half?"}
+    TAKE -->|no| BACK["<b>redeem</b> — one of each, back into the deposit.<br/>Open in every phase, forever"]
+    TAKE -->|yes| OBS
+    OBS{"at <b>observeAt</b>, anyone calls <b>observe</b><br/>is the pin still intact?"}
+    OBS -->|yes| EVAL["🔲 <b>the chip decides</b> — the contract reads the feed itself,<br/>then evaluates the netlist on chain, in this transaction<br/><b>w = min(num, den) · 1e18 / den</b>"]
+    OBS -->|"no, or nobody came"| FB["<b>settleFallback()</b> — the weight the terms declared.<br/>No judgement, which is why there is no curator"]
+    EVAL --> CHAL["⏱️ <b>one hour to challenge</b> — anyone may replace the reading<br/>with one strictly closer to the named instant"]
+    CHAL --> PAY
+    FB --> PAY
     PAY["✅ <b>claimSenior</b> → w · deposit &nbsp;·&nbsp; <b>claimJunior</b> → the rest"]
 
     style CREATE fill:#D97706,stroke:#B45309,color:#FFFFFF
     style OPEN fill:#D97706,stroke:#B45309,color:#FFFFFF
-    style HELD fill:#D97706,stroke:#B45309,color:#FFFFFF
-    style CLAMP fill:#D97706,stroke:#B45309,color:#FFFFFF
+    style CHAL fill:#D97706,stroke:#B45309,color:#FFFFFF
+    style FB fill:#D97706,stroke:#B45309,color:#FFFFFF
     style TAPE fill:#2563EB,stroke:#1D4ED8,color:#FFFFFF
     style EVAL fill:#2563EB,stroke:#1D4ED8,color:#FFFFFF
-    style OBS fill:#2563EB,stroke:#1D4ED8,color:#FFFFFF
     style PAY fill:#059669,stroke:#047857,color:#FFFFFF
-    style CANCEL fill:#059669,stroke:#047857,color:#FFFFFF
-    style HALT fill:#BE123C,stroke:#9F1239,color:#FFFFFF
+    style BACK fill:#059669,stroke:#047857,color:#FFFFFF
 ```
 
-- **Proved before it is paid for** — `tools/compile_instruments.py` checks the netlist on every one of its 16,777,216 inputs against TAP-02's reference implementation *before* a transistor is minted.
-- **Two orthogonal pins** — a series pins both the interpreter and the netlist bytes. Change either and every path reverts rather than settling against something else.
+- **Proved before it is paid for** — `tools/compile_instruments.py` checks the netlist on all 16,777,216 of its inputs against TAP-02's reference implementation *before* a transistor is minted.
+- **Nobody is trusted for the price.** A proof is just a round id. The contract `staticcall`s the feed itself and refuses a reading outside the declared window.
+- **A broken pin does not strand the money.** If the interpreter or the netlist ever moved, `observe` refuses — and `settleFallback` still pays out at the weight the terms declared. There is no stuck state and nothing to appeal to.
 - **A counterparty, not a market** — the maker names a price and one person takes it. No pool, no depth, no listing.
-- **Anyone can settle it** — `observe` is permissionless and `settleFallback` exists for a feed that never publishes. There is nothing to run.
 - **No owner, anywhere** — not the factory, not a series, not the interpreter. No pause, no upgrade, no privileged withdrawal.
 
 ## The trust ladder
@@ -237,7 +229,7 @@ The CREATE2 deployer is [`0x58a446b2…8fE4`](https://www.okx.com/web3/explorer/
 config:
   flowchart:
     nodeSpacing: 34
-    rankSpacing: 78
+    rankSpacing: 76
     padding: 8
     useMaxWidth: true
 ---
@@ -245,37 +237,37 @@ flowchart LR
     subgraph anyone["Anyone can act"]
         MK["🧑 Maker<br/>names a price"]
         TK["🧑 Taker<br/>buys the other half"]
-        UI["🌐 Front end<br/>reads the chain directly"]
+        UI["🌐 Front end<br/>no backend, no keys"]
     end
 
-    subgraph stamp["Stamp · our contracts · no owner"]
+    subgraph stamp["Stamp · deployed, and ownerless"]
         FAC["<b>StampFactory</b><br/>CREATE2 from the terms digest"]
-        SER["<b>StampSeries</b><br/>the vault — open · take<br/>observe · challenge · claim"]
-        PIN["CircuitPin + PayoffCircuit<br/>two pins · the conservation clamp"]
-        LENS["StampLens<br/>read-only · terms · health · curves"]
+        SER["<b>StampSeries</b> — the vault<br/>open · take · observe<br/>challenge · claim · redeem"]
+        CLM["<b>StampClaim</b> ×2 — floor and upside<br/>ordinary ERC-20s, yours to hold or move"]
+        LENS["<b>StampLens</b> — read-only<br/>terms · health · payoff curves"]
     end
 
     subgraph xlayer["X Layer"]
-        CPU["🔲 <b>TapeOut CPU #436</b><br/>7 circuits · eval on chain"]
+        CPU["🔲 <b>TapeOut CPU #436</b><br/>our processor · 7 circuits"]
         BEA[("Circuit beacon<br/>ownership renounced")]
         CL["Chainlink feeds<br/>BTC/USD · OKB/USD"]
-        DW["<b>DeWEB SiteRegistry</b><br/>the app, in circuit #2's container"]
+        DW["<b>DeWEB SiteRegistry</b><br/>the whole app, in circuit #2's container"]
     end
 
     MK -->|"open · cancel"| SER
     TK -->|"take · claim"| SER
+    SER -->|"mints · burns"| CLM
     UI -->|"eth_call only"| LENS
     UI -.->|"served from"| DW
     FAC -->|"deploys"| SER
-    SER -->|"every settlement"| PIN
-    PIN -->|"eval(circuit, price)"| CPU
+    SER -->|"eval, in the settling tx"| CPU
     CPU -.->|"delegatecalls"| BEA
-    SER -->|"observe names a round"| CL
+    SER -->|"getRoundData(id)"| CL
     LENS -.-> SER
 
     style FAC fill:#D97706,stroke:#B45309,color:#FFFFFF
     style SER fill:#D97706,stroke:#B45309,color:#FFFFFF
-    style PIN fill:#D97706,stroke:#B45309,color:#FFFFFF
+    style CLM fill:#D97706,stroke:#B45309,color:#FFFFFF
     style CPU fill:#2563EB,stroke:#1D4ED8,color:#FFFFFF
     style BEA fill:#2563EB,stroke:#1D4ED8,color:#FFFFFF
     style DW fill:#2563EB,stroke:#1D4ED8,color:#FFFFFF
@@ -283,7 +275,9 @@ flowchart LR
     style xlayer stroke:#2563EB
 ```
 
-The front end is a convenience. It holds no keys, runs no backend and stores nothing — every figure on it is an `eth_call` from your own browser, and **taking, minting, cancelling and claiming are all callable straight from the chain with `cast`**.
+Everything that decides anything is in the amber box, and none of it has an owner. `CircuitPin`, `PayoffCircuit`, `Observation` and `Decode` are **libraries inside the vault**, not separate deployments — the conservation clamp is arithmetic in `StampSeries`, which is the whole point of it.
+
+The front end is a convenience: it holds no keys, runs no backend and stores nothing, and every figure on it is an `eth_call` from your own browser. Taking, minting, cancelling and claiming are all callable straight from the chain with `cast`.
 
 ## User flows
 
@@ -311,7 +305,7 @@ Neither side needs the other to be online, and neither needs us.
 
 ## There is no host
 
-The site you are reading about is **on X Layer**. Not a copy of the pitch, not a screenshot — the application, served out of a circuit's own container, with no server, no DNS and nobody to ask.
+Not a copy of the pitch, not a screenshot — **the application**, served out of a circuit's own container, with no server, no DNS and nobody to ask.
 
 ```
 tape://2.2.436.tape          circuit #2 · area code 2 (X Layer) · processor #436
@@ -341,11 +335,25 @@ Why it is worth the gas:
 
 The fee is in the terms, so it is in the terms digest, so it is **in the series' address**. Not discretionary, not upgradeable, not ours to redirect — `_tryPay` sends it to whoever holds the NFT at the time of the deposit.
 
-**It has fired twice on mainnet, and both times it paid us**, because we wrote both circuits. Disclosed rather than dressed up: the point is that the path executes unprivileged, and on an instrument whose circuit somebody else taped out the identical path pays *them* — no agreement, no invoice, no way for us to interfere.
+### Who pays, and why they come back
+
+| Who | What they get | What they pay | Why they keep using it |
+|---|---|---|---|
+| **Circuit authors** — the wedge | a payoff anyone may build on, that pays them whenever it is used | one tape-out: **eleven cents** | the fee accrues with no invoice and no permission, and the strike is an NFT they can **sell** — with its interface attached |
+| **Holders of tokenised stock** | the half of their position they actually want, and cash for the other | the author fee on what they deposit, and gas | the alternative is hold-all, sell-all, or a loan that can be liquidated |
+| **Buyers of exposure** | the rise, for a fraction of the price of the share | the maker's ask | there is no margin call, because there is no margin |
+
+**How we reach the first group, which is the only one that has to be reached.** There are **119 public projects building on TapeOut**, measured on 29 November, and every one of them already knows how to tape out a circuit. Two of them already pay their circuit's author, so the market is proven rather than hypothetical. They are on GitHub and X today, and the pitch is one sentence:
+
+> *Tape out a payoff. Everyone who ever builds an instrument on it pays you. You do not need our permission, we never review your circuit, and we cannot change your terms.*
+
+That is credible because it is already true in deployed code, and the cost of accepting it is eleven cents.
+
+**It has fired twice on mainnet, and both times it paid us**, because we wrote both circuits. Disclosed rather than dressed up: the point is that the path executes unprivileged, and on an instrument whose circuit somebody else taped out the identical path pays *them*.
 
 **0.50% is the ceiling, not the price.** `min(x, K)` is 112 gates; anyone can tape out the identical netlist for the same eleven cents and charge a basis point, and there is no registry to be kept out of and no owner to appeal to. The cap makes the worst case knowable before anyone deposits. Competition decides the rest — competition we deliberately cannot block.
 
-Who pays, what for, and what would have to be true for this to fail: [BUSINESS.md](BUSINESS.md).
+Sized honestly, with the market data and what would have to be true for this to fail: [BUSINESS.md](BUSINESS.md).
 
 ## Build and run
 
