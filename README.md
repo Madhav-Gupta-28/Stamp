@@ -10,7 +10,7 @@
 
 ![tests](https://img.shields.io/badge/tests-421%20passing-2ea44f)
 ![checks](https://img.shields.io/badge/verify.sh-101%20checks-2ea44f)
-![mainnet](https://img.shields.io/badge/X%20Layer-5%20series%2C%202%20settled-1D4ED8)
+![mainnet](https://img.shields.io/badge/X%20Layer-5%20series%2C%203%20settled-1D4ED8)
 ![deweb](https://img.shields.io/badge/served%20from-tape%3A%2F%2F2.2.436.tape-1D4ED8)
 ![licence](https://img.shields.io/badge/licence-MIT-lightgrey)
 
@@ -158,12 +158,13 @@ Everything below is mainnet. There is no testnet deployment of this project.
 
 | | |
 |---|---|
-| Series created | **5** — 2 settled end to end, 3 resting with live offers |
+| Series created | **5** — 3 settled end to end, 2 open with legs resting on both |
 | Circuits taped out | **7**, on our own processor |
 | Settlements against a **stranger's** circuit | **1** — series #1, Cerebr's circuit 16 |
-| Legs minted, burned and paid | **400,000,000** units across two complete lifecycles |
+| Offers taken by a wallet **outside this project** | **1** — series #4's entire upside leg, 1 Dec 2026, by [`0x3078…5785`](https://www.oklink.com/x-layer/address/0x30785a75D4b27c97B2326a6880c9782286eb5785) |
+| Legs minted, burned and paid | **600,000,000** units across three complete lifecycles |
 | Conservation error | **1 unit** per settlement — the predicted dust, not a leak |
-| Author fee paid by the contract | **2 times**, once against real tokenised NVIDIA |
+| Author fee paid by the contract | **3 times**, twice against real tokenised NVIDIA |
 | Total spent building all of it | **0.130746 OKB ≈ $11.39**, and 0.15 BEM — three quarters of it hosting |
 
 ```bash

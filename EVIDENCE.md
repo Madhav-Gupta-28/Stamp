@@ -59,11 +59,14 @@ and is what series **#2 and #3** settle against. Circuits **#6** and **#7** were
 all **16,777,216** inputs against TAP-02's unmodified `reference.py` before they were taped out,
 and then asked again on X Layer's own frozen interpreter.
 
-### The three instruments that are open right now
+### The three instruments created after the first two lifecycles
 
 Series 1 and 2 are finished lifecycles, which prove the mechanism and prove nothing to someone who
-arrives today. These three are open, and every one of them has legs resting that a stranger can
-take for the price of gas. All six figures below are read from the chain, not recorded here by
+arrives today. These three came after. **Series #3 and #4 both rest legs a stranger can take for
+the price of gas.** Series #4's original offer was bought out in full on 1 December by a wallet
+outside this project — the first fill by anyone unconnected to it — and has since been re-opened
+with what remained of the real wNVDAx. Series #5 settled against Chainlink on 4 December and both
+its legs have been claimed. All the figures below are read from the chain, not recorded here by
 hand — `./verify.sh` re-reads them on every run.
 
 | | **Series #3** | **Series #4** | **Series #5** |
@@ -73,8 +76,10 @@ hand — `./verify.sh` re-reads them on every run.
 | Collateral | `sCOLL` (stand-in) | **`wNVDAx`**, a real tokenised equity | `sCOLL` (stand-in) |
 | Circuit | #2, 112 gates | #6, 112 gates | #7, 113 gates |
 | Price source | our attestor | our attestor | **Chainlink `OKB / USD`** |
-| Resting | **1,004.95 legs** | **0.013175 legs** | **100.00 legs** |
-| `observeAt` | 1803193377 — **2027-02-21** | 1804000000 — **2027-03-02** | 1796126400 — **2026-12-01** |
+| Status | **Open** | **Open** | **Settled and fully claimed**, 4 Dec, against Chainlink |
+| Resting | **1,004.95 legs** | **0.000065 legs** — re-opened after the first offer sold out | — |
+| Who took it | nobody yet | [`0x3078…5785`](https://www.oklink.com/x-layer/address/0x30785a75D4b27c97B2326a6880c9782286eb5785), **a wallet outside this project**, took the original offer in full on 1 Dec 06:44 UTC | nobody; the upside went unsold and was reclaimed |
+| `observeAt` | 1803193377 — **2027-02-21** | 1804000000 — **2027-03-02** | 1796126400 — **2026-12-01**, observed at 13:18:50Z |
 | `authorFeeBps` | **50** (the 0.50% maximum) | **50** | 0 |
 
 Series #3's claims are [`0x6fbFAd1e1C9BF1A229EB258D095d4753326e782d`](https://www.oklink.com/x-layer/address/0x6fbFAd1e1C9BF1A229EB258D095d4753326e782d) and
