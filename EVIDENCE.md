@@ -340,10 +340,13 @@ line stays true.
 ## 7. What is not done
 
 - **The video** (build step 14).
-- **A take by a wallet nobody here controls.** Three offers rest and the quote asset has a public
-  `mint`, so being first costs a stranger gas and nothing else — and as of this writing the escrowed
-  balance still equals the full junior supply on all three, which is the on-chain way of saying
-  **nobody outside this project has taken one**. Stated rather than dressed up.
+- **A full lifecycle driven by a wallet nobody here controls.** The take itself has happened:
+  [`0x3078…5785`](https://www.oklink.com/x-layer/address/0x30785a75D4b27c97B2326a6880c9782286eb5785)
+  bought series #4's entire upside leg on 1 December 06:44 UTC
+  ([`0xfd3c0f5d…015d`](https://www.oklink.com/x-layer/tx/0xfd3c0f5dc671145e4e85fb819f45f6d4dd07f3928a69b009cee9b6a962c0015d)),
+  unprompted, with a real `maxCost` bound rather than a blank cheque. What has **not** happened is a
+  stranger settling or claiming, because series #4 does not observe until 2027-03-02. Stated rather
+  than dressed up.
 - **Chainlink Data Streams.** `SourceKind.DataStreamsV3` is implemented and refused at
   registration; the credential never arrived, and it was the first thing
   [§13.1](./ARCHITECTURE.md#131-what-gets-cut-first-if-something-has-to-be) nominated to cut.

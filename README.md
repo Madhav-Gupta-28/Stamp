@@ -440,7 +440,7 @@ brand/            the mark — a payoff curve pressed into a DIP package
 
 A build that hides its edges is not worth trusting. [`/proof`](https://xstamp.vercel.app/proof) says the same on the site.
 
-- **No wallet outside this project has taken an offer.** Both settled lifecycles used two wallets, both ours. What *is* third-party is the payoff.
+- **No outside wallet has been through a full lifecycle yet.** One has taken an offer — [`0x3078…5785`](https://www.oklink.com/x-layer/address/0x30785a75D4b27c97B2326a6880c9782286eb5785) bought series #4's entire upside leg on 1 December and still holds it — but series #4 does not observe until 2027-03-02, so no stranger has yet settled or claimed. All three settled lifecycles were driven by two wallets, both ours.
 - **Series #4 settles against a price we publish**, because all eight third-party equity feeds on X Layer are paywalled or absent. Series #1–#3 and #5 use Chainlink.
 - **Series #1–#3 and #5 hold an openly mintable stand-in.** WBTC has about $126 of liquidity on this chain. Series #4 is the exception.
 - **A mis-declared exponent settles plausibly rather than failing loudly.** The protection is disclosure, not detection.

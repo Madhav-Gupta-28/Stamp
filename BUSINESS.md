@@ -252,9 +252,12 @@ and the other half is sold by naming a price anyone can take — one counterpart
 ([§2.9](./ARCHITECTURE.md#29-a-counterparty-not-a-market)). A design that routed through an AMM
 could not function at $4,076 of depth; an RFQ needs one person on the other side. So the right
 statement of the risk is narrower than "no liquidity": it is that a thin float caps how large a
-position can be unwound, and that **no wallet outside this project has taken an offer yet** —
-which is a fact about adoption, not about the instrument, and the one number this project
-cannot generate for itself.
+position can be unwound. The adoption question — the one number this project cannot generate for
+itself — was answered on **1 December 2026**, when
+[`0x3078…5785`](https://www.oklink.com/x-layer/address/0x30785a75D4b27c97B2326a6880c9782286eb5785),
+a wallet nobody here controls, bought **the entire upside leg of series #4** unprompted: the real
+wrapped-NVIDIA collar, not a stand-in. One fill is not adoption, but it is no longer zero, and it
+is a fact about the instrument finding a buyer rather than about us.
 
 And the asset where both problems vanish is already on the chain. A collar on **OKB** needs no
 equity market and no first-party oracle: Chainlink's `OKB / USD` feed is live on X Layer at
