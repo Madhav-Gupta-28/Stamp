@@ -26,7 +26,7 @@
 |---|---|
 | **Demo video** | **[youtu.be/lAz0nBTWDXI](https://www.youtube.com/watch?v=lAz0nBTWDXI)** — under three minutes |
 | **Try it, no wallet** | [/app](https://xstamp.vercel.app/app) — name a price; TapeOut's interpreter runs the netlist and returns the split |
-| **Take a live offer** | [/orders](https://xstamp.vercel.app/orders) — three rest on mainnet at 1 sQUOTE a leg, quote asset has a public faucet |
+| **Take a live offer** | [/orders](https://xstamp.vercel.app/orders) — two rest on mainnet at 1 sQUOTE a leg, quote asset has a public faucet |
 | **Processor + circuit IDs** | [`0xCc42b53B967F341534F285010F4ffF67107B958a`](https://www.oklink.com/x-layer/address/0xCc42b53B967F341534F285010F4ffF67107B958a) — CPU #436. Circuits **#1** reference collar · **#2** $50,000 BTC collar · **#3** cmp24 · **#4** mux24 · **#5** min24, REF-composed · **#6** $156.00 NVDA collar · **#7** $70.00 OKB collar. **834** transistors burned |
 | **A real equity** | Series #4 escrows real **wNVDAx**, split at $156.00 by circuit #6 |
 | **Served from the chain** | **`tape://2.2.436.tape`** — the whole app, 55 files, in circuit #2's container |
@@ -337,9 +337,9 @@ Tape one out for **eleven cents, once**. After that, everyone who ever builds an
 | **Holders of tokenised stock** | the author fee, and gas | the alternative is hold-all, sell-all, or a loan that can liquidate them |
 | **Buyers of exposure** | the maker's ask | no margin call, because there is no margin |
 
-**How we reach the authors, who are the only group that has to be reached:** 119 public projects are already building on TapeOut, every one of them already knows how to tape out a circuit, and two already pay their circuit's author. They are on GitHub and X today. The pitch is one sentence — *tape out a payoff, and everyone who builds on it pays you.*
+**How we reach the authors, who are the only group that has to be reached:** **209** public projects are already building on TapeOut — measured 7 Dec, up from 119 on 29 Nov — every one of them already knows how to tape out a circuit, and two already pay their circuit's author. They are on GitHub and X today. The pitch is one sentence — *tape out a payoff, and everyone who builds on it pays you.*
 
-Two things stated plainly: the fee has fired **twice on mainnet and both times it paid us**, because we wrote both circuits — the point is that the path executes unprivileged. And **0.50% is a ceiling, not a price**: `min(x, K)` is 112 gates, so anyone can undercut us for the same eleven cents, and nothing here can stop them.
+Two things stated plainly: the fee has fired **three times on mainnet and every time it paid us**, because we wrote all three circuits — the point is that the path executes unprivileged. And **0.50% is a ceiling, not a price**: `min(x, K)` is 112 gates, so anyone can undercut us for the same eleven cents, and nothing here can stop them.
 
 Market size, and what would have to be true for this to fail: [BUSINESS.md](BUSINESS.md).
 
@@ -452,7 +452,7 @@ A build that hides its edges is not worth trusting. [`/proof`](https://xstamp.ve
 ## Roadmap
 
 - **A market for the two halves.** The invariant an AMM would need is already live: `redeem` turns one of each back into the deposit at any time, before settlement or after, with no phase guard — which makes `P(Floor) + P(Upside) = P(deposit)` an arbitrage rather than a hope.
-- **More strikes, and strikes somebody else wrote.** The fee path already pays `ownerOf(circuitId)`, so a third-party author needs nothing from us. The 119 projects already building on TapeOut all know how to tape out a circuit.
+- **More strikes, and strikes somebody else wrote.** The fee path already pays `ownerOf(circuitId)`, so a third-party author needs nothing from us. The 209 projects already building on TapeOut all know how to tape out a circuit.
 - **More assets.** The design is asset-agnostic; what it needs is a float deep enough that a position of size can be unwound, which is a chain problem rather than a protocol one.
 - **The Data Streams path**, which is the only step whose dependency was ever outside our control.
 

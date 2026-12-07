@@ -210,7 +210,7 @@ risk shape, and it is the one a holder who cannot stomach a liquidation actually
 
 | Segment | Size | Reachable how |
 | --- | --- | --- |
-| **TapeOut circuit designers** | **119** public projects building on TapeOut, measured 29 Nov ([§3.12](./ARCHITECTURE.md#312-the-competitive-field-on-tapeout-measured)) | They are on GitHub and X today, and every one already knows how to tape out a circuit. Two — Fusebox and Sworn — already pay their circuit's author, so the market is proven rather than hypothetical; what neither pays for is a **payoff**, because their circuits decide whether money moves or how a fund allocates, not how a deposit divides between two bearer claims |
+| **TapeOut circuit designers** | **209** public projects building on TapeOut, measured 7 Dec (119 on 29 Nov, 100 on 26 Nov — the field is compounding) ([§3.12](./ARCHITECTURE.md#312-the-competitive-field-on-tapeout-measured)) | They are on GitHub and X today, and every one already knows how to tape out a circuit. Two — Fusebox and Sworn — already pay their circuit's author, so the market is proven rather than hypothetical; what neither pays for is a **payoff**, because their circuits decide whether money moves or how a fund allocates, not how a deposit divides between two bearer claims |
 | **X Layer DeFi users** | the chain's existing OKB/USDT holders | A collar on OKB needs no equity market, only a Chainlink feed, and X Layer has one |
 | **Structured-product desks** | the people who sell collars, barriers and autocallables off-chain today | Later. They need a real underlying with real depth, which is section 4.2 |
 
